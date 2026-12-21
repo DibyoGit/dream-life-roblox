@@ -52,7 +52,7 @@ local CATALOG = {
 		{ id = "toro", name = "Toro Furioso V10", price = 25000, speed = 95, color = Color3.fromRGB(255, 200, 0), style = "super" },
 		{ id = "veleno", name = "Toro Veleno Hyper", price = 75000, speed = 130, color = Color3.fromRGB(60, 200, 80), style = "super" },
 	},
-	JET = { id = "jet", name = "Private Jet", price = 100000, speed = 160 },
+	JET = { id = "jet", name = "Private Jet", price = 25000, speed = 160 },
 	-- Made-up football superstars (Roblox does not allow real athletes' names/faces)
 	STARS = {
 		{ name = "Leo Ferro", number = 19, role = "Teen wonderkid winger", skin = Color3.fromRGB(150, 100, 70),
@@ -253,7 +253,7 @@ local function defaults()
 		followers = 0, autographs = {}, collectorBonus = false, footballWins = 0, haircutsDone = 0,
 		pets = {}, pet = "", outfits = { "default" }, outfit = "default", accs = {}, accOn = {},
 		pilotFlights = 0, trainings = 0, penaltyWins = 0,
-		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {},
+		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
 	}
 end
 
@@ -1182,16 +1182,11 @@ end
 -- Speedboats 🚤 (free rental at the boat docks by the sea)
 ------------------------------------------------------------------
 local BOAT_SPEED = 62
-promptHandlers.speedboat = function(plr, zoneId)
+local JETSKI_SPEED = 78
+-- put the player at the controls of a new boat / jet ski (the client drives it on the water)
+local function launchCraft(plr, model, maxSpeed, verb)
 	local s = Session[plr]
-	local root, hum = getRoot(plr)
-	local dock = WB.boatDocks and WB.boatDocks[zoneId]
-	if not (dock and root and hum) or s.zone ~= zoneId or s.tour or s.race then
-		return
-	end
-	if (root.Position - dock.spawn.Position).Magnitude > 80 then
-		return
-	end
+	local _, hum = getRoot(plr)
 	if s.vehicle then
 		s.vehicle:Destroy()
 		s.vehicle = nil
@@ -1200,13 +1195,12 @@ promptHandlers.speedboat = function(plr, zoneId)
 		hum.Sit = false
 		task.wait(0.15)
 	end
-	local model = WB.buildSpeedboat(dock.spawn)
-	setupVehicle(model, BOAT_SPEED, false, plr)
+	setupVehicle(model, maxSpeed, false, plr)
 	local seat = model:FindFirstChild("DriverSeat")
 	seat:SetAttribute("Boat", true)
 	local pp = seat:FindFirstChildOfClass("ProximityPrompt")
 	if pp then
-		pp.ActionText = "Drive 🚤"
+		pp.ActionText = verb
 	end
 	-- a boat holds itself on the water, so it needs full 3D velocity control (the client steers it)
 	local lv = model.PrimaryPart:FindFirstChild("Drive")
@@ -1218,6 +1212,86 @@ promptHandlers.speedboat = function(plr, zoneId)
 	if seat and hum.Parent and not hum.SeatPart then
 		seat:Sit(hum)
 	end
+end
+
+-- 🛩 PRIVATE JET HIRE at the big airports: free for everyone. Each of the 4 parked jets can be taken;
+-- when you're done with it (you take another vehicle, travel, leave, or leave it empty for 2 minutes)
+-- a fresh jet is parked in its spot again.
+promptHandlers.hireJet = function(plr, zoneId)
+	local s = Session[plr]
+	local hire = WB.jetHire and WB.jetHire[zoneId]
+	local root, hum = getRoot(plr)
+	if not (hire and root and hum) or s.zone ~= zoneId or s.tour or s.race or s.parasail or s.camel then
+		return
+	end
+	if (root.Position - hire.kiosk).Magnitude > 60 then
+		return
+	end
+	local slot = nil
+	for _, sl in ipairs(hire.slots) do
+		if sl.display and sl.display.Parent then
+			slot = sl
+			break
+		end
+	end
+	if not slot then
+		notify(plr, "🛩 All the jets are out flying right now — a new one is being parked, try again in a few seconds!", "bad")
+		return
+	end
+	slot.display:Destroy()
+	slot.display = nil
+	if s.vehicle then
+		s.vehicle:Destroy()
+		s.vehicle = nil
+	end
+	if hum.SeatPart then
+		hum.Sit = false
+		task.wait(0.15)
+	end
+	local model = WB.buildJet(slot.cf, false)
+	setupVehicle(model, CATALOG.JET.speed, true, plr)
+	model.Name = plr.Name .. "_Vehicle"
+	model.Parent = model.Parent or workspace
+	s.vehicle = model
+	local seat = model:FindFirstChild("DriverSeat")
+	task.wait(0.2)
+	if seat and hum.Parent and not hum.SeatPart then
+		seat:Sit(hum)
+	end
+	notify(plr, "🛩 Your hired jet! W/S speed, A/D turn, E up, Q down (controller: R1 up, L1 down). Jump to get out.", "good")
+	-- watch it: put a new jet in the spot once this one is gone
+	task.spawn(function()
+		local empty = 0
+		while model.Parent do
+			task.wait(5)
+			if seat and seat.Parent and seat.Occupant == nil then
+				empty += 5
+				if empty >= 120 then
+					if s.vehicle == model then
+						s.vehicle = nil
+					end
+					model:Destroy()
+				end
+			else
+				empty = 0
+			end
+		end
+		task.wait(10)
+		hire.park(slot)
+	end)
+end
+
+promptHandlers.speedboat = function(plr, zoneId)
+	local s = Session[plr]
+	local root, hum = getRoot(plr)
+	local dock = WB.boatDocks and WB.boatDocks[zoneId]
+	if not (dock and root and hum) or s.zone ~= zoneId or s.tour or s.race or s.parasail then
+		return
+	end
+	if (root.Position - dock.spawn.Position).Magnitude > 80 then
+		return
+	end
+	launchCraft(plr, WB.buildSpeedboat(dock.spawn), BOAT_SPEED, "Drive 🚤")
 	notify(plr, "🚤 Your speedboat is ready! W/S speed, A/D steer (controller: triggers + left stick). Jump to get off.", "good")
 	local d = Data[plr]
 	if not d.boatRide then
@@ -1229,80 +1303,344 @@ promptHandlers.speedboat = function(plr, zoneId)
 end
 
 ------------------------------------------------------------------
--- International schools 🏫: join a class = 3 quiz questions (cash + XP)
+-- International schools 🏫: pick your grade (1-6) and a subject, then answer 5 questions (cash + XP)
 ------------------------------------------------------------------
-local QUIZ = { -- the first answer is the right one (they get shuffled)
-	{ "What is 7 × 8?", "56", "54", "64", "48" },
-	{ "What is 12 + 15?", "27", "25", "28", "32" },
-	{ "What is 100 − 37?", "63", "73", "67", "53" },
-	{ "What is half of 50?", "25", "20", "30", "15" },
-	{ "What is 9 × 6?", "54", "56", "45", "63" },
-	{ "How many minutes are in an hour?", "60", "100", "30", "24" },
-	{ "How many days are in a week?", "7", "5", "10", "6" },
-	{ "How many legs does a spider have?", "8", "6", "10", "4" },
-	{ "How many continents are there?", "7", "5", "6", "9" },
-	{ "At what temperature does water freeze?", "0 °C", "10 °C", "100 °C", "−20 °C" },
-	{ "Which planet do we live on?", "Earth", "Mars", "Jupiter", "Venus" },
-	{ "Which is the hottest planet?", "Venus", "Mercury", "Mars", "Neptune" },
-	{ "Which gas do we need to breathe?", "Oxygen", "Helium", "Smoke", "Carbon dioxide" },
-	{ "What do plants need to make their food?", "Sunlight", "Moonlight", "Sand", "Music" },
-	{ "Blue + yellow paint makes…", "Green", "Purple", "Orange", "Pink" },
-	{ "Which of these is a mammal?", "Dolphin", "Shark", "Crocodile", "Parrot" },
-	{ "Which is the biggest ocean?", "Pacific", "Atlantic", "Indian", "Arctic" },
-	{ "Which is the biggest rainforest on Earth?", "The Amazon", "The Sahara", "The Alps", "The Arctic" },
-	{ "Which snake is the heaviest in the world?", "Green anaconda", "Cobra", "Python", "Rattlesnake" },
-	{ "How long can a sloth sleep in a day?", "Up to 15 hours", "1 hour", "Never", "3 days" },
-	{ "In which city is the Eiffel Tower?", "Paris", "London", "Rome", "Madrid" },
-	{ "Big Ben is in which city?", "London", "New York", "Tokyo", "Cairo" },
-	{ "The great pyramids are in which country?", "Egypt", "India", "Brazil", "Japan" },
-	{ "Which city has the tallest building in the world?", "Dubai", "Paris", "London", "Rio" },
-	{ "What is the capital city of Japan?", "Tokyo", "Kyoto", "Osaka", "Beijing" },
-	{ "Which city is famous for samba and carnival?", "Rio de Janeiro", "London", "Tokyo", "Cairo" },
-	{ "What does 'Bonjour' mean?", "Hello", "Goodbye", "Thank you", "Please" },
-	{ "What does 'Gracias' mean?", "Thank you", "Hello", "Sorry", "Friend" },
-	{ "What does 'Namaste' mean?", "Hello", "Goodnight", "Food", "School" },
-	{ "What does 'Arigatou' mean?", "Thank you", "Good morning", "Cat", "Yes" },
-	{ "What does 'Shukran' mean?", "Thank you", "Hello", "Water", "Camel" },
-	{ "What does 'Olá' mean?", "Hello", "Beach", "Goodbye", "Ball" },
+-- { question, RIGHT answer, wrong, wrong, wrong } (the answers get shuffled)
+local QUIZ_BANK = {
+	english = {
+		{ -- Grade 1
+			{ "Which word rhymes with 'cat'?", "Hat", "Dog", "Cup", "Sun" },
+			{ "Which letter comes after B?", "C", "D", "A", "E" },
+			{ "Which of these letters is a vowel?", "A", "B", "T", "M" },
+			{ "What is the opposite of 'big'?", "Small", "Tall", "Fast", "Happy" },
+			{ "How many letters are in the word 'dog'?", "3", "2", "4", "5" },
+			{ "Which word starts with the letter S?", "Sun", "Moon", "Tree", "Ball" },
+			{ "Which word is an animal?", "Cow", "Chair", "Apple", "Car" },
+		},
+		{ -- Grade 2
+			{ "What is the plural of 'box'?", "Boxes", "Boxs", "Boxies", "Boxen" },
+			{ "Which word is a noun (a naming word)?", "Table", "Run", "Quickly", "Blue" },
+			{ "Which word is a verb (a doing word)?", "Jump", "House", "Green", "Happy" },
+			{ "What is the opposite of 'hot'?", "Cold", "Warm", "Wet", "Loud" },
+			{ "Which word rhymes with 'night'?", "Light", "Late", "Lift", "Like" },
+			{ "What is the plural of 'child'?", "Children", "Childs", "Childes", "Childrens" },
+			{ "Which sentence is written correctly?", "The dog barks.", "the dog barks.", "the Dog barks", "The dog barks" },
+		},
+		{ -- Grade 3
+			{ "Which word is an adjective (a describing word)?", "Beautiful", "Swim", "Garden", "Slowly" },
+			{ "What is the past tense of 'go'?", "Went", "Goed", "Goes", "Going" },
+			{ "Which word means the same as 'happy'?", "Glad", "Sad", "Angry", "Tired" },
+			{ "Which punctuation mark ends a question?", "?", "!", ".", "," },
+			{ "What is the plural of 'mouse'?", "Mice", "Mouses", "Meese", "Mousies" },
+			{ "Which word is spelled correctly?", "Because", "Becuase", "Becos", "Beacause" },
+			{ "'Un' + 'happy' makes…", "Unhappy", "Happyun", "Nothappy", "Inhappy" },
+		},
+		{ -- Grade 4
+			{ "Which word is an adverb?", "Quietly", "Quiet", "Quietness", "Hush" },
+			{ "What is the past tense of 'eat'?", "Ate", "Eated", "Eats", "Eating" },
+			{ "Which word is a synonym (same meaning) of 'big'?", "Huge", "Tiny", "Thin", "Short" },
+			{ "Which word is an antonym (opposite) of 'brave'?", "Cowardly", "Bold", "Strong", "Heroic" },
+			{ "Which word is a pronoun?", "She", "Girl", "Run", "Pretty" },
+			{ "Choose the right word: 'They ___ playing football.'", "are", "is", "am", "be" },
+			{ "What does a dictionary tell you?", "What words mean", "The weather", "The time", "Football scores" },
+		},
+		{ -- Grade 5
+			{ "Which sentence uses the apostrophe correctly?", "It's raining today.", "Its' raining today.", "It,s raining today.", "Its raining' today." },
+			{ "'As fast as a cheetah' is a…", "Simile", "Metaphor", "Question", "Verb" },
+			{ "Which word is a conjunction (a joining word)?", "Because", "Banana", "Under", "Loudly" },
+			{ "What is the prefix in 'rewrite'?", "re", "write", "rite", "wri" },
+			{ "Which word sounds the same as 'there' (a homophone)?", "Their", "Three", "Where", "Here" },
+			{ "What is the comparative of 'good'?", "Better", "Gooder", "Best", "More good" },
+			{ "Which word is a preposition?", "Under", "Jump", "Happy", "Teacher" },
+		},
+		{ -- Grade 6
+			{ "'The classroom was a zoo' is a…", "Metaphor", "Simile", "Rhyme", "Question" },
+			{ "Which sentence is in the passive voice?", "The cake was eaten by Sam.", "Sam ate the cake.", "Sam eats cake.", "Sam will eat cake." },
+			{ "What is the superlative of 'bad'?", "Worst", "Worse", "Baddest", "Most bad" },
+			{ "Which word means 'to make something smaller'?", "Reduce", "Expand", "Increase", "Enlarge" },
+			{ "'Silly snakes slide slowly' is an example of…", "Alliteration", "Rhyme", "A simile", "A plural" },
+			{ "Which of these is a complete sentence?", "The bird sang sweetly.", "Sang sweetly.", "The bird.", "Sweetly the." },
+			{ "Which suffix turns 'kind' into a noun?", "-ness", "-ly", "-er", "-est" },
+		},
+	},
+	science = {
+		{ -- Grade 1
+			{ "How many legs does a spider have?", "8", "6", "10", "4" },
+			{ "Which animal can fly?", "Bird", "Dog", "Fish", "Cow" },
+			{ "What do we use to see?", "Eyes", "Ears", "Nose", "Hands" },
+			{ "What do plants need to grow?", "Water and sunlight", "Only sand", "Music", "Darkness" },
+			{ "What is a baby frog called?", "Tadpole", "Puppy", "Kitten", "Chick" },
+			{ "Which season is the coldest?", "Winter", "Summer", "Spring", "Autumn" },
+			{ "Ice is water that is…", "Frozen", "Boiling", "Coloured", "Windy" },
+		},
+		{ -- Grade 2
+			{ "Which of these is a mammal?", "Dolphin", "Shark", "Crocodile", "Parrot" },
+			{ "Which part of a plant grows under the ground?", "Roots", "Flowers", "Leaves", "Fruit" },
+			{ "What does a caterpillar turn into?", "Butterfly", "Bee", "Spider", "Snail" },
+			{ "Which gas do we need to breathe?", "Oxygen", "Helium", "Smoke", "Carbon dioxide" },
+			{ "What makes a shadow?", "Something blocking light", "Wind", "Water", "Sound" },
+			{ "Which material sticks to a magnet?", "Iron", "Wood", "Plastic", "Glass" },
+			{ "Which animal eats only plants?", "Cow", "Lion", "Shark", "Eagle" },
+		},
+		{ -- Grade 3
+			{ "At what temperature does water freeze?", "0 °C", "10 °C", "100 °C", "−20 °C" },
+			{ "Which organ pumps blood around the body?", "Heart", "Lungs", "Brain", "Stomach" },
+			{ "What do plants need to make their food?", "Sunlight", "Moonlight", "Sand", "Music" },
+			{ "Which of these is a solid?", "Rock", "Milk", "Steam", "Juice" },
+			{ "How many bones does an adult human have?", "206", "100", "52", "500" },
+			{ "Animals that eat both plants and meat are called…", "Omnivores", "Herbivores", "Carnivores", "Insects" },
+			{ "Which planet do we live on?", "Earth", "Mars", "Jupiter", "Venus" },
+		},
+		{ -- Grade 4
+			{ "Which is the hottest planet?", "Venus", "Mercury", "Mars", "Neptune" },
+			{ "What is the Sun?", "A star", "A planet", "A moon", "A comet" },
+			{ "Water turning into vapour is called…", "Evaporation", "Freezing", "Melting", "Rusting" },
+			{ "Which organs do we breathe with?", "Lungs", "Liver", "Heart", "Kidneys" },
+			{ "Sound travels as…", "Vibrations", "Light", "Smoke", "Magnets" },
+			{ "Which material lets electricity flow through it?", "Copper", "Rubber", "Wood", "Plastic" },
+			{ "Animals with a backbone are called…", "Vertebrates", "Invertebrates", "Insects", "Fungi" },
+		},
+		{ -- Grade 5
+			{ "Which force pulls things down to the ground?", "Gravity", "Friction", "Magnetism", "Wind" },
+			{ "How long does the Earth take to go around the Sun?", "One year", "One day", "One month", "One week" },
+			{ "Which planet is famous for its rings?", "Saturn", "Mars", "Mercury", "Earth" },
+			{ "Which gas do plants take in from the air?", "Carbon dioxide", "Oxygen", "Helium", "Hydrogen" },
+			{ "Which part of a cell controls it?", "Nucleus", "Cell wall", "Leaf", "Root" },
+			{ "The force that slows down a sliding object is…", "Friction", "Gravity", "Speed", "Light" },
+			{ "Which is the largest planet?", "Jupiter", "Saturn", "Earth", "Neptune" },
+		},
+		{ -- Grade 6
+			{ "What is H₂O?", "Water", "Salt", "Air", "Sugar" },
+			{ "What is the centre of an atom called?", "Nucleus", "Electron", "Orbit", "Shell" },
+			{ "Which blood vessels carry blood AWAY from the heart?", "Arteries", "Veins", "Nerves", "Tendons" },
+			{ "At what temperature does water boil (at sea level)?", "100 °C", "50 °C", "0 °C", "212 °C" },
+			{ "The changing shapes of the Moon each night are called its…", "Phases", "Orbits", "Eclipses", "Tides" },
+			{ "Electricity made from sunlight by panels is…", "Solar power", "Hydro power", "Wind power", "Coal power" },
+			{ "Which is the heaviest snake in the world?", "Green anaconda", "King cobra", "Rattlesnake", "Garter snake" },
+		},
+	},
+	world = {
+		{ -- Grade 1
+			{ "Where do penguins live in the wild?", "Antarctica", "The desert", "The jungle", "The city" },
+			{ "A very big, dry, sandy place is called a…", "Desert", "Ocean", "Forest", "Island" },
+			{ "Where do fish live?", "In water", "In trees", "In the sky", "Under the bed" },
+			{ "What is a map?", "A drawing of a place", "A kind of food", "A song", "A toy car" },
+			{ "'Bonjour' in French means…", "Hello", "Goodbye", "Thank you", "Please" },
+			{ "Which one of these is a country?", "Brazil", "Banana", "Bicycle", "Blue" },
+			{ "What colour is the sky on a sunny day?", "Blue", "Green", "Red", "Black" },
+		},
+		{ -- Grade 2
+			{ "How many continents are there?", "7", "5", "6", "9" },
+			{ "'Gracias' in Spanish means…", "Thank you", "Hello", "Sorry", "Friend" },
+			{ "Big Ben is in which city?", "London", "New York", "Tokyo", "Cairo" },
+			{ "Which way does a compass needle point?", "North", "South", "Down", "Up" },
+			{ "Land with water all around it is an…", "Island", "Desert", "Mountain", "Valley" },
+			{ "'Namaste' in Hindi means…", "Hello", "Goodnight", "Food", "School" },
+			{ "Which animal lives in the Arctic?", "Polar bear", "Camel", "Kangaroo", "Lion" },
+		},
+		{ -- Grade 3
+			{ "Which is the biggest ocean?", "Pacific", "Atlantic", "Indian", "Arctic" },
+			{ "In which city is the Eiffel Tower?", "Paris", "London", "Rome", "Madrid" },
+			{ "The great pyramids are in which country?", "Egypt", "India", "Brazil", "Japan" },
+			{ "'Arigatou' in Japanese means…", "Thank you", "Good morning", "Cat", "Yes" },
+			{ "Which is the biggest rainforest on Earth?", "The Amazon", "The Sahara", "The Alps", "The Arctic" },
+			{ "Kangaroos live in the wild in which country?", "Australia", "Canada", "Egypt", "Spain" },
+			{ "'Shukran' in Arabic means…", "Thank you", "Hello", "Water", "Camel" },
+		},
+		{ -- Grade 4
+			{ "What is the capital city of Japan?", "Tokyo", "Kyoto", "Osaka", "Beijing" },
+			{ "Which city is famous for samba and carnival?", "Rio de Janeiro", "London", "Tokyo", "Cairo" },
+			{ "Which is the longest river in Africa?", "The Nile", "The Amazon", "The Thames", "The Ganges" },
+			{ "Which continent is India in?", "Asia", "Africa", "Europe", "South America" },
+			{ "What is the capital city of Spain?", "Madrid", "Barcelona", "Seville", "Lisbon" },
+			{ "Which imaginary line splits the Earth into north and south?", "The Equator", "The Prime Meridian", "The Date Line", "The Pole" },
+			{ "'Olá' in Portuguese means…", "Hello", "Beach", "Goodbye", "Ball" },
+		},
+		{ -- Grade 5
+			{ "What is the capital city of Saudi Arabia?", "Riyadh", "Jeddah", "Dubai", "Cairo" },
+			{ "Mount Everest is in which mountains?", "The Himalayas", "The Alps", "The Andes", "The Rockies" },
+			{ "Which country has the most people?", "India", "Brazil", "France", "Egypt" },
+			{ "What is the capital city of the USA?", "Washington, D.C.", "New York", "Los Angeles", "Chicago" },
+			{ "Which is the biggest hot desert in the world?", "The Sahara", "The Gobi", "The Kalahari", "The Mojave" },
+			{ "Which ocean lies between Europe and America?", "Atlantic", "Pacific", "Indian", "Arctic" },
+			{ "The money used in the UAE is called the…", "Dirham", "Euro", "Dollar", "Rupee" },
+		},
+		{ -- Grade 6
+			{ "Lines of longitude run from…", "Pole to pole", "East to west", "Ocean to ocean", "City to city" },
+			{ "What is the capital city of Brazil?", "Brasília", "Rio de Janeiro", "São Paulo", "Lima" },
+			{ "Which is the smallest continent?", "Australia", "Europe", "Antarctica", "South America" },
+			{ "Which country is shaped like a boot?", "Italy", "France", "Chile", "Japan" },
+			{ "The Amazon river flows into which ocean?", "Atlantic", "Pacific", "Indian", "Arctic" },
+			{ "What is the capital city of India?", "New Delhi", "Mumbai", "Agra", "Kolkata" },
+			{ "We have day and night because the Earth…", "Spins around", "Is flat", "Has oceans", "Has a moon" },
+		},
+	},
 }
+local QUIZ_SUBJECTS = { maths = "➗ Maths", english = "📖 English", science = "🔬 Science", world = "🌍 World" }
+local QUIZ_LEN = 5
+
+-- MATHS: a fresh question every time, at the right level for each grade
+local function wrongNumbers(ans, spread, avoidNeg)
+	local seen, out = { [ans] = true }, {}
+	for _ = 1, 60 do
+		if #out == 3 then
+			break
+		end
+		local w = ans + math.random(1, spread) * (math.random() < 0.5 and -1 or 1)
+		if not seen[w] and not (avoidNeg and w < 0) then
+			seen[w] = true
+			table.insert(out, w)
+		end
+	end
+	local k = 1
+	while #out < 3 do
+		if not seen[ans + spread + k] then
+			seen[ans + spread + k] = true
+			table.insert(out, ans + spread + k)
+		end
+		k += 1
+	end
+	return out
+end
+local function numQ(q, ans, spread, avoidNeg)
+	local w = wrongNumbers(ans, spread, avoidNeg ~= false)
+	return { q, tostring(ans), tostring(w[1]), tostring(w[2]), tostring(w[3]) }
+end
+local function mathsQ(g)
+	local r = math.random
+	local k = r(1, 4)
+	if g == 1 then
+		if k <= 2 then
+			local a, b = r(1, 10), r(1, 9)
+			return numQ(a .. " + " .. b .. " = ?", a + b, 3)
+		elseif k == 3 then
+			local a = r(6, 20)
+			local b = r(1, a - 1)
+			return numQ(a .. " − " .. b .. " = ?", a - b, 3)
+		else
+			local a = r(1, 19)
+			return numQ("Which number comes after " .. a .. "?", a + 1, 3)
+		end
+	elseif g == 2 then
+		if k == 1 then
+			local a, b = r(11, 60), r(10, 39)
+			return numQ(a .. " + " .. b .. " = ?", a + b, 10)
+		elseif k == 2 then
+			local a = r(30, 99)
+			local b = r(10, a - 5)
+			return numQ(a .. " − " .. b .. " = ?", a - b, 10)
+		elseif k == 3 then
+			local m = ({ 2, 5, 10 })[r(1, 3)]
+			local a = r(1, 10)
+			return numQ(a .. " × " .. m .. " = ?", a * m, m)
+		else
+			local a = r(2, 20) * 2
+			return numQ("What is half of " .. a .. "?", a / 2, 4)
+		end
+	elseif g == 3 then
+		if k <= 2 then
+			local a, b = r(2, 10), r(2, 10)
+			return numQ(a .. " × " .. b .. " = ?", a * b, math.max(3, a))
+		elseif k == 3 then
+			local b, c = r(2, 10), r(2, 10)
+			return numQ((b * c) .. " ÷ " .. b .. " = ?", c, 3)
+		else
+			local a, b = r(100, 499), r(100, 399)
+			return numQ(a .. " + " .. b .. " = ?", a + b, 20)
+		end
+	elseif g == 4 then
+		if k == 1 then
+			local a, b = r(12, 49), r(3, 9)
+			return numQ(a .. " × " .. b .. " = ?", a * b, 12)
+		elseif k == 2 then
+			local d = ({ 2, 3, 4, 5, 10 })[r(1, 5)]
+			local n = d * r(3, 12)
+			return numQ("What is 1/" .. d .. " of " .. n .. "?", n / d, 4)
+		elseif k == 3 then
+			local a = r(101, 989)
+			return numQ("Round " .. a .. " to the nearest 10.", math.floor(a / 10 + 0.5) * 10, 3) -- wrongs fixed below
+		else
+			local a, b = r(400, 999), r(100, 399)
+			return numQ(a .. " − " .. b .. " = ?", a - b, 20)
+		end
+	elseif g == 5 then
+		if k == 1 then
+			local a, b = r(11, 25), r(11, 19)
+			return numQ(a .. " × " .. b .. " = ?", a * b, 25)
+		elseif k == 2 then
+			-- decimals, in tenths
+			local a, b = r(11, 59), r(11, 39)
+			local ans = a + b
+			local w = wrongNumbers(ans, 6, true)
+			local function t(x)
+				return string.format("%.1f", x / 10)
+			end
+			return { t(a) .. " + " .. t(b) .. " = ?", t(ans), t(w[1]), t(w[2]), t(w[3]) }
+		elseif k == 3 then
+			local d = r(5, 9)
+			local a = r(1, d - 2)
+			local b = r(1, d - 1 - a)
+			return { a .. "/" .. d .. " + " .. b .. "/" .. d .. " = ?", (a + b) .. "/" .. d, (a + b) .. "/" .. (d * 2), (a + b + 1) .. "/" .. d, (math.max(1, b - a)) .. "/" .. (d + 1) }
+		else
+			local p = ({ 10, 20, 50 })[r(1, 3)]
+			local n = r(2, 20) * 10
+			return numQ(p .. "% of " .. n .. " = ?", n * p / 100, 10)
+		end
+	else
+		if k == 1 then
+			local p = ({ 25, 75, 15, 40 })[r(1, 4)]
+			local n = r(1, 8) * 20
+			return numQ(p .. "% of " .. n .. " = ?", n * p / 100, 6)
+		elseif k == 2 then
+			local x, y = r(1, 4), r(2, 5)
+			local total = (x + y) * r(2, 6)
+			return numQ("Share " .. total .. " sweets in the ratio " .. x .. " : " .. y .. ". How many in the BIGGER share?", total / (x + y) * math.max(x, y), 4)
+		elseif k == 3 then
+			local a, b = -r(2, 12), r(3, 15)
+			return numQ("(" .. a .. ") + " .. b .. " = ?", a + b, 5, false)
+		else
+			local a, b, c = r(2, 9), r(2, 9), r(2, 9)
+			local q = numQ(a .. " + " .. b .. " × " .. c .. " = ?", a + b * c, 6)
+			if not table.find(q, tostring((a + b) * c)) then
+				q[3] = tostring((a + b) * c) -- the classic mistake: adding first
+			end
+			return q
+		end
+	end
+end
+
+-- the answers shuffled, with the index of the right one
+local function shuffledQ(q)
+	local order = { 1, 2, 3, 4 }
+	for i = 4, 2, -1 do
+		local r = math.random(1, i)
+		order[i], order[r] = order[r], order[i]
+	end
+	local shown, right = {}, 1
+	for i, o in ipairs(order) do
+		shown[i] = q[o + 1]
+		if o == 1 then
+			right = i
+		end
+	end
+	return { q = q[1], options = shown, right = right }
+end
+
 promptHandlers.schoolClass = function(plr, zoneId)
-	local s = Session[plr]
+	local s, d = Session[plr], Data[plr]
 	local sc = WB.schools and WB.schools[zoneId]
 	if not sc or s.zone ~= zoneId then
 		return
 	end
-	if s.quiz and os.clock() - s.quiz.t < 120 then
+	if s.quiz and os.clock() - s.quiz.t < 180 then
 		return
 	end
-	if os.clock() - (s.lastClass or -999) < 45 then
+	if os.clock() - (s.lastClass or -999) < 20 then
 		notify(plr, "📚 The class is on a short break — come back in a moment!", "bad")
 		return
 	end
-	local pool = {}
-	for i = 1, #QUIZ do
-		pool[i] = i
-	end
-	local qs = {}
-	for k = 1, 3 do
-		local j = math.random(k, #pool)
-		pool[k], pool[j] = pool[j], pool[k]
-		local q = QUIZ[pool[k]]
-		local order = { 1, 2, 3, 4 }
-		for i = 4, 2, -1 do
-			local r = math.random(1, i)
-			order[i], order[r] = order[r], order[i]
-		end
-		local shown, right = {}, 1
-		for i, o in ipairs(order) do
-			shown[i] = q[o + 1]
-			if o == 1 then
-				right = i
-			end
-		end
-		qs[k] = { q = q[1], options = shown, right = right }
-	end
-	s.quiz = { qs = qs, i = 1, score = 0, school = sc.name, zone = zoneId, t = os.clock() }
-	ClientRE:FireClient(plr, "schoolQuiz", { school = sc.name, n = 1, total = 3, q = qs[1].q, options = qs[1].options })
+	s.classPick = { zone = zoneId, school = sc.name, t = os.clock() }
+	ClientRE:FireClient(plr, "schoolPick", { school = sc.name, stars = d.quizStars or {}, grade = d.lastGrade or 1 })
 end
 
 
@@ -1529,6 +1867,545 @@ end
 ------------------------------------------------------------------
 local actions = {}
 
+------------------------------------------------------------------
+-- Dubai Gold Souk 🪙: buy and sell gold. The price moves every 15 seconds (sometimes a lot!),
+-- and the shop buys gold back a little cheaper than it sells it — buy low, sell high to make a profit.
+------------------------------------------------------------------
+local GOLD = { price = 60, base = 60, history = {} }
+for i = 1, 24 do
+	GOLD.history[i] = GOLD.price
+end
+local GOLD_BUYBACK = 0.96 -- the shop pays 96% of its selling price when it buys your gold back
+local GOLD_AMOUNTS = { [1] = true, [5] = true, [10] = true, [50] = true }
+local function goldSellPrice()
+	return math.floor(GOLD.price * GOLD_BUYBACK * 100 + 0.5) / 100
+end
+local function goldInfo(plr)
+	local d = Data[plr]
+	return { price = GOLD.price, sell = goldSellPrice(), history = GOLD.history, grams = d.gold or 0, cost = d.goldCost or 0, cash = d.cash }
+end
+local function goldBoardText()
+	local h = GOLD.history
+	local prev = h[#h - 1] or GOLD.price
+	local arrow = GOLD.price > prev and "▲" or (GOLD.price < prev and "▼" or "•")
+	return string.format("GOLD TODAY  %s\n$%.2f per gram", arrow, GOLD.price)
+end
+task.spawn(function()
+	while true do
+		task.wait(15)
+		local drift = (GOLD.base - GOLD.price) * 0.05 -- the price always drifts back towards normal
+		local move = GOLD.price * (math.random() - 0.5) * 0.06
+		if math.random() < 0.1 then
+			move *= 3 -- big news: the market jumps!
+		end
+		GOLD.price = math.clamp(math.floor((GOLD.price + drift + move) * 100 + 0.5) / 100, 35, 95)
+		table.insert(GOLD.history, GOLD.price)
+		if #GOLD.history > 24 then
+			table.remove(GOLD.history, 1)
+		end
+		for _, t in ipairs(WB.goldBoards or {}) do
+			pcall(function()
+				t.Text = goldBoardText()
+			end)
+		end
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local s = Session[plr]
+			if s and s.goldOpen and Data[plr] then
+				ClientRE:FireClient(plr, "goldShop", goldInfo(plr))
+			end
+		end
+	end
+end)
+task.delay(5, function()
+	for _, t in ipairs(WB.goldBoards or {}) do
+		pcall(function()
+			t.Text = goldBoardText()
+		end)
+	end
+end)
+
+local function nearGold(plr)
+	local root = getRoot(plr)
+	local G = WB.goldSouk
+	return root and G and Session[plr].zone == G.zone and (root.Position - G.center).Magnitude < 90
+end
+
+promptHandlers.goldShop = function(plr)
+	if not nearGold(plr) then
+		return
+	end
+	Session[plr].goldOpen = true
+	local info = goldInfo(plr)
+	info.open = true
+	ClientRE:FireClient(plr, "goldShop", info)
+end
+
+actions.goldClose = function(plr)
+	Session[plr].goldOpen = nil
+end
+
+actions.goldTrade = function(plr, kind, grams)
+	local s, d = Session[plr], Data[plr]
+	if not s.goldOpen or not nearGold(plr) then
+		return
+	end
+	if os.clock() - (s.lastGoldTrade or 0) < 0.4 then
+		return
+	end
+	s.lastGoldTrade = os.clock()
+	d.gold, d.goldCost = d.gold or 0, d.goldCost or 0
+	local msg
+	if kind == "buy" and GOLD_AMOUNTS[grams] then
+		local cost = math.ceil(GOLD.price * grams)
+		if not trySpend(plr, cost) then
+			return
+		end
+		d.gold += grams
+		d.goldCost += cost
+		msg = "🪙 You bought " .. grams .. " g of gold for $" .. fmt(cost)
+		if not d.goldBought then
+			d.goldBought = true
+			addXP(plr, 20, "First gold")
+		end
+	elseif kind == "sell" then
+		if grams == "all" then
+			grams = d.gold
+		end
+		if not (GOLD_AMOUNTS[grams] or grams == d.gold) or grams < 1 or grams > d.gold then
+			return
+		end
+		local pay = math.floor(goldSellPrice() * grams)
+		local paid = d.goldCost * grams / d.gold -- what this gold cost you
+		d.goldCost = math.max(0, d.goldCost - paid)
+		d.gold -= grams
+		if d.gold == 0 then
+			d.goldCost = 0
+		end
+		d.cash += pay
+		local profit = math.floor(pay - paid + 0.5)
+		if profit > 0 then
+			msg = "💰 Sold " .. grams .. " g for $" .. fmt(pay) .. " — PROFIT +$" .. fmt(profit) .. "!"
+			if not d.goldProfit then
+				d.goldProfit = true
+				addXP(plr, 50, "First gold profit")
+				createPost(plr, "Bought gold LOW and sold it HIGH at the Dubai Gold Souk 🪙📈 +$" .. fmt(profit) .. " profit!")
+			end
+		elseif profit < 0 then
+			msg = "📉 Sold " .. grams .. " g for $" .. fmt(pay) .. " — that's $" .. fmt(-profit) .. " less than you paid. Buy low, sell high!"
+		else
+			msg = "🪙 Sold " .. grams .. " g for $" .. fmt(pay)
+		end
+	else
+		return
+	end
+	sendState(plr)
+	local info = goldInfo(plr)
+	info.msg = msg
+	ClientRE:FireClient(plr, "goldShop", info)
+end
+
+------------------------------------------------------------------
+-- Parachute Catch 🪂🎁 (Dubai beach): 60 seconds to catch the gifts floating down
+------------------------------------------------------------------
+promptHandlers.catchGame = function(plr)
+	local s = Session[plr]
+	local G = WB.catchGame
+	local root, hum = getRoot(plr)
+	if not (G and root and hum) or s.zone ~= G.zone or s.catch or s.parasail or s.camel or s.tour or s.drill then
+		return
+	end
+	if (root.Position - G.booth).Magnitude > 40 then
+		return
+	end
+	if os.clock() - (s.lastCatch or -999) < 6 then
+		notify(plr, "🪂 The next round is being loaded into the plane — one moment!", "bad")
+		return
+	end
+	if hum.SeatPart then
+		hum.Sit = false
+	end
+	local round = { t0 = os.clock() }
+	s.catch = round
+	task.delay(120, function()
+		if s.catch == round then
+			s.catch = nil
+		end
+	end)
+	ClientRE:FireClient(plr, "catchGame", { center = G.center, size = G.size, duration = 60, best = Data[plr].bestCatch or 0 })
+end
+
+actions.catchDone = function(plr, score)
+	local s, d = Session[plr], Data[plr]
+	local g = s.catch
+	if not g or type(score) ~= "number" then
+		return
+	end
+	s.catch = nil
+	s.lastCatch = os.clock()
+	if os.clock() - g.t0 < 50 then
+		return
+	end
+	local n = math.clamp(math.floor(score), 0, 150)
+	local cash = n * 4
+	d.cash += cash
+	addXP(plr, math.min(60, 10 + math.floor(n / 2)), "Parachute Catch")
+	local msg = "🪂 " .. n .. " points! +$" .. cash
+	if n > (d.bestCatch or 0) then
+		if (d.bestCatch or 0) > 0 then
+			msg ..= "  🏆 NEW BEST!"
+		end
+		d.bestCatch = n
+	end
+	if not d.catchPlayed then
+		d.catchPlayed = true
+		createPost(plr, "Parachute Catch on the Dubai beach 🪂🎁 I scored " .. n .. " points!")
+	end
+	notify(plr, msg, "good")
+	sendState(plr)
+end
+
+------------------------------------------------------------------
+-- Camel rides 🐪: hop on a saddled camel and walk it anywhere (Riyadh desert, Egypt pyramids).
+-- The camel is welded under your character (so everyone sees you ride it) and you walk it with
+-- your normal controls; each screen animates its legs (Camels.lua).
+------------------------------------------------------------------
+local function findCamel(id)
+	for _, c in ipairs(WB.camels or {}) do
+		if c.id == id then
+			return c
+		end
+	end
+end
+
+local function releaseCamel(plr)
+	local s = Session[plr]
+	local ride = s and s.camel
+	if not ride then
+		return
+	end
+	s.camel = nil
+	if ride.model then
+		ride.model:Destroy()
+	end
+	-- the camel goes back to where it was waiting
+	if ride.home and ride.home.model then
+		ride.home.model.Parent = ride.home.folder
+		ride.home.taken = nil
+	end
+	if plr.Parent then
+		ClientRE:FireClient(plr, "camelOff")
+	end
+end
+
+promptHandlers.rideCamel = function(plr, id)
+	local s = Session[plr]
+	local home = findCamel(id)
+	local root, hum = getRoot(plr)
+	if not (home and root and hum) or home.taken or s.camel or s.zone ~= home.zone then
+		return
+	end
+	if s.tour or s.race or s.drill or s.parasail or s.traveling or s.taxi or s.lift or s.penalty then
+		return
+	end
+	if (root.Position - home.model.PrimaryPart.Position).Magnitude > 25 then
+		return
+	end
+	if hum.SeatPart then
+		hum.Sit = false
+		task.wait(0.15)
+	end
+	-- the waiting camel steps out; your own riding camel appears under you
+	home.taken = plr
+	home.model.Parent = nil
+	local look = root.CFrame.LookVector
+	local yaw = math.atan2(-look.X, -look.Z)
+	local h = home.model:GetAttribute("RiderHeight") or 10
+	local ground = CFrame.new(root.Position - Vector3.new(0, hum.HipHeight + root.Size.Y / 2, 0)) * CFrame.Angles(0, yaw, 0)
+	local m = WB.buildCamel(ground, { saddle = true, rig = true })
+	m.Name = "RidingCamel"
+	for _, p in ipairs(m:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.Anchored = false
+			p.Massless = true
+			p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+		end
+	end
+	-- lift the rider into the saddle, then fix the camel under them
+	plr.Character:PivotTo(ground * CFrame.new(0, h, 0))
+	local w = Instance.new("Weld")
+	w.Name = "CamelWeld"
+	w.Part0 = root
+	w.Part1 = m.PrimaryPart
+	w.C0 = CFrame.new(0, -h, 0)
+	w.Parent = m.PrimaryPart
+	m.Parent = plr.Character
+	CollectionService:AddTag(m, "RidingCamel")
+	local ride = { model = m, home = home }
+	s.camel = ride
+	ClientRE:FireClient(plr, "camelRide", { h = h })
+	notify(plr, "🐪 Walk your camel with the normal controls! Hold Shift / R2 to trot. Jump to get off.", "good")
+	local d = Data[plr]
+	if not d.camelRide then
+		d.camelRide = true
+		addXP(plr, 40, "First camel ride")
+		createPost(plr, "Riding a CAMEL through the desert 🐪🏜️ it's so tall up here!")
+		sendState(plr)
+	end
+	-- safety net: give the camel back if you leave the city, reset, or the camel vanished
+	task.spawn(function()
+		while s.camel == ride do
+			task.wait(1)
+			local c = plr.Parent and plr.Character
+			if not (c and m.Parent == c and m.PrimaryPart and c:FindFirstChild("HumanoidRootPart")) or s.zone ~= home.zone then
+				releaseCamel(plr)
+			end
+		end
+	end)
+end
+
+actions.camelOff = function(plr)
+	releaseCamel(plr)
+end
+
+------------------------------------------------------------------
+-- Dubai water sports 🪂🏍️: parasailing high over the sea, jet skis
+------------------------------------------------------------------
+promptHandlers.jetski = function(plr)
+	local s, d = Session[plr], Data[plr]
+	local WS = WB.waterSports
+	local root, hum = getRoot(plr)
+	if not (WS and root and hum) or s.zone ~= WS.zone or s.tour or s.race or s.parasail then
+		return
+	end
+	if (root.Position - WS.jetSpawn.Position).Magnitude > 160 then
+		return
+	end
+	launchCraft(plr, WB.buildJetSki(WS.jetSpawn), JETSKI_SPEED, "Ride 🏍️")
+	notify(plr, "🏍️ Your jet ski is ready! W/S speed, A/D steer (controller: triggers + left stick). Jump to get off.", "good")
+	if not d.jetski then
+		d.jetski = true
+		addXP(plr, 40, "First jet ski ride")
+		createPost(plr, "Jet ski in DUBAI 🏍️🌊💨 full speed past the Palm island!")
+		sendState(plr)
+	end
+end
+
+local function removeParasail(plr)
+	local c = plr.Character
+	local p = c and c:FindFirstChild("Parasail")
+	if p then
+		p:Destroy()
+	end
+end
+
+promptHandlers.parasail = function(plr)
+	local s = Session[plr]
+	local WS = WB.waterSports
+	local root, hum = getRoot(plr)
+	if not (WS and root and hum) or s.zone ~= WS.zone or s.parasail or s.tour or s.race or s.drill or s.penalty or s.traveling or s.taxi or s.lift then
+		return
+	end
+	if (root.Position - WS.launch).Magnitude > 160 then
+		return
+	end
+	if os.clock() - (s.lastParasail or -999) < 6 then
+		notify(plr, "🪂 The crew is packing the parachute — try again in a few seconds!", "bad")
+		return
+	end
+	if hum.SeatPart then
+		hum.Sit = false
+		task.wait(0.15)
+	end
+	removeParasail(plr)
+	local ride = { t0 = os.clock() }
+	s.parasail = ride
+	-- the canopy is welded to your character, so everybody on the beach sees you fly
+	local chute = WB.buildParasailChute(root.CFrame * CFrame.new(0, 4.4, 0), WB.PARA_PALETTES[math.random(#WB.PARA_PALETTES)])
+	for _, p in ipairs(chute:GetDescendants()) do
+		if p:IsA("BasePart") then
+			p.Anchored = false
+			p.Massless = true
+			p.CanCollide, p.CanQuery, p.CanTouch = false, false, false
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = root
+			w.Part1 = p
+			w.Parent = p
+		end
+	end
+	chute.Parent = plr.Character
+	-- safety net: never stay "parasailing" forever (the client crashed, reset...)
+	task.delay(330, function()
+		if s.parasail == ride then
+			s.parasail = nil
+			removeParasail(plr)
+		end
+	end)
+	ClientRE:FireClient(plr, "parasail", { land = WS.land })
+	notify(plr, "🪂 Hold on tight — the boat is pulling you up into the sky!", "good")
+end
+
+actions.parasailDone = function(plr, finished, rings)
+	local s, d = Session[plr], Data[plr]
+	local ride = s.parasail
+	if not ride then
+		return
+	end
+	s.parasail = nil
+	s.lastParasail = os.clock()
+	removeParasail(plr)
+	local WS = WB.waterSports
+	if WS and s.zone == WS.zone then
+		teleport(plr, WS.land)
+	end
+	if finished ~= true or os.clock() - ride.t0 < 45 then
+		return
+	end
+	local n = math.clamp(math.floor(tonumber(rings) or 0), 0, 8)
+	local cash = 100 + n * 20 + (n == 8 and 100 or 0)
+	d.cash += cash
+	d.parasails = (d.parasails or 0) + 1
+	addXP(plr, 30 + n * 5, "Parasailing")
+	if d.parasails == 1 then
+		addXP(plr, 80, "First parasail flight")
+		d.followers += 25
+		createPost(plr, "PARASAILING over Dubai 🪂🌊 I could see the whole city, the Palm island and the giant tower!!")
+	end
+	notify(plr, "🪂 What a flight! " .. n .. "/8 golden rings  +$" .. cash .. (n == 8 and "  ALL RINGS! 🌟" or ""), "good")
+	sendState(plr)
+end
+
+------------------------------------------------------------------
+-- La Granja Football Academy ⚽: dribbling slalom + shooting practice
+------------------------------------------------------------------
+promptHandlers.academyDrill = function(plr, kind)
+	local s = Session[plr]
+	local A = WB.academy
+	local root, hum = getRoot(plr)
+	if not (A and root and hum) or s.zone ~= A.zone or s.drill or s.tour or s.race or s.penalty or s.traveling then
+		return
+	end
+	if os.clock() - (s.lastDrill or -999) < 12 then
+		notify(plr, "⚽ Catch your breath — the next drill starts in a few seconds!", "bad")
+		return
+	end
+	if hum.SeatPart then
+		hum.Sit = false
+		task.wait(0.1)
+	end
+	local drill
+	if kind == "dribble" then
+		drill = { kind = "dribble", t0 = os.clock() }
+		local st = A.drillStart.Position + Vector3.new(0, 3, 0)
+		teleport(plr, CFrame.lookAt(st, Vector3.new(A.gates[1].X, st.Y, A.gates[1].Z)))
+		ClientRE:FireClient(plr, "academyDrill", { kind = "dribble", gates = A.gates, limit = 90 })
+	elseif kind == "shoot" then
+		drill = { kind = "shoot", t0 = os.clock() }
+		teleport(plr, A.shootCf)
+		ClientRE:FireClient(plr, "academyDrill", { kind = "shoot", ball = A.ball, goal = A.goal, right = A.goalRight, shots = 5 })
+	else
+		return
+	end
+	s.drill = drill
+	task.delay(150, function()
+		if s.drill == drill then
+			s.drill = nil
+		end
+	end)
+end
+
+actions.academyDrillDone = function(plr, result)
+	local s, d = Session[plr], Data[plr]
+	local dr = s.drill
+	if not dr or type(result) ~= "number" then
+		return
+	end
+	s.drill = nil
+	s.lastDrill = os.clock()
+	local el = os.clock() - dr.t0
+	local cash, xp, msg
+	if dr.kind == "dribble" then
+		if el < #WB.academy.gates * 0.9 or el > 160 then
+			return
+		end
+		local t = math.floor(math.max(result, 1) * 10 + 0.5) / 10
+		cash = 60 + (t < 35 and 60 or (t < 50 and 30 or 0))
+		xp = 30
+		msg = "⚽ Slalom done in " .. t .. " s! +$" .. cash
+		if (d.bestDrill or 0) == 0 or t < d.bestDrill then
+			d.bestDrill = t
+			msg = msg .. "  🏅 New personal best!"
+		end
+	else
+		if el < 8 then
+			return
+		end
+		local goals = math.clamp(math.floor(result), 0, 5)
+		cash = goals * 25 + (goals == 5 and 75 or 0)
+		xp = 15 + goals * 8
+		msg = "🥅 " .. goals .. " / 5 goals! +$" .. cash .. (goals == 5 and "  PERFECT! 🔥" or "")
+	end
+	d.cash += cash
+	addXP(plr, xp, "Football training")
+	notify(plr, msg, "good")
+	if not d.academy then
+		d.academy = true
+		createPost(plr, "Training at La Granja Football Academy ⚽🔥 future superstar!")
+	end
+	sendState(plr)
+end
+
+actions.academyDrillQuit = function(plr)
+	Session[plr].drill = nil
+end
+
+-- school class: the grade + subject you picked starts the quiz
+actions.schoolStart = function(plr, grade, subject)
+	local s, d = Session[plr], Data[plr]
+	local pick = s.classPick
+	grade = tonumber(grade)
+	if not pick or os.clock() - pick.t > 300 or s.zone ~= pick.zone or not QUIZ_SUBJECTS[subject] or not grade then
+		return
+	end
+	grade = math.clamp(math.floor(grade), 1, 6)
+	s.classPick = nil
+	d.lastGrade = grade
+	local qs = {}
+	if subject == "maths" then
+		local seen = {}
+		while #qs < QUIZ_LEN do
+			local q = mathsQ(grade)
+			if not seen[q[1]] then
+				seen[q[1]] = true
+				-- rounding questions: make the wrong answers plausible (off by ten, not rounded)
+				if string.find(q[1], "^Round") then
+					local ans = tonumber(q[2])
+					q[3], q[4], q[5] = tostring(ans + 10), tostring(ans - 10), tostring(tonumber(string.match(q[1], "%d+")))
+					if q[5] == q[2] then
+						q[5] = tostring(ans + 20)
+					end
+				end
+				table.insert(qs, shuffledQ(q))
+			end
+		end
+	else
+		local bank = QUIZ_BANK[subject][grade]
+		local idx = {}
+		for i = 1, #bank do
+			idx[i] = i
+		end
+		for k = 1, math.min(QUIZ_LEN, #bank) do
+			local j = math.random(k, #bank)
+			idx[k], idx[j] = idx[j], idx[k]
+			table.insert(qs, shuffledQ(bank[idx[k]]))
+		end
+	end
+	s.quiz = { qs = qs, i = 1, score = 0, school = pick.school, zone = pick.zone, t = os.clock(), grade = grade, subject = subject, total = #qs }
+	ClientRE:FireClient(plr, "schoolQuiz", {
+		school = pick.school, title = "Grade " .. grade .. " • " .. QUIZ_SUBJECTS[subject],
+		n = 1, total = #qs, q = qs[1].q, options = qs[1].options,
+	})
+end
+
 -- school class quiz answers (the class itself starts from promptHandlers.schoolClass)
 actions.schoolAnswer = function(plr, choice)
 	local s, d = Session[plr], Data[plr]
@@ -1545,19 +2422,28 @@ actions.schoolAnswer = function(plr, choice)
 	local nextQ = qz.qs[qz.i]
 	local payload = { ok = ok, right = cur.right }
 	if nextQ then
-		payload.nextQ = { n = qz.i, total = 3, q = nextQ.q, options = nextQ.options }
+		payload.nextQ = { n = qz.i, total = qz.total, q = nextQ.q, options = nextQ.options }
 	else
 		s.quiz = nil
 		s.lastClass = os.clock()
-		local cash = qz.score * 40 + (qz.score == 3 and 60 or 0)
+		-- harder grades pay more; all right = a gold star for that grade and subject
+		local g = qz.grade or 1
+		local star = qz.score == qz.total
+		local cash = qz.score * (15 + g * 5) + (star and (40 + g * 10) or 0)
 		d.cash += cash
-		addXP(plr, 10 + qz.score * 15, "School class")
-		payload.done = { score = qz.score, cash = cash, star = qz.score == 3 }
+		addXP(plr, 8 + qz.score * (3 + g), "School class")
+		local key = g .. "_" .. (qz.subject or "")
+		d.quizStars = d.quizStars or {}
+		local newStar = star and not d.quizStars[key]
+		if star then
+			d.quizStars[key] = true
+		end
+		payload.done = { score = qz.score, total = qz.total, cash = cash, star = star, newStar = newStar }
 		d.schools = d.schools or {}
 		if not table.find(d.schools, qz.zone) then
 			table.insert(d.schools, qz.zone)
 			addXP(plr, 60, "New school visited")
-			createPost(plr, "First day at " .. qz.school .. " 🏫📚 " .. (qz.score == 3 and "3/3 — STAR STUDENT ⭐" or "Class was fun!"))
+			createPost(plr, "First day at " .. qz.school .. " 🏫📚 " .. (star and (qz.score .. "/" .. qz.total .. " — STAR STUDENT ⭐") or "Class was fun!"))
 		end
 		sendState(plr)
 	end
@@ -1589,9 +2475,10 @@ actions.taxi = function(plr, idx)
 	local s = Session[plr]
 	local zone = WB.zones[s.zone]
 	local dest = zone and zone.taxi and zone.taxi[tonumber(idx) or 0]
-	if not dest or s.traveling or s.taxi or s.penalty or s.lift then
+	if not dest or s.traveling or s.taxi or s.penalty or s.lift or s.parasail then
 		return
 	end
+	releaseCamel(plr)
 	if s.tour then
 		notify(plr, "🛶 Finish the boat tour first (or press Leave tour)!", "bad")
 		return
@@ -1888,7 +2775,7 @@ local function taxiLists()
 		if z.taxi then
 			out[z.id] = {}
 			for i, t in ipairs(z.taxi) do
-				out[z.id][i] = { name = t.name, desc = t.desc or "" }
+				out[z.id][i] = { name = t.name, desc = t.desc or "", pos = t.pos or (t.cf and t.cf.Position) }
 			end
 		end
 	end
@@ -1922,9 +2809,10 @@ actions.travel = function(plr, zoneId)
 	local d, s = Data[plr], Session[plr]
 	local zone = WB.zones[zoneId]
 	local root = getRoot(plr)
-	if type(zoneId) ~= "string" or not zone or not root or s.traveling then
+	if type(zoneId) ~= "string" or not zone or not root or s.traveling or s.parasail then
 		return
 	end
+	releaseCamel(plr)
 	if s.zone == zoneId then
 		notify(plr, "You're already in " .. zone.name .. "!")
 		return

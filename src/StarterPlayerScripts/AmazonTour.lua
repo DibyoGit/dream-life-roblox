@@ -804,7 +804,10 @@ end
 -- Kid-friendly: a scare, a splash and a push (caiman) or a quick fade back to the lodge dock (anaconda).
 -- No health is lost. Animals near the lodge dock never attack.
 ------------------------------------------------------------------
-local HUNTERS = { caiman = { speed = 20, reach = 4.5, notice = 22, name = "caiman" }, anaconda = { speed = 16, reach = 5, notice = 18, name = "anaconda" } }
+local HUNTERS = { -- chance = how often it actually comes after you when it notices you
+	caiman = { speed = 20, reach = 4.5, notice = 22, name = "caiman", chance = 0.6 },
+	anaconda = { speed = 16, reach = 5, notice = 18, name = "anaconda", chance = 0.3 },
+}
 local alertL, greenOverlay = nil, nil
 local function alert(text, col)
 	if not alertL then
@@ -886,7 +889,7 @@ local function huntLoop()
 		local h = hunt
 		hunt = nil
 		huntBusy = false
-		nextHunt = os.clock() + 6
+		nextHunt = os.clock() + (result == "caught" and 30 or 6) -- after a catch you get a long safe break
 		h.a.cooldown = os.clock() + 15
 		release(h.a, h.cf)
 		if result == "escaped" then
@@ -921,7 +924,9 @@ local function huntLoop()
 				local info = HUNTERS[a.model.Name]
 				if info and a.model.Parent and (a.cooldown or 0) < now and not (a.overrideUntil and now < a.overrideUntil) then
 					local p = (a.lastCf or a.base).Position
-					if (p - hrp.Position).Magnitude < info.notice * (stormOn and 2 or 1) then
+					if (p - hrp.Position).Magnitude < info.notice * (stormOn and 2 or 1) and math.random() > info.chance * (stormOn and 1.25 or 1) then
+						a.cooldown = now + 25 -- not hungry right now: it lets you swim past
+					elseif (p - hrp.Position).Magnitude < info.notice * (stormOn and 2 or 1) then
 						hunt = { a = a, info = info, phase = "stalk", t0 = now, cf = a.lastCf or a.base, waterY = p.Y, lastSeen = now }
 						huntBusy = true
 						a.overrideUntil = now + 60
@@ -984,6 +989,12 @@ local function huntLoop()
 				local away = V(hrp.Position.X - pos.X, 0, hrp.Position.Z - pos.Z)
 				away = away.Magnitude > 0.1 and away.Unit or -look
 				hrp.AssemblyLinearVelocity = away * 70 + V(0, 55, 0)
+			elseif math.random() < 0.5 then
+				-- half the time you wriggle free and can keep swimming
+				alert("💪 The anaconda grabbed you… but you WRIGGLED FREE! Swim!", C(170, 255, 120))
+				local away = V(hrp.Position.X - pos.X, 0, hrp.Position.Z - pos.Z)
+				away = away.Magnitude > 0.1 and away.Unit or -look
+				hrp.AssemblyLinearVelocity = away * 45 + V(0, 25, 0)
 			else
 				alert("🐍 The anaconda wrapped around you!", C(170, 255, 120))
 				TweenService:Create(greenOverlay, TweenInfo.new(0.6), { BackgroundTransparency = 0 }):Play()
@@ -1258,12 +1269,70 @@ local function stormLoop()
 	end)
 end
 
+------------------------------------------------------------------
+-- MURKY WATER: under the Amazon's surface it's brown and silty, you only see a few metres
+------------------------------------------------------------------
+local function murkLoop()
+	local overlay = Instance.new("Frame")
+	overlay.Name = "Murk"
+	overlay.Size = UDim2.fromScale(1, 1)
+	overlay.BackgroundColor3 = C(74, 56, 30)
+	overlay.BackgroundTransparency = 1
+	overlay.BorderSizePixel = 0
+	overlay.ZIndex = 0
+	overlay.Parent = gui
+	local blur = Instance.new("BlurEffect")
+	blur.Name = "MurkBlur"
+	blur.Size = 0
+	blur.Parent = Lighting
+	local silt = part(workspace, V(24, 14, 24), CFrame.new(0, -500, 0), C(255, 255, 255))
+	silt.Transparency = 1
+	silt.Name = "RiverSilt"
+	local pe = Instance.new("ParticleEmitter")
+	pe.Color = ColorSequence.new(C(150, 120, 70))
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.08), NumberSequenceKeypoint.new(1, 0.15) })
+	pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	pe.Lifetime = NumberRange.new(3, 5)
+	pe.Speed = NumberRange.new(0.2, 0.6)
+	pe.SpreadAngle = Vector2.new(180, 180)
+	pe.Shape = Enum.ParticleEmitterShape.Box
+	pe.Rate = 0
+	pe.Parent = silt
+	local under = false
+	RunService.RenderStepped:Connect(function()
+		local cam = workspace.CurrentCamera
+		if not cam then
+			return
+		end
+		local p = cam.CFrame.Position
+		local c = workspace:GetAttribute("AmazonCenter")
+		local now = false
+		if typeof(c) == "Vector3" and player:GetAttribute("Zone") == "brazil" and (p - c).Magnitude < 900 then
+			local ok, mats = pcall(function()
+				local r = Region3.new(p - V(0.5, 0.5, 0.5), p + V(0.5, 0.5, 0.5)):ExpandToGrid(4)
+				return workspace.Terrain:ReadVoxels(r, 4)
+			end)
+			now = ok and mats and mats[1] and mats[1][1] and mats[1][1][1] == Enum.Material.Water or false
+		end
+		if now ~= under then
+			under = now
+			TweenService:Create(overlay, TweenInfo.new(0.25), { BackgroundTransparency = now and 0.42 or 1 }):Play()
+			TweenService:Create(blur, TweenInfo.new(0.25), { Size = now and 7 or 0 }):Play()
+			pe.Rate = now and 90 or 0
+		end
+		if under then
+			silt.CFrame = CFrame.new(p)
+		end
+	end)
+end
+
 function Tour.init(screenGui, actionRemote)
 	gui = screenGui
 	Action = actionRemote
 	task.spawn(lifeLoop)
 	task.spawn(huntLoop)
 	task.spawn(stormLoop)
+	task.spawn(murkLoop)
 	player.CharacterRemoving:Connect(function()
 		if active then
 			stop(false)

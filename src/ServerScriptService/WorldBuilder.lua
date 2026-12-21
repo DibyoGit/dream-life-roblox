@@ -252,20 +252,77 @@ local function cone(parent, pos, baseD, height, steps, color, topColor)
 end
 
 -- simple airliner (decor)
-local function airplane(parent, cf, color, scale)
-	scale = scale or 1
+local function airplane(parent, cf, color, scale, tail, stripe)
+	local s = scale or 1
 	local m = Instance.new("Model")
 	m.Name = "Airplane"
 	local col = color or C(245, 245, 248)
-	local body = box(m, V(30, 5, 5) * scale, cf * CFrame.new(0, 4 * scale, 0) * CFrame.Angles(0, math.rad(90), 0), col, M.Metal)
+	tail = tail or C(30, 70, 150)
+	stripe = stripe or tail
+	local grey, dark, glassC = C(175, 178, 185), C(35, 37, 42), C(25, 35, 50)
+	local function at(x, y, z, rot)
+		return cf * CFrame.new(x * s, y * s, z * s) * (rot or CFrame.new())
+	end
+	local function P(size, x, y, z, c, mat, rot)
+		return box(m, size * s, at(x, y, z, rot), c, mat or M.Metal)
+	end
+	local function oval(size, x, y, z, c, rot)
+		local p = P(size, x, y, z, c, M.Metal, rot)
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+		return p
+	end
+	-- fuselage, rounded nose and a tapering tail cone
+	local body = P(V(30, 5, 5), 0, 4, 0, col, M.Metal, CFrame.Angles(0, math.rad(90), 0))
 	body.Shape = Enum.PartType.Cylinder
-	box(m, V(34, 0.8, 7) * scale, cf * CFrame.new(0, 3.5 * scale, -1 * scale), col, M.Metal)
-	box(m, V(12, 0.6, 4) * scale, cf * CFrame.new(0, 4.5 * scale, 13 * scale), col, M.Metal)
-	box(m, V(0.6, 7, 5) * scale, cf * CFrame.new(0, 8 * scale, 13 * scale), C(30, 70, 150), M.Metal)
-	box(m, V(4.8, 1.2, 3) * scale, cf * CFrame.new(0, 5.5 * scale, -13 * scale), C(40, 60, 90), M.Glass)
+	oval(V(5, 5, 8), 0, 4, -15, col)
+	oval(V(4.4, 4.2, 11), 0, 4.4, 15.5, col)
+	P(V(5.06, 0.5, 29), 0, 3.3, 0.5, stripe, SMOOTH) -- cheatline along the sides
+	P(V(5.06, 0.25, 29), 0, 2.9, 0.5, tail, SMOOTH)
+	-- cockpit windows and a row of passenger windows on each side
+	P(V(3.6, 0.8, 1.2), 0, 5.4, -16.6, glassC, M.Glass, CFrame.Angles(math.rad(-35), 0, 0))
+	for _, sx in ipairs({ -1, 1 }) do
+		P(V(0.5, 0.7, 1.2), sx * 1.75, 5.25, -16.1, glassC, M.Glass, CFrame.Angles(0, math.rad(sx * 25), 0))
+		for zz = -11.5, 12, 1.5 do
+			P(V(0.08, 0.6, 0.6), sx * 2.5, 4.7, zz, glassC, M.Glass)
+		end
+		P(V(0.1, 2.4, 1.3), sx * 2.5, 4.1, -12.5, col:Lerp(C(0, 0, 0), 0.12), M.Metal) -- front door
+	end
+	-- swept wings with winglets, engines under them
+	for _, sx in ipairs({ -1, 1 }) do
+		local sweep = CFrame.Angles(0, math.rad(-sx * 24), 0)
+		P(V(15.5, 0.6, 5), sx * 9.2, 2.9, 1.2, col, M.Metal, sweep)
+		P(V(15.5, 0.62, 1.1), sx * 9.2, 2.92, 3.4, grey, M.Metal, sweep) -- flaps
+		P(V(0.35, 2.6, 1.6), sx * 16.4, 4.0, 4.6, tail, M.Metal, CFrame.Angles(0, 0, math.rad(sx * 12)))
+		local eng = P(V(5, 2.5, 2.5), sx * 6.2, 1.75, -1.4, grey, M.Metal, CFrame.Angles(0, math.rad(90), 0))
+		eng.Shape = Enum.PartType.Cylinder
+		local intake = P(V(0.2, 2.1, 2.1), sx * 6.2, 1.75, -3.95, dark, M.Metal, CFrame.Angles(0, math.rad(90), 0))
+		intake.Shape = Enum.PartType.Cylinder
+		P(V(0.5, 1.2, 2.2), sx * 6.2, 2.9, -0.8, grey, M.Metal) -- pylon
+		-- tailplanes
+		P(V(6, 0.4, 2.8), sx * 3.6, 5.0, 16.2, col, M.Metal, CFrame.Angles(0, math.rad(-sx * 22), 0))
+	end
+	-- the tail fin in the airline colour
+	wedge(m, V(0.6, 7, 7) * s, at(0, 9.6, 15.6), tail, M.Metal)
+	-- landing gear
+	P(V(0.35, 1.6, 0.35), 0, 1.3, -11.5, grey)
+	local nw = P(V(0.6, 1.1, 1.1), 0, 0.55, -11.5, dark, M.Fabric)
+	nw.Shape = Enum.PartType.Cylinder
+	for _, sx in ipairs({ -1, 1 }) do
+		P(V(0.45, 2, 0.45), sx * 2.6, 1.4, 1.5, grey)
+		for _, dz in ipairs({ 0.9, 2.1 }) do
+			local w = P(V(0.8, 1.3, 1.3), sx * 2.6, 0.65, dz, dark, M.Fabric)
+			w.Shape = Enum.PartType.Cylinder
+		end
+	end
+	-- navigation lights
+	box(m, V(0.4, 0.4, 0.4) * s, at(-16.6, 4.2, 5), C(255, 40, 40), M.Neon)
+	box(m, V(0.4, 0.4, 0.4) * s, at(16.6, 4.2, 5), C(40, 255, 80), M.Neon)
 	m.Parent = parent
 	return m
 end
+WB.airplane = airplane
 
 ------------------------------------------------------------------
 -- Buildings
@@ -689,6 +746,46 @@ function WB.buildCar(def, cf, display)
 			carWheel(m, cf, x, 4.3, 2.6, 1.3, rimC)
 		end
 		seatY = 2.2
+	elseif def.style == "suv" then
+		-- tall family SUV: boxy cabin, roof rails, chunky wheels
+		local W, L = 6.6, 13.4
+		box(m, V(W - 0.8, 0.8, L - 1.2), cf * CFrame.new(0, 0.9, 0), dark) -- underbody
+		box(m, V(W, 2.0, L), cf * CFrame.new(0, 2.1, 0), col, SMOOTH, paint) -- body
+		for _, zz in ipairs({ -4.4, 4.4 }) do
+			box(m, V(W + 0.1, 1.4, 3.4), cf * CFrame.new(0, 1.6, zz), dark) -- wheel arches (plastic cladding)
+		end
+		box(m, V(W + 0.08, 0.45, L - 7.4), cf * CFrame.new(0, 1.15, 0), dark) -- side skirts
+		box(m, V(W, 0.35, 3.4), cf * CFrame.new(0, 3.2, -5.0), col, SMOOTH, paint) -- bonnet
+		wedge(m, V(W - 0.4, 2.2, 1.8), cf * CFrame.new(0, 4.2, -2.7), glass, M.Glass) -- windscreen
+		local cab = box(m, V(W - 0.4, 2.2, 7.6), cf * CFrame.new(0, 4.2, 1.9), glass, M.Glass)
+		for k, v in pairs(glassX) do cab[k] = v end
+		box(m, V(W - 0.2, 0.3, 9.4), cf * CFrame.new(0, 5.45, 1.1), col, SMOOTH, paint) -- roof
+		for _, zz in ipairs({ 0.5, 3.6, 5.6 }) do
+			box(m, V(W - 0.3, 2.2, 0.45), cf * CFrame.new(0, 4.2, zz), col, SMOOTH) -- pillars
+		end
+		for _, x in ipairs({ -2.6, 2.6 }) do
+			box(m, V(0.25, 0.25, 8), cf * CFrame.new(x, 5.75, 1.2), chrome, M.Metal) -- roof rails
+			box(m, V(0.4, 0.4, 0.6), cf * CFrame.new(x * 1.33, 4.0, -1.6), col, SMOOTH) -- mirrors
+			box(m, V(1.5, 0.45, 0.15), cf * CFrame.new(x * 0.85, 2.75, -L / 2 - 0.03), C(240, 248, 255), M.Neon) -- headlights
+			box(m, V(1.5, 0.12, 0.16), cf * CFrame.new(x * 0.85, 2.4, -L / 2 - 0.03), C(255, 255, 255), M.Neon) -- daytime strip
+			box(m, V(0.6, 1.1, 0.15), cf * CFrame.new(x * 1.12, 3.0, L / 2 + 0.03), C(200, 20, 20), M.Neon) -- tall tail lights
+		end
+		box(m, V(3.2, 0.8, 0.1), cf * CFrame.new(0, 2.6, -L / 2 - 0.04), C(15, 15, 18)) -- grille
+		box(m, V(3.3, 0.1, 0.12), cf * CFrame.new(0, 3.05, -L / 2 - 0.05), chrome, M.Metal)
+		box(m, V(W + 0.1, 0.8, 0.5), cf * CFrame.new(0, 1.4, -L / 2 - 0.1), dark) -- bumpers
+		box(m, V(W + 0.1, 0.8, 0.5), cf * CFrame.new(0, 1.4, L / 2 + 0.1), dark)
+		box(m, V(W - 1.4, 0.2, 0.55), cf * CFrame.new(0, 1.05, -L / 2 - 0.15), chrome, M.Metal) -- skid plate
+		local spare = box(m, V(0.9, 2.6, 2.6), cf * CFrame.new(0, 3.0, L / 2 + 0.6) * CFrame.Angles(0, math.rad(90), 0), C(38, 38, 42), M.Fabric)
+		spare.Shape = Enum.PartType.Cylinder
+		for _, zz in ipairs({ -L / 2 - 0.37, L / 2 + 0.37 }) do
+			box(m, V(1.5, 0.45, 0.06), cf * CFrame.new(0, 1.6, zz), C(245, 245, 245)) -- number plates
+		end
+		for _, x in ipairs({ -3.25, 3.25 }) do
+			for _, zz in ipairs({ -4.4, 4.4 }) do
+				carWheel(m, cf, x, zz, 2.9, 1.3, C(60, 62, 68))
+			end
+		end
+		seatY = 3.0
 	else
 		-- everyday sedan
 		local W, L = 6.2, 12.8
@@ -724,6 +821,19 @@ function WB.buildCar(def, cf, display)
 		if def.taxi then
 			box(m, V(1.8, 0.5, 0.7), cf * CFrame.new(0, 4.45, 0.9), C(255, 230, 120), M.Neon)
 		end
+		-- extra detail: side skirts, chrome window line, headlight glass and daytime strips,
+		-- fog lights, a lip spoiler, twin exhausts and a little fin antenna
+		box(m, V(W + 0.06, 0.3, L - 6.8), cf * CFrame.new(0, 0.95, 0), dark)
+		box(m, V(W - 0.5, 0.08, 5.4), cf * CFrame.new(0, 2.42, 0.9), chrome, M.Metal)
+		for _, x in ipairs({ -2.2, 2.2 }) do
+			box(m, V(1.45, 0.5, 0.1), cf * CFrame.new(x, 2.05, -L / 2 - 0.08), C(200, 215, 230), M.Glass, { Transparency = 0.4, Reflectance = 0.4 })
+			box(m, V(1.3, 0.08, 0.14), cf * CFrame.new(x, 1.8, -L / 2 - 0.05), C(255, 255, 255), M.Neon)
+			box(m, V(0.5, 0.25, 0.12), cf * CFrame.new(x * 1.05, 0.95, -L / 2 - 0.37), C(255, 245, 210), M.Neon)
+			local ex = box(m, V(0.35, 0.4, 0.4), cf * CFrame.new(x * 0.55, 0.8, L / 2 + 0.35) * CFrame.Angles(0, math.rad(90), 0), chrome, M.Metal)
+			ex.Shape = Enum.PartType.Cylinder
+		end
+		box(m, V(W - 0.8, 0.12, 0.5), cf * CFrame.new(0, 2.5, L / 2 - 0.2), col:Lerp(C(0, 0, 0), 0.35), SMOOTH) -- lip spoiler
+		wedge(m, V(0.3, 0.35, 0.9), cf * CFrame.new(0, 4.38, 3.0), dark, SMOOTH) -- fin antenna
 		for _, x in ipairs({ -3.0, 3.0 }) do
 			for _, zz in ipairs({ -4.1, 4.1 }) do
 				carWheel(m, cf, x, zz, 2.5, 1.2, C(200, 203, 210))
@@ -831,7 +941,8 @@ local function trafficVehicle(st)
 		color = C(20, 20, 22)
 	end
 	local super = kind ~= "taxi" and kind ~= "cab" and rng:NextNumber() < (st.superChance or 0.12)
-	return WB.buildCar({ name = "Traffic", color = color, taxi = kind == "taxi", style = super and "super" or "hatch" }, CFrame.new(), true)
+	local suv = not super and kind == "car" and rng:NextNumber() < 0.3
+	return WB.buildCar({ name = "Traffic", color = color, taxi = kind == "taxi", style = super and "super" or (suv and "suv" or "hatch") }, CFrame.new(), true)
 end
 
 function WB.buildJet(cf, display)
@@ -1504,7 +1615,7 @@ local function cityGrid(z, opts)
 				end
 			end
 		end
-		for _ = 1, math.min(#free, opts.walkers or 7) do
+		for _ = 1, math.min(#free, opts.walkers or 10) do
 			local r = table.remove(free, rng:NextInteger(1, #free))
 			local e = 5
 			local pts = {
@@ -1978,7 +2089,9 @@ local function airportArea(z)
 	end
 	box(f, V(88, 2, 30), CFrame.new(o + V(0, 19, 173)), C(235, 235, 240), M.Metal)
 	sign(f, "✈ " .. string.upper(z.short) .. " INTERNATIONAL AIRPORT", CFrame.new(o + V(0, 22.5, 161)), V(54, 5, 1), C(20, 45, 90), Color3.new(1, 1, 1))
-	airplane(f, CFrame.new(o + V(80, 0, 210)) * CFrame.Angles(0, math.rad(90), 0), C(245, 245, 248), 1)
+	airplane(f, CFrame.new(o + V(80, 1, 210)) * CFrame.Angles(0, math.rad(90), 0), C(245, 245, 248), 1)
+	airplane(f, CFrame.new(o + V(-60, 1, 210)) * CFrame.Angles(0, math.rad(90), 0), C(245, 245, 248), 1, C(200, 30, 45), C(200, 30, 45))
+	airplane(f, CFrame.new(o + V(-150, 1, 210)) * CFrame.Angles(0, math.rad(-90), 0), C(235, 238, 245), 1, C(0, 120, 90), C(212, 175, 55))
 	-- check-in desk
 	local kiosk = box(f, V(8, 4, 3), CFrame.new(o + V(0, 2, 150)), C(30, 90, 190), M.Metal)
 	box(f, V(7, 3, 0.3), CFrame.new(o + V(0, 6, 150)), C(10, 10, 20), M.Neon)
@@ -2025,7 +2138,7 @@ WB.ZONE_LIST = {
 	{ id = "india", name = "Agra, India", short = "Agra", emoji = "🛺", origin = V(6000, 0, 0) },
 	{ id = "madrid", name = "Madrid, Spain", short = "Madrid", emoji = "👑", origin = V(6000, 0, 3000) },
 	{ id = "saudi", name = "Riyadh, Saudi Arabia", short = "Riyadh", emoji = "🦅", origin = V(6000, 0, -3000) },
-	{ id = "space", name = "The Moon", short = "Moon Base", emoji = "🌙", origin = V(0, 1200, -6500) },
+	{ id = "space", name = "The Moon", short = "Moon Base", emoji = "🌙", origin = V(0, 2500, -14000) },
 }
 WB.zones = {}
 WB.plots = {}
@@ -2533,6 +2646,590 @@ local function boatDock(z, shore, dir)
 	}
 end
 
+------------------------------------------------------------------
+-- DUBAI WATER SPORTS 🪂🏍️🏝️: jet skis, parasailing and a floating aqua park
+------------------------------------------------------------------
+local JETSKI_COLORS = { C(250, 200, 20), C(230, 40, 50), C(30, 140, 230), C(40, 200, 120), C(250, 120, 20) }
+-- a jet ski you can drive (same controls as the speedboat). front = -Z, cf = water surface
+function WB.buildJetSki(cf, color)
+	color = color or pick(JETSKI_COLORS)
+	local m = Instance.new("Model")
+	m.Name = "Jet Ski"
+	local white, dark = C(248, 248, 248), C(28, 30, 36)
+	local root = box(m, V(3.6, 1.6, 10), cf * CFrame.new(0, 0.1, 0), white, SMOOTH, {
+		Name = "Root",
+		Transparency = 1,
+		CustomPhysicalProperties = PhysicalProperties.new(0.5, 0, 0, 100, 1),
+	})
+	m.PrimaryPart = root
+	-- hull: white lower hull with a dark waterline, pointed nose
+	box(m, V(3.4, 1.1, 6.5), cf * CFrame.new(0, -0.05, 1.2), white, SMOOTH, { Reflectance = 0.1 })
+	tri(m, (cf * CFrame.new(-1.7, -0.05, -2.05)).Position, (cf * CFrame.new(1.7, -0.05, -2.05)).Position, (cf * CFrame.new(0, -0.05, -5)).Position, 1.1, white, SMOOTH)
+	box(m, V(3.45, 0.3, 6.55), cf * CFrame.new(0, -0.55, 1.2), dark, SMOOTH)
+	-- glossy coloured upper deck and nose
+	box(m, V(3.0, 0.5, 5.6), cf * CFrame.new(0, 0.7, 1.4), color, SMOOTH, { Reflectance = 0.15 })
+	tri(m, (cf * CFrame.new(-1.5, 0.7, -1.4)).Position, (cf * CFrame.new(1.5, 0.7, -1.4)).Position, (cf * CFrame.new(0, 0.7, -4.4)).Position, 0.5, color, SMOOTH)
+	wedge(m, V(2.4, 1.0, 2.2), cf * CFrame.new(0, 1.4, -1.3), color, SMOOTH)
+	box(m, V(1.1, 0.6, 0.15), cf * CFrame.new(0, 2.05, -0.95) * CFrame.Angles(math.rad(-30), 0, 0), C(30, 50, 70), M.Glass, { Transparency = 0.3 })
+	-- handlebars
+	box(m, V(0.4, 0.8, 0.3), cf * CFrame.new(0, 1.85, -0.35), dark, SMOOTH)
+	box(m, V(2.6, 0.25, 0.25), cf * CFrame.new(0, 2.2, -0.2), dark, SMOOTH)
+	for _, x in ipairs({ -1.3, 1.3 }) do
+		box(m, V(0.35, 0.35, 0.55), cf * CFrame.new(x, 2.2, -0.2), C(70, 70, 75), SMOOTH)
+	end
+	-- saddle, grip mats, rear deck
+	box(m, V(1.5, 0.5, 4.2), cf * CFrame.new(0, 1.2, 2.2), dark, M.Fabric)
+	box(m, V(1.55, 0.15, 4.25), cf * CFrame.new(0, 1.0, 2.2), color, SMOOTH)
+	for _, x in ipairs({ -1.1, 1.1 }) do
+		box(m, V(0.8, 0.1, 4), cf * CFrame.new(x, 0.97, 2.2), C(45, 45, 50), SMOOTH)
+	end
+	box(m, V(3.0, 0.3, 1.0), cf * CFrame.new(0, 0.85, 4.5), color, SMOOTH)
+	-- wake behind + the "rooster tail" of water thrown up by the jet nozzle
+	local wakeP = box(m, V(2.6, 0.2, 0.6), cf * CFrame.new(0, -0.5, 4.9), white, SMOOTH, { Name = "WakeEmitter", Transparency = 1, CanCollide = false, CanQuery = false })
+	local wake = Instance.new("ParticleEmitter")
+	wake.Name = "Wake"
+	wake.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	wake.Color = ColorSequence.new(C(255, 255, 255))
+	wake.LightEmission = 0.3
+	wake.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 4.5) })
+	wake.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(1, 1) })
+	wake.Lifetime = NumberRange.new(1, 1.8)
+	wake.Speed = NumberRange.new(2, 4)
+	wake.SpreadAngle = Vector2.new(30, 10)
+	wake.Acceleration = V(0, -6, 0)
+	wake.EmissionDirection = Enum.NormalId.Back
+	wake.Rate = 0
+	wake.Parent = wakeP
+	local jetP = box(m, V(0.6, 0.6, 0.6), cf * CFrame.new(0, -0.1, 5) * CFrame.Angles(math.rad(-28), 0, 0), white, SMOOTH, { Name = "SprayEmitter", Transparency = 1, CanCollide = false, CanQuery = false })
+	local spray = wake:Clone()
+	spray.Name = "Spray"
+	spray.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 3.5) })
+	spray.Speed = NumberRange.new(16, 24)
+	spray.Lifetime = NumberRange.new(0.6, 1)
+	spray.SpreadAngle = Vector2.new(8, 8)
+	spray.Acceleration = V(0, -45, 0)
+	spray.Parent = jetP
+	local engine = Instance.new("Sound")
+	engine.Name = "Engine"
+	engine.SoundId = "rbxassetid://9039691282"
+	engine.Looped = true
+	engine.Volume = 0.35
+	engine.RollOffMaxDistance = 220
+	engine.Parent = root
+	local seat = Instance.new("VehicleSeat")
+	seat.Name = "DriverSeat"
+	seat.Size = V(1.4, 0.4, 1.6)
+	seat.CFrame = cf * CFrame.new(0, 1.55, 2.1)
+	seat.Anchored = true
+	seat.Transparency = 1
+	seat.HeadsUpDisplay = false
+	seat.Parent = m
+	return m
+end
+
+-- a simple person made of parts, sitting (hips at cf, facing -Z): parasail riders, boat captains, jet skiers.
+-- arms = "up" (holding the parasail straps) or "forward" (on a steering wheel / handlebars)
+local function riderDummy(parent, cf, arms, shirt, vest)
+	local skin, pants = pick(SKINS), pick(PANTS)
+	local function P(size, ocf, col, mat, shape)
+		local p = box(parent, size, cf * ocf, col, mat or SMOOTH, { CanCollide = false, CanQuery = false, CanTouch = false })
+		if shape then
+			p.Shape = shape
+		end
+		return p
+	end
+	P(V(2, 2, 1), CFrame.new(0, 1.5, 0), shirt or pick(SHIRTS))
+	if vest ~= false then
+		P(V(2.2, 1.5, 1.2), CFrame.new(0, 1.65, 0), vest or C(250, 110, 20), M.Fabric) -- life jacket
+	end
+	P(V(1.3, 1.3, 1.3), CFrame.new(0, 3.15, 0), skin, nil, Enum.PartType.Ball)
+	P(V(1.36, 1.36, 1.36), CFrame.new(0, 3.32, 0.12), pick(HAIRC), nil, Enum.PartType.Ball)
+	for _, x in ipairs({ -1, 1 }) do
+		if arms == "up" then
+			P(V(0.7, 2, 0.7), CFrame.new(x * 1.3, 3.0, 0), skin)
+		else
+			P(V(0.7, 0.7, 1.9), CFrame.new(x * 1.2, 2.1, -0.8), skin)
+		end
+		P(V(0.85, 0.85, 1.9), CFrame.new(x * 0.5, 0.25, -0.75), pants)
+		P(V(0.85, 1.9, 0.85), CFrame.new(x * 0.5, -0.5, -1.65), skin)
+	end
+end
+
+local function attachAt(part, pos, name)
+	local a = Instance.new("Attachment")
+	a.Name = name or "A"
+	a.Position = pos
+	a.Parent = part
+	return a
+end
+local function ropeBeam(a0, a1, width, color)
+	local b = Instance.new("Beam")
+	b.Attachment0, b.Attachment1 = a0, a1
+	b.Width0, b.Width1 = width, width
+	b.Color = ColorSequence.new(color)
+	b.FaceCamera = true
+	b.Segments = 1
+	b.LightInfluence = 1
+	b.Parent = a0.Parent
+	return b
+end
+
+-- the parasail: a round dome of coloured panels with lines down to a harness bar.
+-- cf = the harness bar (the rider hangs below it, facing -Z). PrimaryPart = "Harness" (has a "Tow" attachment for the rope)
+local PARA_PALETTES = {
+	{ C(230, 40, 45), C(255, 205, 25) }, -- red / yellow
+	{ C(30, 100, 210), C(250, 250, 250), C(230, 40, 45) }, -- blue / white / red
+	{ C(250, 120, 20), C(255, 220, 40), C(60, 190, 90), C(40, 150, 230), C(150, 70, 200), C(230, 50, 90) }, -- rainbow
+	{ C(20, 170, 170), C(250, 250, 250) }, -- turquoise / white
+}
+WB.PARA_PALETTES = PARA_PALETTES
+function WB.buildParasailChute(cf, palette)
+	palette = palette or PARA_PALETTES[1]
+	local m = Instance.new("Model")
+	m.Name = "Parasail"
+	local nc = { CanCollide = false, CanQuery = false, CanTouch = false }
+	local harness = box(m, V(3.6, 0.3, 0.3), cf, C(45, 45, 50), M.Metal, { Name = "Harness", CanCollide = false, CanQuery = false, CanTouch = false })
+	for _, x in ipairs({ -1.6, 1.6 }) do
+		box(m, V(0.22, 3.0, 0.22), cf * CFrame.new(x, -1.5, 0), C(250, 120, 20), M.Fabric, nc) -- harness straps
+	end
+	-- the canopy leans back: the wind fills it from the front (the boat side)
+	local R = 12
+	local ccf = cf * CFrame.new(0, 13, 1.5) * CFrame.Angles(math.rad(22), 0, 0)
+	local bands = { { 4, 28 }, { 28, 54 }, { 54, 80 } }
+	for j = 0, 11 do
+		local a = math.rad(j * 30)
+		local col = palette[j % #palette + 1]
+		local t = V(-math.sin(a), 0, math.cos(a))
+		for _, b in ipairs(bands) do
+			local th = math.rad((b[1] + b[2]) / 2)
+			local n = V(math.sin(th) * math.cos(a), math.cos(th), math.sin(th) * math.sin(a))
+			local w = 2 * R * math.sin(th) * math.sin(math.rad(15)) * 1.1
+			local h = R * math.rad(b[2] - b[1]) * 1.05
+			box(m, V(w, h, 0.25), ccf * CFrame.fromMatrix(n * R, t, n:Cross(t)), col, SMOOTH, nc)
+		end
+	end
+	local cap = box(m, V(0.3, 2.6, 2.6), ccf * CFrame.new(0, R - 0.05, 0) * CFrame.Angles(0, 0, math.rad(90)), C(250, 250, 250), SMOOTH, nc)
+	cap.Shape = Enum.PartType.Cylinder
+	-- suspension lines from the rim of the canopy to both ends of the harness bar
+	local croot = box(m, V(0.5, 0.5, 0.5), ccf, C(255, 255, 255), SMOOTH, { Name = "CanopyRoot", Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+	local la, ra = attachAt(harness, V(-1.8, 0, 0), "L"), attachAt(harness, V(1.8, 0, 0), "R")
+	attachAt(harness, V(0, 0, -0.2), "Tow")
+	for j = 0, 11 do
+		local a = math.rad(j * 30 + 15)
+		local th = math.rad(80)
+		local p = V(math.sin(th) * math.cos(a), math.cos(th), math.sin(th) * math.sin(a)) * R
+		ropeBeam(p.X < 0 and la or ra, attachAt(croot, p, "Rim"), 0.07, C(60, 60, 65))
+	end
+	m.PrimaryPart = harness
+	return m
+end
+
+-- the parasail tow boat: a speedboat with a tow post, and a captain at the wheel
+local function towBoat(cf, color)
+	local m = WB.buildSpeedboat(cf, color)
+	m.Name = "TowBoat"
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("VehicleSeat") then
+			d:Destroy()
+		end
+	end
+	local post = vcyl(m, 4.2, 0.45, (cf * CFrame.new(0, 3.2, 6.6)).Position, C(200, 200, 208), M.Metal, { Name = "TowPost" })
+	attachAt(post, V(2.1, 0, 0), "Tow") -- the top of the post (a cylinder's length runs along its X axis)
+	ball(m, 0.8, (cf * CFrame.new(0, 5.3, 6.6)).Position, C(250, 200, 30), SMOOTH)
+	riderDummy(m, cf * CFrame.new(-1.1, 2.0, 1.7), "forward", C(250, 250, 250), C(20, 90, 180))
+	for _, d in ipairs(m:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+		end
+	end
+	m.PrimaryPart = nil
+	m.WorldPivot = cf
+	return m
+end
+
+-- the route of the parasail boat (Dubai, zone-relative): out past the Palm island, round, and back to the platform
+local PARA_ROUTE = {
+	V(395, 0, -452), V(520, 0, -445), V(720, 0, -430), V(940, 0, -410), V(1140, 0, -385), V(1270, 0, -405),
+	V(1310, 0, -520), V(1270, 0, -660), V(1150, 0, -770), V(930, 0, -820), V(700, 0, -800), V(520, 0, -720),
+	V(430, 0, -600), V(400, 0, -510), V(396, 0, -462),
+}
+
+local function trussAt(parent, height, cf)
+	local t = Instance.new("TrussPart")
+	t.Anchored = true
+	t.Size = V(2, height, 2)
+	t.CFrame = cf
+	t.Color = C(210, 210, 215)
+	t.Material = M.Metal
+	t.Parent = parent
+	return t
+end
+
+-- a blown-up PVC float: a flat mat with fat round tubes all the way round
+local function inflatable(parent, size, cf, col, trim)
+	local mat = box(parent, size, cf, col, SMOOTH, { Reflectance = 0.12 })
+	local d = size.Y
+	for _, s in ipairs({ -1, 1 }) do
+		local a = box(parent, V(size.X, d, d), cf * CFrame.new(0, 0, s * size.Z / 2), trim, SMOOTH, { Reflectance = 0.12 })
+		a.Shape = Enum.PartType.Cylinder
+		local b = box(parent, V(size.Z, d, d), cf * CFrame.new(s * size.X / 2, 0, 0) * CFrame.Angles(0, math.rad(90), 0), trim, SMOOTH, { Reflectance = 0.12 })
+		b.Shape = Enum.PartType.Cylinder
+		for _, s2 in ipairs({ -1, 1 }) do
+			ball(parent, d, (cf * CFrame.new(s * size.X / 2, 0, s2 * size.Z / 2)).Position, trim, SMOOTH, { Reflectance = 0.12 })
+		end
+	end
+	return mat
+end
+
+local function buildWaterSports(z)
+	local o = z.origin
+	local f = folder("WaterSports", z.folder)
+	local zid = z.id
+	local function at(x, zz)
+		return o + V(x, 0, zz)
+	end
+	local function onSand(x, zz)
+		local y = groundY(at(x, zz) + V(0, 20, 0))
+		return V(o.X + x, y, o.Z + zz)
+	end
+	local wood, post = C(170, 130, 90), C(95, 75, 55)
+	local BLUE, YELLOW, ORANGE, GREEN, PINK = C(30, 140, 230), C(255, 210, 30), C(250, 130, 30), C(60, 200, 110), C(240, 90, 150)
+	local DECK = 1.1 -- pier deck height (the sea surface is at 0)
+	-- wooden pier from the sand straight out to sea (+X)
+	local function pier(x1, x2, zz, w)
+		box(f, V(x2 - x1, 0.6, w), CFrame.new(at((x1 + x2) / 2, zz) + V(0, DECK - 0.3, 0)), wood, M.WoodPlanks)
+		wedge(f, V(w, DECK, 4), CFrame.new(at(x1 - 2, zz) + V(0, DECK / 2, 0)) * CFrame.Angles(0, math.rad(90), 0), wood, M.WoodPlanks)
+		for x = x1 + 6, x2 - 2, 10 do
+			for _, s in ipairs({ -1, 1 }) do
+				vcyl(f, 14, 0.9, at(x, zz + s * (w / 2 - 0.4)) + V(0, -5.5, 0), post, M.Wood)
+			end
+		end
+	end
+
+	-- 🌊 MARINA BLUE beach club (on the sand)
+	local cb = onSand(280, -400)
+	box(f, V(24, 0.6, 32), CFrame.new(cb + V(0, 0.3, 0)), C(205, 170, 125), M.WoodPlanks)
+	for _, p in ipairs({ V(-11, 0, -15), V(11, 0, -15), V(-11, 0, 15), V(11, 0, 15) }) do
+		vcyl(f, 11, 0.8, cb + p + V(0, 5.5, 0), C(250, 250, 250), SMOOTH)
+	end
+	box(f, V(26, 0.8, 34), CFrame.new(cb + V(0, 11.4, 0)), C(250, 250, 250), M.Fabric)
+	box(f, V(26.4, 0.5, 34.4), CFrame.new(cb + V(0, 10.9, 0)), BLUE, SMOOTH)
+	sign(f, "🌊 MARINA BLUE WATER SPORTS", CFrame.lookAt(cb + V(-13.3, 13.4, 0), cb + V(-30, 13.4, 0)), V(26, 3.2, 0.4), BLUE, C(255, 255, 255))
+	sign(f, "🪂 PARASAILING  •  🏍️ JET SKIS  •  🏝️ AQUA PARK", CFrame.lookAt(cb + V(13.3, 13.4, 0), cb + V(30, 13.4, 0)), V(30, 3.2, 0.4), BLUE, C(255, 255, 255))
+	-- the counter: one side books parasailing, the other rents jet skis
+	local cP = box(f, V(3, 3.6, 7), CFrame.new(cb + V(5, 2.4, -4)), C(250, 250, 250), SMOOTH)
+	local cJ = box(f, V(3, 3.6, 7), CFrame.new(cb + V(5, 2.4, 4)), C(250, 250, 250), SMOOTH)
+	box(f, V(3.4, 0.3, 15), CFrame.new(cb + V(5, 4.35, 0)), BLUE, SMOOTH)
+	label(cP, "🪂 PARASAILING\nFly high over the sea!", 4, C(255, 230, 120), 12, 3)
+	label(cJ, "🏍️ JET SKIS\nFree rental", 4, C(255, 230, 120), 10, 2.6)
+	prompt(cP, "Go parasailing 🪂", "Fly 50 m above the sea!", "parasail").MaxActivationDistance = 14
+	prompt(cJ, "Rent a jet ski 🏍️", "Free — ride the waves!", "jetski").MaxActivationDistance = 14
+	addPerson({ zone = zid, cf = CFrame.lookAt(cb + V(2, 0.6, -4), cb + V(10, 0.6, -4)) })
+	addPerson({ zone = zid, cf = CFrame.lookAt(cb + V(2, 0.6, 4), cb + V(10, 0.6, 4)), wave = true })
+	-- price board, life jackets, paddleboards and kayaks
+	sign(f, "TODAY'S FUN\n🪂 Parasail flight — FREE\n🏍️ Jet ski — FREE\n🏝️ Splash Island — FREE\n🦺 Life jackets for everyone!", CFrame.lookAt(cb + V(-10.6, 5.5, 10), cb + V(-30, 5.5, 10)), V(8, 6, 0.3), C(250, 250, 245), C(20, 60, 120))
+	box(f, V(0.3, 0.3, 10), CFrame.new(cb + V(-10.8, 7.5, -8)), C(200, 200, 205), M.Metal)
+	for i = 0, 5 do
+		box(f, V(0.6, 1.6, 1.3), CFrame.new(cb + V(-10.8, 6.6, -12 + i * 1.6)), i % 2 == 0 and C(250, 110, 20) or C(250, 200, 30), M.Fabric)
+	end
+	for i = 0, 4 do
+		local col = ({ BLUE, YELLOW, ORANGE, GREEN, PINK })[i + 1]
+		box(f, V(0.3, 9, 2.2), CFrame.new(cb + V(-13.6, 4.6, -6 + i * 2.6)) * CFrame.Angles(0, 0, math.rad(-12)), col, SMOOTH)
+	end
+	for i = 0, 2 do
+		local kp = onSand(292, -424 - i * 5)
+		local kc = CFrame.new(kp + V(0, 0.5, 0)) * CFrame.Angles(0, math.rad(80), 0)
+		box(f, V(2.2, 1, 11), kc, ({ ORANGE, YELLOW, GREEN })[i + 1], SMOOTH)
+		box(f, V(1.4, 0.3, 2), kc * CFrame.new(0, 0.6, 0), C(30, 30, 35), SMOOTH)
+		box(f, V(0.2, 0.2, 6), kc * CFrame.new(0.9, 0.9, -1) * CFrame.Angles(math.rad(10), 0, 0), C(40, 40, 45), M.Metal) -- paddle
+	end
+	-- sunbeds and umbrellas along the beach
+	for i, zz in ipairs({ -350, -362, -388, -414, -446, -460 }) do
+		local p = onSand(272 + (i % 2) * 6, zz)
+		local col = ({ BLUE, ORANGE, C(250, 250, 250) })[i % 3 + 1]
+		vcyl(f, 7, 0.3, p + V(0, 3.5, 0), C(240, 240, 240), M.Metal)
+		vcyl(f, 0.5, 8, p + V(0, 7, 0), col, M.Fabric)
+		vcyl(f, 0.6, 5, p + V(0, 7.3, 0), C(250, 250, 250), M.Fabric)
+		for _, dz in ipairs({ -2, 2 }) do
+			box(f, V(5.5, 0.5, 2), CFrame.new(p + V(2, 0.8, dz)), C(250, 250, 250), SMOOTH)
+			wedge(f, V(2, 1.6, 1.6), CFrame.new(p + V(-0.9, 1.6, dz)) * CFrame.Angles(0, math.rad(-90), 0), C(250, 250, 250), SMOOTH)
+		end
+		if i % 2 == 0 then
+			addPerson({ zone = zid, cf = CFrame.lookAt(p + V(5, 0.2, 0), p + V(20, 0.2, 0)) })
+		end
+	end
+	-- lifeguard tower
+	local lg = onSand(290, -340)
+	for _, p in ipairs({ V(-2, 0, -2), V(2, 0, -2), V(-2, 0, 2), V(2, 0, 2) }) do
+		vcyl(f, 8, 0.5, lg + p + V(0, 4, 0), C(250, 250, 250), M.Wood)
+	end
+	box(f, V(6, 0.5, 6), CFrame.new(lg + V(0, 8.2, 0)), C(250, 250, 250), M.WoodPlanks)
+	box(f, V(5, 4, 5), CFrame.new(lg + V(-0.5, 10.5, 0)), C(220, 40, 40), SMOOTH)
+	box(f, V(5.6, 0.4, 5.6), CFrame.new(lg + V(-0.5, 12.7, 0)), C(250, 250, 250), SMOOTH)
+	box(f, V(0.2, 6, 1.4), CFrame.new(lg + V(1, 14, 2.4)), C(240, 240, 240), M.Metal)
+	box(f, V(0.1, 1.6, 2.4), CFrame.new(lg + V(1, 16.2, 3.6)), C(250, 200, 30), M.Fabric)
+	addPerson({ zone = zid, cf = CFrame.lookAt(lg + V(1.8, 8.45, 0), lg + V(30, 8.45, 0)) })
+
+	-- 🏍️ JET SKI PIER with a floating dock and a row of jet skis
+	pier(296, 350, -372, 8)
+	box(f, V(14, 0.8, 18), CFrame.new(at(357, -372) + V(0, 0.5, 0)), C(70, 75, 85), SMOOTH)
+	sign(f, "🏍️ JET SKIS", CFrame.lookAt(at(297, -372) + V(0, 7.5, 0), at(280, -372) + V(0, 7.5, 0)), V(10, 2.4, 0.4), C(250, 200, 30), C(20, 30, 50))
+	for _, dz in ipairs({ -5.5, 5.5 }) do
+		vcyl(f, 7, 0.5, at(297, -372 + dz) + V(0, 4, 0), post, M.Wood)
+	end
+	local booth = box(f, V(2.6, 3.4, 2.4), CFrame.new(at(302, -377) + V(0, DECK + 1.7, 0)), C(250, 250, 250), SMOOTH)
+	box(f, V(3.2, 0.3, 3), CFrame.new(at(302, -377) + V(0, DECK + 3.55, 0)), C(250, 200, 30), SMOOTH)
+	prompt(booth, "Rent a jet ski 🏍️", "Free — ride the waves!", "jetski").MaxActivationDistance = 14
+	for i, x in ipairs({ 308, 320, 332, 344 }) do
+		for _, side in ipairs({ -1, 1 }) do
+			if not (side == 1 and i > 2) then
+				local js = WB.buildJetSki(CFrame.lookAt(at(x, -372 + side * 7.5), at(x + 10, -372 + side * 7.5)), JETSKI_COLORS[(i + side) % #JETSKI_COLORS + 1])
+				for _, d in ipairs(js:GetDescendants()) do
+					if d:IsA("VehicleSeat") or d:IsA("Sound") or d:IsA("ParticleEmitter") then
+						d:Destroy()
+					end
+				end
+				js.Parent = f
+			end
+		end
+	end
+
+	-- 🪂 PARASAIL LAUNCH PLATFORM at the end of a long pier
+	pier(296, 384, -430, 8)
+	local pl = at(396, -430)
+	box(f, V(24, 0.8, 24), CFrame.new(pl + V(0, DECK - 0.4, 0)), C(235, 235, 230), M.WoodPlanks)
+	for _, p in ipairs({ V(-11, 0, -11), V(11, 0, -11), V(-11, 0, 11), V(11, 0, 11) }) do
+		vcyl(f, 14, 1.1, pl + p + V(0, -5.5, 0), post, M.Wood)
+	end
+	-- railings on the north and east sides (the boat comes alongside the south side)
+	box(f, V(24, 0.3, 0.3), CFrame.new(pl + V(0, DECK + 3, 12)), C(250, 250, 250), M.Metal)
+	box(f, V(0.3, 0.3, 24), CFrame.new(pl + V(12, DECK + 3, 0)), C(250, 250, 250), M.Metal)
+	for _, s in ipairs({ -1, 1 }) do
+		vcyl(f, 3, 0.3, pl + V(s * 11.8, DECK + 1.5, 12), C(250, 250, 250), M.Metal)
+		vcyl(f, 3, 0.3, pl + V(12, DECK + 1.5, s * 11.8), C(250, 250, 250), M.Metal)
+	end
+	local kiosk = box(f, V(3, 3.6, 3), CFrame.new(pl + V(-6, DECK + 1.8, 7)), C(250, 250, 250), SMOOTH)
+	box(f, V(3.6, 0.3, 3.6), CFrame.new(pl + V(-6, DECK + 3.75, 7)), C(230, 40, 45), SMOOTH)
+	prompt(kiosk, "Go parasailing 🪂", "Fly 50 m above the sea!", "parasail").MaxActivationDistance = 14
+	vcyl(f, 12, 0.4, pl + V(-10, DECK + 6, 10), C(200, 200, 205), M.Metal)
+	sign(f, "🪂 PARASAIL LAUNCH", CFrame.lookAt(pl + V(-10, DECK + 10.5, 9.7), pl + V(-10, DECK + 10.5, -20)), V(12, 2.6, 0.4), C(230, 40, 45), C(255, 255, 255))
+	-- the spare canopy folded on deck, and flags
+	for i = 0, 3 do
+		box(f, V(5 - i * 0.6, 0.5, 3.5 - i * 0.4), CFrame.new(pl + V(4, DECK + 0.25 + i * 0.5, 6)) * CFrame.Angles(0, math.rad(i * 9), 0), PARA_PALETTES[3][i + 1], M.Fabric)
+	end
+	for i, x in ipairs({ -8, 0, 8 }) do
+		vcyl(f, 10, 0.25, pl + V(x, DECK + 5, 11.5), C(240, 240, 240), M.Metal)
+		box(f, V(3, 1.8, 0.1), CFrame.new(pl + V(x + 1.6, DECK + 9, 11.5)), ({ BLUE, YELLOW, C(230, 40, 45) })[i], M.Fabric)
+	end
+	addPerson({ zone = zid, cf = CFrame.lookAt(pl + V(-3, DECK, 4), pl + V(-3, DECK, -10)), wave = true })
+	-- a tow boat waiting at the north side, with a parasail laid out on its back deck
+	towBoat(CFrame.lookAt(at(396, -404), at(430, -404)), C(230, 40, 45)).Parent = f
+	WB.waterSports = {
+		zone = zid,
+		launch = pl + V(0, DECK, 0),
+		land = CFrame.lookAt(pl + V(-4, DECK + 3, -2), pl + V(30, DECK + 3, -2)),
+		jetSpawn = CFrame.lookAt(at(372, -372), at(420, -372)),
+		club = cb + V(-16, 0, 0),
+	}
+
+	-- 🏝️ SPLASH ISLAND floating aqua park
+	local A = at(334, -308)
+	pier(296, 334, -308, 6)
+	inflatable(f, V(16, 2.2, 16), CFrame.new(A + V(8, 0.2, 0)), BLUE, YELLOW) -- entry platform
+	for _, s in ipairs({ -1, 1 }) do
+		vcyl(f, 11, 2, A + V(2, 6.7, s * 7), YELLOW, SMOOTH)
+	end
+	box(f, V(2.4, 2.4, 16), CFrame.new(A + V(2, 12.6, 0)), BLUE, SMOOTH)
+	sign(f, "🏝️ SPLASH ISLAND", CFrame.lookAt(A + V(0.7, 12.6, 0), A + V(-20, 12.6, 0)), V(15, 2.2, 0.3), BLUE, C(255, 255, 255))
+	-- lifeguard chair on the entry platform
+	for _, p in ipairs({ V(12, 0, 4), V(14, 0, 4), V(12, 0, 6), V(14, 0, 6) }) do
+		vcyl(f, 6, 0.3, A + p + V(0, 4.3, 0), C(250, 250, 250), M.Metal)
+	end
+	box(f, V(3, 0.4, 3), CFrame.new(A + V(13, 7.4, 5)), C(220, 40, 40), SMOOTH)
+	addPerson({ zone = zid, cf = CFrame.lookAt(A + V(13, 7.6, 5), A + V(60, 7.6, 5)) })
+	-- two wobbly balance tubes to the trampoline island
+	for i, dz in ipairs({ -3, 3 }) do
+		local tb = box(f, V(24, 2.2, 2.2), CFrame.new(A + V(28, 0.2, dz)), i == 1 and YELLOW or C(230, 50, 50), SMOOTH, { Reflectance = 0.12 })
+		tb.Shape = Enum.PartType.Cylinder
+	end
+	-- trampoline island + an "iceberg" to climb and jump off
+	inflatable(f, V(20, 2.2, 20), CFrame.new(A + V(50, 0.2, 0)), GREEN, BLUE)
+	local tramp = vcyl(f, 0.4, 12, A + V(50, 1.5, 0), C(30, 30, 35), M.Fabric)
+	tramp:SetAttribute("Bounce", 95)
+	for k = 0, 11 do -- a ring of padded bumpers round the mat
+		local a = math.rad(k * 30)
+		ball(f, 1.3, A + V(50 + math.cos(a) * 6.6, 1.6, math.sin(a) * 6.6), YELLOW, SMOOTH)
+	end
+	wedge(f, V(14, 12, 12), CFrame.new(A + V(50, 7.3, 16)), C(235, 245, 255), SMOOTH)
+	for k = 0, 9 do
+		ball(f, 0.9, A + V(44 + (k % 4) * 4, 3 + k, 11 + k), ({ ORANGE, PINK, YELLOW })[k % 3 + 1], SMOOTH)
+	end
+	-- stepping stones (jump from pad to pad)
+	for i, x in ipairs({ 66, 73, 80, 87 }) do
+		vcyl(f, 1.6, 6, A + V(x, 0.5, (i % 2 == 0) and 2 or -2), ({ ORANGE, PINK, C(150, 80, 220), YELLOW })[i], SMOOTH, { Reflectance = 0.12 })
+	end
+	-- slide island: climbing tower, a big yellow slide, and a diving board over the BLOB
+	inflatable(f, V(24, 2.2, 24), CFrame.new(A + V(104, 0.2, 0)), ORANGE, YELLOW)
+	box(f, V(10, 14, 10), CFrame.new(A + V(100, 8.3, 4)), BLUE, SMOOTH, { Reflectance = 0.12 })
+	for _, p in ipairs({ V(95, 0, -1), V(105, 0, -1), V(95, 0, 9), V(105, 0, 9) }) do
+		vcyl(f, 14, 1.4, A + p + V(0, 8.3, 0), YELLOW, SMOOTH)
+	end
+	trussAt(f, 14, CFrame.new(A + V(94, 8.3, 4)))
+	wedge(f, V(8, 15, 30), CFrame.new(A + V(120, 7.8, 4)) * CFrame.Angles(0, math.rad(-90), 0), YELLOW, SMOOTH)
+	for _, s in ipairs({ -1, 1 }) do
+		local rail = box(f, V(33.6, 1.2, 1.2), CFrame.new(A + V(120, 8.6, 4 + s * 4.3)) * CFrame.Angles(0, 0, -math.atan2(15, 30)), C(230, 50, 50), SMOOTH, { Reflectance = 0.12 })
+		rail.Shape = Enum.PartType.Cylinder
+	end
+	box(f, V(3, 0.6, 14), CFrame.new(A + V(100, 15, -8)), C(250, 250, 250), SMOOTH)
+	local blob = box(f, V(14, 3, 10), CFrame.new(A + V(100, 0.8, -20)), BLUE, SMOOTH, { Reflectance = 0.15 })
+	blob:SetAttribute("Bounce", 120)
+	for _, s in ipairs({ -1, 1 }) do
+		local end_ = box(f, V(3, 3, 10), CFrame.new(A + V(100 + s * 7, 0.8, -20)) * CFrame.Angles(0, math.rad(90), 0), BLUE, SMOOTH, { Reflectance = 0.15 })
+		end_.Shape = Enum.PartType.Cylinder
+		end_:SetAttribute("Bounce", 120)
+	end
+	sign(f, "JUMP ON THE BLOB! 💥", CFrame.lookAt(A + V(94.9, 13, -1.2), A + V(94.9, 13, -20)), V(7, 1.6, 0.2), YELLOW, C(20, 30, 50))
+	-- ladders to climb out of the water
+	for _, cf in ipairs({
+		CFrame.new(A + V(8, -0.7, -9)), CFrame.new(A + V(50, -0.7, -11)), CFrame.new(A + V(117, -0.7, 0)),
+		CFrame.new(A + V(104, -0.7, 13)), CFrame.new(A + V(8, -0.7, 9)),
+	}) do
+		trussAt(f, 4, cf)
+	end
+	-- floating donuts and the yellow buoy line round the park
+	for i, p in ipairs({ V(30, 0, -14), V(62, 0, 14), V(80, 0, -14), V(128, 0, -16), V(132, 0, 16), V(36, 0, 18) }) do
+		vcyl(f, 1.2, 5, A + p + V(0, 0.2, 0), ({ PINK, YELLOW, ORANGE, GREEN, BLUE, C(250, 250, 250) })[i], SMOOTH, { Reflectance = 0.12 })
+		vcyl(f, 1.3, 2.2, A + p + V(0, 0.2, 0), C(25, 120, 140), SMOOTH)
+	end
+	for x = -2, 142, 12 do
+		for _, zz in ipairs({ -30, 26 }) do
+			ball(f, 1.6, A + V(x, 0.3, zz), YELLOW, SMOOTH)
+		end
+	end
+	for zz = -18, 14, 12 do
+		ball(f, 1.6, A + V(142, 0.3, zz), YELLOW, SMOOTH)
+	end
+	addPerson({ zone = zid, cf = CFrame.lookAt(A + V(46, 1.3, -6), A + V(50, 1.3, 0)), wave = true })
+	addPerson({ zone = zid, cf = CFrame.lookAt(A + V(108, 1.3, -6), A + V(100, 1.3, -20)) })
+	addPerson({ zone = zid, cf = CFrame.lookAt(A + V(100, 15.3, 2), A + V(100, 15.3, -20)) })
+	addPerson({ zone = zid, cf = CFrame.lookAt(A + V(12, 1.3, -3), A + V(30, 1.3, -3)) })
+
+	-- show-offs for the view: parasails flying over the sea, jet skiers carving figure-eights
+	local north = {}
+	for i, p in ipairs(PARA_ROUTE) do
+		north[i] = V(p.X, 0, -p.Z)
+	end
+	for i, rig in ipairs({ { "NorthLoop", 0, 170 }, { "NorthLoop", 0.5, 130 }, { "RidePath", 0.5, 150 } }) do
+		local m = Instance.new("Model")
+		m.Name = "ParasailShow"
+		m:SetAttribute("Loop", rig[1])
+		m:SetAttribute("Phase", rig[2])
+		m:SetAttribute("Rope", rig[3])
+		local p0 = rig[1] == "NorthLoop" and north[1] or PARA_ROUTE[1]
+		local bcf = CFrame.lookAt(o + p0, o + p0 + V(1, 0, 0))
+		local boat = towBoat(bcf, ({ C(20, 90, 180), C(30, 30, 40), C(240, 150, 20) })[i])
+		boat.Name = "Boat"
+		boat.Parent = m
+		local fcf = bcf * CFrame.new(0, rig[3] * 0.8 + 3, rig[3] * 0.6 + 6)
+		local flyer = WB.buildParasailChute(fcf * CFrame.new(0, 4.4, 0), PARA_PALETTES[i % #PARA_PALETTES + 1])
+		flyer.Name = "Flyer"
+		riderDummy(flyer, fcf, "up", nil, C(250, 200, 30))
+		flyer.Parent = m
+		ropeBeam(boat.TowPost.Tow, flyer.Harness.Tow, 0.15, C(250, 250, 250))
+		m.Parent = f
+	end
+	for i, js in ipairs({ { V(560, 0, -300), 42, 20 }, { V(520, 0, -190), 30, 17 }, { V(660, 0, -350), 50, 23 } }) do
+		local cf = CFrame.lookAt(o + js[1], o + js[1] + V(0, 0, -1))
+		local m = WB.buildJetSki(cf, JETSKI_COLORS[i])
+		m.Name = "JetSkiShow"
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("VehicleSeat") then
+				d:Destroy()
+			elseif d:IsA("BasePart") then
+				d.CanCollide, d.CanQuery, d.CanTouch = false, false, false
+			elseif d:IsA("Sound") then
+				d.Volume = 0.22
+				d.RollOffMaxDistance = 160
+				d.Playing = true
+			end
+		end
+		riderDummy(m, cf * CFrame.new(0, 2.0, 2.0), "forward", nil, ({ C(250, 110, 20), C(250, 200, 30), C(30, 140, 230) })[i])
+		m.PrimaryPart = nil
+		m.WorldPivot = cf
+		m:SetAttribute("Center", o + js[1])
+		m:SetAttribute("Radius", js[2])
+		m:SetAttribute("Speed", js[3])
+		m:SetAttribute("Phase", i * 2.1)
+		m.Parent = f
+	end
+
+	-- 🚤 JUMP RAMPS floating out at sea: drive a speedboat or jet ski over one fast and you fly!
+	-- (the ramp itself doesn't block the boat; ClientMain launches the boat when it drives onto it)
+	for i, r in ipairs({ { V(450, 0, -230), V(1, 0, 0) }, { V(620, 0, -180), V(1, 0, 0) }, { V(720, 0, -280), V(0, 0, -1) } }) do
+		local pos = o + r[1]
+		local rcf = CFrame.lookAt(pos, pos - r[2]) -- the high end points the way you drive
+		local ramp = wedge(f, V(12, 3.2, 16), rcf * CFrame.new(0, 1.0, 0), i % 2 == 1 and ORANGE or YELLOW, SMOOTH)
+		ramp.Name = "BoatRamp"
+		ramp.CanCollide, ramp.CanQuery, ramp.CanTouch = false, false, false
+		ramp.Reflectance = 0.12
+		CollectionService:AddTag(ramp, "BoatRamp")
+		for _, s in ipairs({ -1, 1 }) do
+			local tube = box(f, V(16, 1.4, 1.4), rcf * CFrame.new(s * 6.4, 0.2, 0) * CFrame.Angles(0, math.rad(90), 0), BLUE, SMOOTH, { CanCollide = false, CanQuery = false })
+			tube.Shape = Enum.PartType.Cylinder
+			-- marker buoys with flags so you can find the ramps from far away
+			ball(f, 2, (rcf * CFrame.new(s * 10, 0.4, 10)).Position, YELLOW, SMOOTH)
+			vcyl(f, 7, 0.3, (rcf * CFrame.new(s * 10, 4, 10)).Position, C(240, 240, 240), M.Metal)
+			box(f, V(0.1, 1.6, 2.6), rcf * CFrame.new(s * 10, 6.6, 8.6), C(230, 40, 45), M.Fabric)
+		end
+		sign(f, "🚤 JUMP!", rcf * CFrame.new(0, 3.6, 12) * CFrame.Angles(0, math.pi, 0), V(7, 1.6, 0.3), C(230, 40, 45), C(255, 255, 255))
+	end
+
+	-- 🪂 PARACHUTE CATCH on the beach: gifts float down on little parachutes — catch them before they land!
+	local cc = onSand(282, -552)
+	local cbooth = box(f, V(6, 3.4, 3), CFrame.new(cc + V(0, 1.7, 0)), C(250, 250, 250), SMOOTH)
+	box(f, V(7, 0.4, 4), CFrame.new(cc + V(0, 3.6, 0)), C(240, 90, 150), SMOOTH)
+	for _, dz in ipairs({ -3.2, 3.2 }) do
+		vcyl(f, 9, 0.4, cc + V(-1, 4.5, dz), C(240, 240, 240), M.Metal)
+	end
+	sign(f, "🪂 PARACHUTE CATCH\nCatch the gifts before they land!", CFrame.lookAt(cc + V(-1, 8, 0), cc + V(-30, 8, 0)), V(12, 3.4, 0.3), C(240, 90, 150), C(255, 255, 255))
+	prompt(cbooth, "Play Parachute Catch 🪂", "60 seconds — how many can you catch?", "catchGame").MaxActivationDistance = 14
+	addPerson({ zone = zid, cf = CFrame.lookAt(cc + V(2.5, 0, 0), cc + V(-10, 0, 0)), wave = true })
+	-- a couple of gifts that already landed, for show
+	for i, dz in ipairs({ -30, -70, -110 }) do
+		local gp = onSand(278 + i * 4, -552 + dz)
+		box(f, V(1.8, 1.8, 1.8), CFrame.new(gp + V(0, 0.9, 0)), ({ C(230, 50, 60), C(60, 140, 230), C(255, 200, 40) })[i], SMOOTH)
+		box(f, V(1.85, 1.85, 0.3), CFrame.new(gp + V(0, 0.9, 0)), C(255, 255, 255), SMOOTH)
+		box(f, V(5, 0.2, 4), CFrame.new(gp + V(2.6, 0.15, 0)) * CFrame.Angles(0, math.rad(20), math.rad(4)), ({ C(255, 200, 40), C(230, 50, 60), C(60, 190, 110) })[i], M.Fabric)
+	end
+	local cy = onSand(282, -630).Y
+	WB.catchGame = { zone = zid, booth = cc, center = V(o.X + 282, cy, o.Z - 630), size = V(32, 0, 130) }
+
+	-- the kit every player's screen uses for the parasail ride (see WaterSports.lua)
+	local RS = game:GetService("ReplicatedStorage")
+	local kit = Instance.new("Folder")
+	kit.Name = "WaterSportsKit"
+	local function pathFolder(name, pts)
+		local pf = Instance.new("Folder")
+		pf.Name = name
+		for i, p in ipairs(pts) do
+			local v = Instance.new("Vector3Value")
+			v.Name = string.format("%02d", i)
+			v.Value = o + p
+			v.Parent = pf
+		end
+		pf.Parent = kit
+	end
+	pathFolder("RidePath", PARA_ROUTE)
+	pathFolder("NorthLoop", north)
+	pathFolder("DolphinPods", { V(1120, 0, -690), V(700, 0, -600), V(900, 0, 560) })
+	local tmpl = towBoat(CFrame.new(o), C(230, 40, 45))
+	tmpl.Name = "TowBoat"
+	tmpl.Parent = kit
+	kit.Parent = RS
+end
+
 ---------------- HOME: Sunny City ----------------
 local function yacht(parent, cf, len)
 	local white, dark = C(248, 248, 250), C(30, 35, 45)
@@ -2572,215 +3269,349 @@ local function megaTower(parent, pos)
 end
 
 ------------------------------------------------------------------
--- ZOO ANIMALS (built from parts; they face -Z, origin = the ground under them)
+-- ZOO ANIMALS (smooth rounded shapes; they face -Z, origin = the ground under them)
+-- Parts tagged with attributes let the client animate them: "Leg" (+1/-1 = which pair swings together, "Hip" = joint),
+-- "Head" (turns around the model's "NeckPivot"), "Tail" (swishes around "TailPivot").
 ------------------------------------------------------------------
 function WB.animal(kind, s)
 	s = s or 1
 	local m = Instance.new("Model")
 	m.Name = kind
-	local nc = { CanCollide = false, CanQuery = false, CanTouch = false }
-	local function P(size, pos, color, mat, rot)
-		return box(m, size * s, CFrame.new(pos * s) * (rot or CFrame.new()), color, mat or SMOOTH, nc)
-	end
-	local function B(d, pos, color, mat)
-		return ball(m, d * s, pos * s, color, mat or SMOOTH, nc)
-	end
-	local function Cyl(len, d, pos, color, mat, rot)
-		local p = box(m, V(len, d, d) * s, CFrame.new(pos * s) * (rot or CFrame.new()) * CFrame.Angles(0, 0, math.rad(90)), color, mat or SMOOTH, nc)
-		p.Shape = Enum.PartType.Cylinder
+	local nc = { CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = true }
+	local deg = math.rad
+	local function tag(p, t)
+		if t == "head" then
+			p:SetAttribute("Head", true)
+		elseif t == "tail" then
+			p:SetAttribute("Tail", true)
+		elseif type(t) == "table" then
+			p:SetAttribute("Leg", t[1])
+			p:SetAttribute("Hip", t[2] * s)
+		end
 		return p
 	end
-	local function eyes(y, z, x, d)
-		for _, sx in ipairs({ -1, 1 }) do
-			B(d or 0.3, V(sx * x, y, z), C(15, 12, 10))
+	-- ellipsoid
+	local function O(size, pos, color, mat, rot, t)
+		local p = box(m, size * s, CFrame.new(pos * s) * (rot or CFrame.new()), color, mat or SMOOTH, nc)
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = p
+		return tag(p, t)
+	end
+	-- block
+	local function P(size, pos, color, mat, rot, t)
+		return tag(box(m, size * s, CFrame.new(pos * s) * (rot or CFrame.new()), color, mat or SMOOTH, nc), t)
+	end
+	-- cylinder along the line a -> b
+	local function Cyl(a, b, d, color, mat, t)
+		local mid, len = (a + b) / 2, (b - a).Magnitude
+		local p = box(m, V(len, d, d) * s, CFrame.lookAt(mid * s, b * s) * CFrame.Angles(0, math.rad(90), 0), color, mat or SMOOTH, nc)
+		p.Shape = Enum.PartType.Cylinder
+		return tag(p, t)
+	end
+	-- a chain of ellipsoids through a list of points (necks, trunks, tails)
+	local function chain(pts, d0, d1, color, mat, t, stretch)
+		for i = 1, #pts - 1 do
+			local a, b = pts[i], pts[i + 1]
+			local k = (i - 1) / math.max(1, #pts - 2)
+			local d = d0 + (d1 - d0) * k
+			local len = (b - a).Magnitude * (stretch or 1.5)
+			O(V(d, d, len), (a + b) / 2, color, mat, CFrame.lookAt(V(), b - a), t)
 		end
 	end
-	local deg = math.rad
-	if kind == "lion" then
-		local fur, mane, light = C(196, 146, 80), C(120, 72, 32), C(225, 190, 135)
-		P(V(2.8, 2.6, 5.2), V(0, 3.9, 0), fur, M.Fabric)
-		B(3.1, V(0, 4.0, -2.3), fur, M.Fabric)
-		B(2.9, V(0, 3.9, 2.3), fur, M.Fabric)
-		P(V(2.4, 0.6, 4.6), V(0, 2.6, 0), light, M.Fabric)
-		for _, x in ipairs({ -0.9, 0.9 }) do
-			for _, zz in ipairs({ -2.4, 2.3 }) do
-				Cyl(3, 0.9, V(x, 1.5, zz), fur, M.Fabric)
-				P(V(1, 0.5, 1.2), V(x, 0.25, zz - 0.2), light, M.Fabric)
+	local function eye(pos, d, iris)
+		O(V(d, d, d * 0.6), pos, iris or C(20, 16, 12), SMOOTH, nil, "head")
+		O(V(d * 0.3, d * 0.3, d * 0.2), pos + V(pos.X > 0 and -d * 0.12 or d * 0.12, d * 0.18, -d * 0.28), C(255, 255, 255), M.Neon, nil, "head")
+	end
+	-- a leg: thigh + shin + foot. gait = +1 / -1, style = "hoof" | "paw" | "pad"
+	local function leg(x, z, hipY, thick, color, footC, gait, style, lowerC)
+		local hip = V(x, hipY, z)
+		local t = { gait, hip }
+		local knee = hipY * 0.45
+		O(V(thick * 1.05, hipY - knee + thick * 0.6, thick * 1.25), V(x, (hipY + knee) / 2 + thick * 0.15, z), color, nil, nil, t)
+		O(V(thick * 0.62, knee + thick * 0.3, thick * 0.68), V(x, knee / 2 + 0.15, z), lowerC or color, nil, nil, t)
+		if style == "hoof" then
+			P(V(thick * 0.66, 0.38, thick * 0.78), V(x, 0.19, z - 0.04), footC, SMOOTH, nil, t)
+		elseif style == "pad" then
+			local f = Cyl(V(x, 0.25, z), V(x, 0.26 + 0.01, z), thick * 1.2, footC, M.Slate, t)
+			f.CFrame = CFrame.new(V(x, 0.22, z) * s) * CFrame.Angles(0, 0, math.rad(90))
+			f.Size = V(0.44, thick * 1.18, thick * 1.18) * s
+			for k = -1, 1 do
+				O(V(0.3, 0.26, 0.2), V(x + k * thick * 0.3, 0.16, z - thick * 0.55), C(225, 215, 195), SMOOTH, nil, t) -- toenails
+			end
+		else
+			O(V(thick * 0.95, 0.55, thick * 1.25), V(x, 0.27, z - thick * 0.25), footC, nil, nil, t)
+		end
+	end
+	local function tail(pts, d0, d1, color, tuftC, tuftD)
+		m:SetAttribute("TailPivot", pts[1] * s)
+		chain(pts, d0, d1, color, M.Fabric, "tail", 1.4)
+		if tuftC then
+			O(V(tuftD, tuftD * 1.4, tuftD), pts[#pts], tuftC, M.Fabric, nil, "tail")
+		end
+	end
+
+	if kind == "lion" or kind == "lioness" then
+		local male = kind == "lion"
+		local fur = male and C(196, 148, 84) or C(206, 164, 104)
+		local light, mane, dark = C(232, 205, 160), C(110, 64, 30), C(60, 38, 25)
+		-- body: chest, belly and haunches
+		O(V(3.0, 3.0, 6.6), V(0, 4.2, 0.3), fur, M.Fabric)
+		O(V(3.1, 3.3, 3.2), V(0, 4.4, -2.1), fur, M.Fabric)
+		O(V(2.9, 3.0, 3.1), V(0, 4.3, 2.6), fur, M.Fabric)
+		O(V(2.2, 1.2, 4.8), V(0, 3.1, 0.4), light, M.Fabric)
+		leg(-0.95, -2.3, 4.1, 1.1, fur, light, 1, "paw")
+		leg(0.95, -2.3, 4.1, 1.1, fur, light, -1, "paw")
+		leg(-1.0, 2.7, 4.3, 1.25, fur, light, -1, "paw")
+		leg(1.0, 2.7, 4.3, 1.25, fur, light, 1, "paw")
+		m:SetAttribute("NeckPivot", V(0, 5.0, -3.0) * s)
+		if male then
+			-- big shaggy mane, darker at the back
+			O(V(4.4, 4.6, 3.4), V(0, 5.6, -3.5), mane, M.Fabric, nil, "head")
+			O(V(3.4, 3.2, 2.6), V(0, 4.2, -3.2), mane, M.Fabric, nil, "head")
+			for i = 0, 9 do
+				local a = i / 10 * math.pi * 2
+				O(V(1.3, 1.3, 1.6), V(math.cos(a) * 1.9, 5.7 + math.sin(a) * 1.95, -4.35), i % 2 == 0 and mane or C(140, 85, 40), M.Fabric, nil, "head")
 			end
 		end
-		B(3.4, V(0, 5.3, -3.9), mane, M.Fabric)
-		B(2.6, V(0, 4.4, -3.7), mane, M.Fabric)
-		P(V(1.8, 1.8, 1.9), V(0, 5.4, -4.9), fur, M.Fabric)
-		P(V(1.2, 0.9, 0.9), V(0, 4.95, -6.0), light, M.Fabric)
-		P(V(0.5, 0.35, 0.2), V(0, 5.3, -6.45), C(40, 25, 20))
-		eyes(5.85, -5.85, 0.45, 0.28)
-		for _, x in ipairs({ -0.75, 0.75 }) do
-			B(0.6, V(x, 6.4, -4.7), fur, M.Fabric)
-		end
-		P(V(0.25, 0.25, 3), V(0, 4.2, 4.3), fur, M.Fabric, CFrame.Angles(deg(35), 0, 0))
-		B(0.6, V(0, 3.2, 5.6), mane, M.Fabric)
-	elseif kind == "lioness" then
-		local fur, light = C(205, 160, 95), C(230, 200, 150)
-		P(V(2.5, 2.3, 5), V(0, 3.6, 0), fur, M.Fabric)
-		B(2.7, V(0, 3.7, -2.2), fur, M.Fabric)
-		B(2.6, V(0, 3.6, 2.2), fur, M.Fabric)
-		for _, x in ipairs({ -0.8, 0.8 }) do
-			for _, zz in ipairs({ -2.3, 2.2 }) do
-				Cyl(2.8, 0.8, V(x, 1.4, zz), fur, M.Fabric)
+		local hy, hz = male and 5.7 or 5.3, male and -4.9 or -4.4
+		O(V(2.0, 2.0, 2.3), V(0, hy, hz), fur, M.Fabric, nil, "head")
+		O(V(1.35, 1.0, 1.4), V(0, hy - 0.5, hz - 1.1), light, M.Fabric, nil, "head") -- muzzle
+		O(V(0.9, 0.5, 0.9), V(0, hy - 1.0, hz - 0.9), light, M.Fabric, nil, "head") -- chin
+		P(V(0.6, 0.38, 0.35), V(0, hy - 0.12, hz - 1.72), C(70, 40, 35), SMOOTH, CFrame.Angles(deg(-20), 0, 0), "head") -- nose
+		P(V(0.08, 0.5, 0.1), V(0, hy - 0.55, hz - 1.78), dark, SMOOTH, nil, "head")
+		for _, sx in ipairs({ -1, 1 }) do
+			eye(V(sx * 0.5, hy + 0.35, hz - 0.95), 0.32, C(190, 140, 40))
+			O(V(0.16, 0.22, 0.12), V(sx * 0.5, hy + 0.35, hz - 1.08), C(15, 12, 10), SMOOTH, nil, "head")
+			O(V(0.6, 0.55, 0.25), V(sx * 0.8, hy + 1.0, hz + 0.3), fur, M.Fabric, nil, "head") -- ears
+			O(V(0.35, 0.3, 0.1), V(sx * 0.8, hy + 1.0, hz + 0.18), dark, M.Fabric, nil, "head")
+			for w = -1, 1 do
+				P(V(1.1, 0.03, 0.03), V(sx * 0.95, hy - 0.45 + w * 0.12, hz - 1.4), C(240, 240, 235), SMOOTH, CFrame.Angles(0, deg(sx * 15), deg(sx * w * 8)), "head") -- whiskers
 			end
 		end
-		P(V(1.6, 1.6, 1.8), V(0, 4.9, -4.0), fur, M.Fabric)
-		P(V(1, 0.8, 0.9), V(0, 4.5, -5.1), light, M.Fabric)
-		P(V(0.4, 0.3, 0.2), V(0, 4.8, -5.55), C(40, 25, 20))
-		eyes(5.25, -4.95, 0.4, 0.26)
-		for _, x in ipairs({ -0.6, 0.6 }) do
-			B(0.55, V(x, 5.8, -3.6), fur, M.Fabric)
-		end
-		P(V(0.22, 0.22, 2.8), V(0, 3.9, 4), fur, M.Fabric, CFrame.Angles(deg(35), 0, 0))
+		tail({ V(0, 4.8, 4.0), V(0, 4.0, 5.2), V(0, 2.6, 5.9), V(0, 1.6, 6.3) }, 0.4, 0.3, fur, dark, 0.55)
 	elseif kind == "elephant" then
-		local skin, tusk = C(128, 124, 120), C(240, 235, 220)
-		P(V(5.4, 5.2, 8.5), V(0, 7.6, 0), skin, M.Slate)
-		B(5.8, V(0, 8.2, -2.6), skin, M.Slate)
-		B(5.6, V(0, 7.8, 2.8), skin, M.Slate)
-		for _, x in ipairs({ -1.6, 1.6 }) do
-			for _, zz in ipairs({ -2.8, 3.0 }) do
-				Cyl(5.4, 1.9, V(x, 2.7, zz), skin, M.Slate)
-				Cyl(0.4, 2.1, V(x, 0.2, zz), C(200, 195, 185))
-			end
+		local skin, dark, tusk = C(132, 128, 124), C(105, 100, 98), C(242, 236, 220)
+		O(V(6.2, 6.0, 9.6), V(0, 8.0, 0.3), skin, M.Slate)
+		O(V(5.4, 3.0, 7.2), V(0, 6.2, 0.4), skin, M.Slate)
+		O(V(5.6, 5.4, 4.4), V(0, 8.6, -2.6), skin, M.Slate) -- shoulders
+		for _, q in ipairs({ { -1.7, -2.9, 1 }, { 1.7, -2.9, -1 }, { -1.75, 3.2, -1 }, { 1.75, 3.2, 1 } }) do
+			leg(q[1], q[2], 7.0, 2.1, skin, C(200, 195, 185), q[3], "pad")
 		end
-		B(3.8, V(0, 9.4, -5.6), skin, M.Slate)
+		m:SetAttribute("NeckPivot", V(0, 9.5, -4.0) * s)
+		O(V(4.2, 4.4, 3.8), V(0, 10.0, -5.1), skin, M.Slate, nil, "head")
+		O(V(3.4, 2.3, 2.8), V(0, 11.7, -5.0), skin, M.Slate, nil, "head") -- forehead dome
 		for _, sx in ipairs({ -1, 1 }) do
-			P(V(0.3, 4, 3.4), V(sx * 2.2, 9, -4.9), skin, M.Slate, CFrame.Angles(0, deg(sx * 25), 0))
-			P(V(0.35, 0.35, 2.6), V(sx * 0.8, 7.2, -7.3), tusk, SMOOTH, CFrame.Angles(deg(-35), 0, 0))
+			O(V(0.4, 5.0, 4.2), V(sx * 2.5, 9.6, -3.9), skin, M.Slate, CFrame.Angles(0, deg(sx * 28), 0), "head") -- big ears
+			O(V(0.3, 3.8, 3.0), V(sx * 2.42, 9.5, -3.75), C(170, 140, 140), M.Slate, CFrame.Angles(0, deg(sx * 28), 0), "head")
+			eye(V(sx * 1.55, 10.6, -6.4), 0.4)
+			-- curved tusks
+			chain({ V(sx * 0.9, 8.4, -6.6), V(sx * 0.95, 7.3, -7.5), V(sx * 0.8, 6.9, -8.6) }, 0.5, 0.35, tusk, SMOOTH, "head", 1.25)
 		end
-		local trunk = { { V(0, 8.2, -7.3), 1.3 }, { V(0, 6.8, -7.7), 1.1 }, { V(0, 5.4, -7.9), 0.95 }, { V(0, 4.0, -7.9), 0.8 }, { V(0, 2.8, -7.6), 0.7 } }
-		for _, t in ipairs(trunk) do
-			Cyl(1.6, t[2], t[1], skin, M.Slate)
+		-- the trunk, curling at the tip
+		chain({ V(0, 9.4, -6.6), V(0, 8.2, -7.6), V(0, 6.6, -8.0), V(0, 5.0, -8.1), V(0, 3.6, -7.9), V(0, 2.6, -7.4), V(0, 2.4, -6.8) }, 1.6, 0.6, skin, M.Slate, "head", 1.35)
+		for k = 1, 5 do
+			P(V(1.4 - k * 0.12, 0.06, 0.08), V(0, 8.6 - k * 1.1, -7.75 - math.min(k, 3) * 0.12), dark, SMOOTH, nil, "head") -- trunk wrinkles
 		end
-		eyes(9.8, -7.3, 1.1, 0.32)
-		P(V(0.3, 0.3, 3), V(0, 7.6, 5.4), skin, M.Slate, CFrame.Angles(deg(30), 0, 0))
+		tail({ V(0, 8.0, 5.0), V(0, 6.5, 5.6), V(0, 5.0, 5.8) }, 0.4, 0.3, skin, C(40, 35, 30), 0.45)
 	elseif kind == "giraffe" then
-		local base, spot = C(226, 182, 105), C(135, 78, 38)
-		P(V(2.6, 2.8, 5.4), V(0, 8.6, 0), base, M.Fabric)
-		B(3, V(0, 8.8, -2.2), base, M.Fabric)
-		B(2.7, V(0, 8.4, 2.3), base, M.Fabric)
-		for _, x in ipairs({ -0.85, 0.85 }) do
-			for _, zz in ipairs({ -2.2, 2.2 }) do
-				Cyl(7.4, 0.65, V(x, 3.7, zz), base, M.Fabric)
-				Cyl(0.5, 0.75, V(x, 0.25, zz), C(50, 40, 35))
+		local base, spot, dark = C(228, 186, 112), C(140, 80, 38), C(55, 42, 35)
+		O(V(3.0, 3.0, 5.8), V(0, 10.0, 0), base, M.Fabric)
+		O(V(3.0, 3.3, 3.0), V(0, 10.5, -2.0), base, M.Fabric)
+		O(V(2.6, 2.6, 2.6), V(0, 9.6, 2.3), base, M.Fabric)
+		O(V(2.1, 1.0, 4.0), V(0, 8.8, 0.3), C(240, 220, 180), M.Fabric)
+		for _, q in ipairs({ { -0.85, -2.1, 1 }, { 0.85, -2.1, -1 }, { -0.85, 2.4, -1 }, { 0.85, 2.4, 1 } }) do
+			leg(q[1], q[2], 9.4, 0.85, base, dark, q[3], "hoof", C(240, 225, 195))
+		end
+		-- the long neck with its short dark mane
+		m:SetAttribute("NeckPivot", V(0, 11.0, -2.4) * s)
+		local neck = { V(0, 11.0, -2.6), V(0, 12.8, -3.3), V(0, 14.6, -3.9), V(0, 16.3, -4.4), V(0, 17.9, -4.8) }
+		chain(neck, 1.9, 1.05, base, M.Fabric, "head", 1.4)
+		for i = 1, #neck - 1 do
+			local a, b = neck[i], neck[i + 1]
+			O(V(0.3, 0.5, (b - a).Magnitude * 1.2), (a + b) / 2 + V(0, 0.2, 0.75 - i * 0.08), dark, M.Fabric, CFrame.lookAt(V(), b - a), "head")
+			for _, sx in ipairs({ -1, 1 }) do
+				local mid = (a + b) / 2
+				local r = (1.9 + (1.05 - 1.9) * (i - 1) / 3) / 2
+				O(V(0.1, 0.65, 0.75), mid + V(sx * (r - 0.05), 0, 0), spot, M.Fabric, CFrame.lookAt(V(), b - a), "head")
 			end
 		end
-		P(V(1.1, 8.5, 1.3), V(0, 13.2, -3.6), base, M.Fabric, CFrame.Angles(deg(-22), 0, 0))
-		P(V(0.25, 7.5, 0.6), V(0, 13.4, -3.0), spot, M.Fabric, CFrame.Angles(deg(-22), 0, 0)) -- mane
-		P(V(1.1, 1.2, 2.6), V(0, 17.3, -5.6), base, M.Fabric)
-		P(V(0.8, 0.8, 0.8), V(0, 17.0, -6.9), C(170, 130, 85), M.Fabric)
-		eyes(17.6, -5.7, 0.56, 0.24)
-		for _, x in ipairs({ -0.3, 0.3 }) do
-			Cyl(0.9, 0.22, V(x, 18.3, -5.0), spot, M.Fabric)
-			B(0.35, V(x, 18.8, -5.0), C(40, 30, 25))
-			P(V(0.2, 0.4, 0.7), V(x * 2.4, 17.7, -4.6), base, M.Fabric)
-		end
-		for _ = 1, 16 do
-			local sx = rng:NextNumber() < 0.5 and -1 or 1
-			P(V(0.1, rng:NextNumber(0.6, 1.1), rng:NextNumber(0.6, 1.1)), V(sx * 1.32, rng:NextNumber(7.6, 9.6), rng:NextNumber(-2.4, 2.4)), spot, M.Fabric)
-		end
-		P(V(0.2, 0.2, 2.6), V(0, 8.2, 3.6), base, M.Fabric, CFrame.Angles(deg(25), 0, 0))
-	elseif kind == "zebra" then
-		local white, black = C(240, 240, 238), C(25, 25, 28)
-		P(V(2.2, 2.4, 4.8), V(0, 4.3, 0), white, M.Fabric)
-		B(2.5, V(0, 4.4, -2), white, M.Fabric)
-		B(2.4, V(0, 4.3, 2), white, M.Fabric)
-		for zz = -2.2, 2.2, 0.7 do
-			P(V(2.32, 2.5, 0.25), V(0, 4.35, zz), black, M.Fabric)
-		end
-		for _, x in ipairs({ -0.7, 0.7 }) do
-			for _, zz in ipairs({ -2, 2 }) do
-				Cyl(3.2, 0.55, V(x, 1.6, zz), white, M.Fabric)
-				for y = 0.8, 2.6, 0.6 do
-					Cyl(0.18, 0.6, V(x, y, zz), black, M.Fabric)
-				end
-				Cyl(0.4, 0.6, V(x, 0.2, zz), black)
-			end
-		end
-		P(V(0.9, 3, 1.3), V(0, 5.9, -3.1), white, M.Fabric, CFrame.Angles(deg(-35), 0, 0))
-		P(V(0.25, 3, 0.5), V(0, 6.2, -2.55), black, M.Fabric, CFrame.Angles(deg(-35), 0, 0))
-		P(V(0.9, 0.9, 2.2), V(0, 6.6, -4.6), white, M.Fabric, CFrame.Angles(deg(25), 0, 0))
-		P(V(0.8, 0.7, 0.6), V(0, 6.0, -5.5), black, M.Fabric)
-		eyes(7.0, -4.3, 0.45, 0.22)
-		for _, x in ipairs({ -0.3, 0.3 }) do
-			P(V(0.2, 0.7, 0.3), V(x, 7.6, -4.0), white, M.Fabric)
-		end
-		P(V(0.2, 0.2, 2), V(0, 4.4, 3.1), black, M.Fabric, CFrame.Angles(deg(30), 0, 0))
-	elseif kind == "penguin" then
-		local black, white, orange = C(25, 28, 35), C(245, 245, 245), C(255, 150, 30)
-		B(1.6, V(0, 1.15, 0), black)
-		B(1.3, V(0, 1.1, -0.35), white)
-		B(1.2, V(0, 2.1, 0), black)
-		B(0.8, V(0, 1.95, -0.32), white)
-		P(V(0.25, 0.2, 0.55), V(0, 2.05, -0.8), orange)
-		eyes(2.3, -0.48, 0.24, 0.14)
+		-- head, muzzle, horns (ossicones), ears
+		O(V(1.05, 1.1, 2.4), V(0, 18.6, -5.5), base, M.Fabric, CFrame.Angles(deg(-15), 0, 0), "head")
+		O(V(0.9, 0.85, 1.2), V(0, 18.25, -6.6), C(200, 160, 110), M.Fabric, nil, "head")
+		P(V(0.5, 0.12, 0.2), V(0, 18.0, -7.15), dark, SMOOTH, nil, "head")
 		for _, sx in ipairs({ -1, 1 }) do
-			P(V(0.15, 1.1, 0.5), V(sx * 0.82, 1.2, 0), black, SMOOTH, CFrame.Angles(0, 0, deg(sx * 15)))
-			P(V(0.35, 0.1, 0.55), V(sx * 0.3, 0.05, -0.2), orange)
+			Cyl(V(sx * 0.3, 19.0, -5.0), V(sx * 0.35, 20.0, -4.9), 0.24, base, M.Fabric, "head")
+			O(V(0.38, 0.38, 0.38), V(sx * 0.35, 20.1, -4.9), dark, M.Fabric, nil, "head")
+			O(V(0.25, 0.4, 0.8), V(sx * 0.75, 19.0, -4.8), base, M.Fabric, CFrame.Angles(0, deg(sx * 50), deg(sx * 20)), "head")
+			eye(V(sx * 0.5, 18.95, -5.9), 0.3)
+		end
+		-- patchy coat on the body sides
+		for _, sx in ipairs({ -1, 1 }) do
+			for zz = -2.6, 2.6, 0.95 do
+				for y = 9.0, 11.3, 0.9 do
+					local off = (math.floor(y * 2) % 2) * 0.45
+					local zp = zz + off
+					local k = 1 - (zp / 3.0) ^ 2
+					if k > 0.15 then
+						local r = 1.5 * math.sqrt(k) * math.sqrt(math.max(0, 1 - ((y - 10) / 1.7) ^ 2))
+						if r > 0.4 then
+							O(V(0.1, 0.65, 0.7), V(sx * r, y, zp), spot, M.Fabric)
+						end
+					end
+				end
+			end
+		end
+		tail({ V(0, 10.6, 3.4), V(0, 9.0, 3.9), V(0, 7.2, 4.0) }, 0.25, 0.2, base, dark, 0.45)
+	elseif kind == "zebra" then
+		local white, black = C(242, 242, 240), C(22, 22, 26)
+		O(V(2.4, 2.6, 5.0), V(0, 4.6, 0), white, M.Fabric)
+		O(V(2.4, 2.8, 2.4), V(0, 4.8, -1.8), white, M.Fabric)
+		O(V(2.5, 2.6, 2.6), V(0, 4.7, 2.0), white, M.Fabric)
+		-- stripes wrapping round the body
+		for zz = -2.2, 2.3, 0.5 do
+			local k = math.max(0, 1 - (zz / 3.0) ^ 2)
+			local w, h = 2.5 * math.sqrt(k) + 0.06, 2.75 * math.sqrt(k) + 0.06
+			if w > 0.8 then
+				O(V(w, h, 0.2), V(0, 4.7, zz), black, M.Fabric, CFrame.Angles(deg(zz > 1 and -25 or 8), 0, 0))
+			end
+		end
+		for _, q in ipairs({ { -0.7, -1.9, 1 }, { 0.7, -1.9, -1 }, { -0.72, 2.1, -1 }, { 0.72, 2.1, 1 } }) do
+			leg(q[1], q[2], 4.0, 0.7, white, black, q[3], "hoof")
+			for y = 0.7, 2.7, 0.5 do
+				O(V(0.66, 0.14, 0.72), V(q[1], y, q[2]), black, M.Fabric, nil, { q[3], V(q[1], 4.0, q[2]) })
+			end
+		end
+		m:SetAttribute("NeckPivot", V(0, 5.6, -2.4) * s)
+		local neck = { V(0, 5.6, -2.5), V(0, 6.4, -3.3), V(0, 7.1, -3.9) }
+		chain(neck, 1.3, 1.0, white, M.Fabric, "head", 1.5)
+		for i = 0, 3 do
+			O(V(1.25, 0.18, 0.9), V(0, 5.9 + i * 0.4, -2.8 - i * 0.35), black, M.Fabric, CFrame.Angles(deg(-40), 0, 0), "head")
+		end
+		P(V(0.22, 0.6, 2.4), V(0, 7.35, -3.2), black, M.Fabric, CFrame.Angles(deg(-50), 0, 0), "head") -- upright mane
+		O(V(0.95, 1.0, 2.4), V(0, 6.9, -4.6), white, M.Fabric, CFrame.Angles(deg(30), 0, 0), "head")
+		O(V(0.85, 0.75, 0.85), V(0, 6.25, -5.5), C(45, 40, 40), M.Fabric, nil, "head") -- dark muzzle
+		for i = 0, 2 do
+			O(V(1.0, 0.12, 0.5), V(0, 7.25 - i * 0.3, -4.4 - i * 0.35), black, M.Fabric, CFrame.Angles(deg(30), 0, 0), "head")
+		end
+		for _, sx in ipairs({ -1, 1 }) do
+			O(V(0.3, 0.85, 0.28), V(sx * 0.35, 7.9, -4.0), white, M.Fabric, CFrame.Angles(0, 0, deg(sx * 15)), "head")
+			eye(V(sx * 0.45, 7.1, -4.6), 0.25)
+		end
+		tail({ V(0, 5.0, 2.9), V(0, 4.0, 3.3), V(0, 3.0, 3.4) }, 0.25, 0.2, white, black, 0.4)
+	elseif kind == "penguin" or kind == "penguinChick" then
+		local chick = kind == "penguinChick"
+		local black, white, gold = C(25, 28, 36), C(246, 246, 246), C(255, 185, 40)
+		if chick then
+			black, white = C(110, 110, 115), C(200, 200, 205)
+		end
+		O(V(1.6, 2.5, 1.5), V(0, 1.35, 0), black)
+		O(V(1.3, 2.2, 1.0), V(0, 1.3, -0.32), white)
+		O(V(1.05, 1.0, 1.05), V(0, 2.7, -0.05), chick and C(40, 40, 45) or black, nil, nil, "head")
+		m:SetAttribute("NeckPivot", V(0, 2.4, 0) * s)
+		if not chick then
+			for _, sx in ipairs({ -1, 1 }) do
+				O(V(0.12, 0.5, 0.4), V(sx * 0.48, 2.55, -0.12), gold, nil, nil, "head")
+			end
+			O(V(0.18, 0.18, 0.75), V(0, 2.6, -0.75), black, nil, CFrame.Angles(deg(10), 0, 0), "head")
+			O(V(0.1, 0.1, 0.4), V(0, 2.53, -0.85), C(255, 140, 60), nil, nil, "head")
+		else
+			O(V(0.9, 0.5, 0.4), V(0, 2.6, -0.42), white, nil, nil, "head") -- white face mask
+			O(V(0.14, 0.14, 0.35), V(0, 2.62, -0.72), black, nil, nil, "head")
+		end
+		for _, sx in ipairs({ -1, 1 }) do
+			eye(V(sx * 0.28, 2.85, -0.45), 0.14)
+			O(V(0.14, 1.35, 0.5), V(sx * 0.82, 1.5, 0.05), black, nil, CFrame.Angles(0, 0, deg(sx * 14)), { sx, V(sx * 0.75, 2.1, 0) })
+			O(V(0.35, 0.12, 0.55), V(sx * 0.3, 0.06, -0.22), C(60, 55, 50), nil, nil, { -sx, V(sx * 0.3, 0.4, 0) })
 		end
 	elseif kind == "flamingo" then
-		local pink, dark = C(250, 130, 160), C(30, 30, 30)
-		B(1.5, V(0, 3.9, 0), pink, M.Fabric)
-		P(V(1.1, 0.9, 1.6), V(0, 3.9, 0.5), pink, M.Fabric)
-		P(V(0.5, 0.4, 0.8), V(0, 4.2, 1.4), C(235, 100, 130), M.Fabric)
-		P(V(0.25, 1.4, 0.25), V(0, 4.9, -0.7), pink, SMOOTH, CFrame.Angles(deg(20), 0, 0))
-		P(V(0.25, 1.2, 0.25), V(0, 6.0, -0.75), pink, SMOOTH, CFrame.Angles(deg(-25), 0, 0))
-		B(0.55, V(0, 6.6, -0.6), pink)
-		P(V(0.2, 0.25, 0.6), V(0, 6.45, -1.05), dark, SMOOTH, CFrame.Angles(deg(30), 0, 0))
-		eyes(6.7, -0.75, 0.15, 0.1)
-		Cyl(3.4, 0.16, V(-0.2, 1.7, 0), C(240, 120, 150))
-		Cyl(1.6, 0.16, V(0.2, 2.7, 0.1), C(240, 120, 150))
-		P(V(0.16, 0.16, 1.4), V(0.2, 2.2, 0.6), C(240, 120, 150), SMOOTH, CFrame.Angles(deg(-40), 0, 0))
+		local pink, deep, black, legC = C(250, 140, 165), C(235, 95, 130), C(30, 30, 30), C(225, 120, 140)
+		O(V(1.25, 1.15, 2.1), V(0, 4.0, 0.2), pink, M.Fabric)
+		O(V(1.0, 0.7, 1.0), V(0, 4.15, 1.2), deep, M.Fabric)
+		O(V(1.3, 0.35, 0.7), V(0, 4.25, 1.0), black, M.Fabric) -- dark flight feathers
+		m:SetAttribute("NeckPivot", V(0, 4.4, -0.6) * s)
+		chain({ V(0, 4.3, -0.65), V(0, 4.9, -1.0), V(0, 5.5, -0.95), V(0, 6.0, -0.65), V(0, 6.45, -0.55), V(0, 6.75, -0.75) }, 0.38, 0.28, pink, M.Fabric, "head", 1.5)
+		O(V(0.48, 0.48, 0.6), V(0, 6.85, -0.85), pink, M.Fabric, nil, "head")
+		O(V(0.22, 0.22, 0.45), V(0, 6.75, -1.25), C(250, 220, 210), SMOOTH, CFrame.Angles(deg(20), 0, 0), "head")
+		O(V(0.2, 0.2, 0.4), V(0, 6.55, -1.4), black, SMOOTH, CFrame.Angles(deg(60), 0, 0), "head")
+		for _, sx in ipairs({ -1, 1 }) do
+			eye(V(sx * 0.2, 6.95, -0.95), 0.1, C(240, 200, 40))
+		end
+		local oneLeg = rng:NextNumber() < 0.35
+		for _, sx in ipairs({ -1, 1 }) do
+			local t = { sx, V(sx * 0.25, 3.6, 0.2) }
+			if oneLeg and sx == 1 then
+				Cyl(V(sx * 0.25, 3.5, 0.2), V(sx * 0.25, 2.6, -0.3), 0.15, legC, SMOOTH)
+				Cyl(V(sx * 0.25, 2.6, -0.3), V(sx * 0.25, 3.3, 0.4), 0.14, legC, SMOOTH) -- folded up
+			else
+				Cyl(V(sx * 0.25, 3.6, 0.2), V(sx * 0.25, 2.1, 0.35), 0.17, legC, SMOOTH, t)
+				O(V(0.28, 0.28, 0.28), V(sx * 0.25, 2.1, 0.35), legC, SMOOTH, nil, t) -- "knee" (really the ankle!)
+				Cyl(V(sx * 0.25, 2.1, 0.35), V(sx * 0.25, 0.15, 0.25), 0.15, legC, SMOOTH, t)
+				P(V(0.5, 0.08, 0.55), V(sx * 0.25, 0.06, -0.05), legC, SMOOTH, nil, t)
+			end
+		end
 	elseif kind == "panda" then
-		local white, black = C(245, 245, 240), C(25, 25, 28)
-		B(3.2, V(0, 2.1, 0.3), white, M.Fabric)
-		B(2.8, V(0, 1.7, 1.2), white, M.Fabric)
-		P(V(3.3, 1.3, 2.2), V(0, 2.9, 0), black, M.Fabric) -- shoulder band
-		for _, sx in ipairs({ -1, 1 }) do
-			Cyl(2, 0.95, V(sx * 1.1, 1.4, -1.0), black, M.Fabric, CFrame.Angles(deg(-25), 0, 0))
-			B(1.1, V(sx * 1, 0.55, 1.8), black, M.Fabric)
+		local white, black = C(246, 246, 240), C(28, 28, 30)
+		O(V(3.2, 3.0, 4.6), V(0, 3.1, 0.3), white, M.Fabric)
+		O(V(3.3, 1.9, 2.0), V(0, 3.4, -1.2), black, M.Fabric) -- black shoulder band
+		O(V(2.8, 2.6, 2.6), V(0, 3.0, 1.6), white, M.Fabric)
+		for _, q in ipairs({ { -1.0, -1.5, 1 }, { 1.0, -1.5, -1 }, { -1.0, 1.8, -1 }, { 1.0, 1.8, 1 } }) do
+			leg(q[1], q[2], 2.9, 1.2, black, black, q[3], "paw")
 		end
-		B(2.3, V(0, 4.1, -0.9), white, M.Fabric)
+		m:SetAttribute("NeckPivot", V(0, 3.6, -2.0) * s)
+		O(V(2.5, 2.2, 2.2), V(0, 4.1, -2.6), white, M.Fabric, nil, "head")
+		O(V(1.1, 0.8, 0.9), V(0, 3.75, -3.6), white, M.Fabric, nil, "head") -- muzzle
+		O(V(0.42, 0.28, 0.22), V(0, 3.95, -4.05), black, SMOOTH, nil, "head") -- nose
 		for _, sx in ipairs({ -1, 1 }) do
-			B(0.8, V(sx * 0.9, 5.1, -0.8), black, M.Fabric)
-			B(0.6, V(sx * 0.45, 4.25, -1.85), black, M.Fabric)
-			B(0.2, V(sx * 0.45, 4.3, -2.1), C(250, 250, 250))
+			O(V(0.85, 0.85, 0.45), V(sx * 0.95, 5.05, -2.3), black, M.Fabric, nil, "head") -- ears
+			O(V(0.62, 0.78, 0.3), V(sx * 0.5, 4.3, -3.55), black, M.Fabric, CFrame.Angles(0, 0, deg(sx * -35)), "head") -- eye patches
+			eye(V(sx * 0.5, 4.35, -3.66), 0.18)
 		end
-		B(0.7, V(0, 3.75, -1.95), white, M.Fabric)
-		B(0.3, V(0, 3.9, -2.3), black)
-		-- bamboo stalk in its paw
-		Cyl(3, 0.25, V(0.9, 3, -1.6), C(120, 170, 60), M.Wood, CFrame.Angles(deg(15), 0, deg(15)))
+		-- a bit of bamboo in its mouth
+		Cyl(V(-1.2, 3.65, -3.7), V(1.4, 3.9, -3.5), 0.22, C(120, 170, 60), M.Wood, "head")
+		for k = 0, 2 do
+			O(V(0.15, 0.1, 0.9), V(1.1 + k * 0.1, 3.95 + k * 0.1, -3.5 - k * 0.3), C(90, 160, 60), SMOOTH, CFrame.Angles(0, deg(30 * k), 0), "head")
+		end
+		tail({ V(0, 3.6, 2.9), V(0, 3.3, 3.2) }, 0.6, 0.5, white, nil)
 	elseif kind == "crocodile" then
-		local skin, belly = C(70, 88, 48), C(150, 150, 100)
-		P(V(2.2, 1, 6), V(0, 0.9, 0), skin, M.Slate)
-		P(V(1.9, 0.4, 5.6), V(0, 0.45, 0), belly, M.Slate)
-		P(V(1.6, 0.8, 2.4), V(0, 0.8, 4.1), skin, M.Slate)
-		P(V(1, 0.6, 2.4), V(0, 0.7, 6.4), skin, M.Slate)
-		P(V(0.5, 0.4, 2), V(0, 0.6, 8.5), skin, M.Slate)
-		P(V(1.5, 0.75, 1.6), V(0, 1.0, -3.8), skin, M.Slate)
-		P(V(1.1, 0.35, 2.6), V(0, 1.05, -5.9), skin, M.Slate)
-		P(V(1.05, 0.3, 2.5), V(0, 0.65, -5.85), skin, M.Slate)
-		for zz = -6.8, -5, 0.45 do
+		local skin, belly, dark = C(72, 90, 50), C(170, 165, 115), C(48, 60, 34)
+		O(V(2.6, 1.2, 6.0), V(0, 0.95, -0.2), skin, M.Slate)
+		O(V(2.2, 0.5, 5.4), V(0, 0.5, -0.2), belly, M.Slate)
+		-- head: wide jaws, teeth sticking out, eyes and nostrils on top
+		m:SetAttribute("NeckPivot", V(0, 1.0, -3.0) * s)
+		O(V(1.8, 0.9, 2.0), V(0, 1.1, -3.6), skin, M.Slate, nil, "head")
+		O(V(1.25, 0.45, 3.4), V(0, 1.05, -5.7), skin, M.Slate, nil, "head")
+		O(V(1.2, 0.4, 3.2), V(0, 0.68, -5.6), belly, M.Slate, nil, "head")
+		for zz = -7.0, -4.4, 0.4 do
 			for _, sx in ipairs({ -1, 1 }) do
-				P(V(0.1, 0.2, 0.1), V(sx * 0.5, 0.85, zz), C(240, 235, 210))
+				P(V(0.08, 0.28, 0.1), V(sx * 0.55, 0.85, zz), C(245, 240, 215), SMOOTH, nil, "head")
 			end
 		end
 		for _, sx in ipairs({ -1, 1 }) do
-			B(0.5, V(sx * 0.45, 1.55, -4.3), skin, M.Slate)
-			B(0.2, V(sx * 0.45, 1.7, -4.5), C(200, 180, 40))
-			for _, zz in ipairs({ -2.2, 2.2 }) do
-				P(V(1.2, 0.4, 0.6), V(sx * 1.5, 0.5, zz), skin, M.Slate, CFrame.Angles(0, 0, deg(sx * -20)))
+			O(V(0.5, 0.5, 0.6), V(sx * 0.45, 1.55, -4.0), skin, M.Slate, nil, "head")
+			O(V(0.28, 0.24, 0.2), V(sx * 0.48, 1.62, -4.25), C(210, 190, 50), M.Neon, nil, "head")
+			O(V(0.06, 0.2, 0.05), V(sx * 0.48, 1.62, -4.36), C(10, 10, 10), SMOOTH, nil, "head")
+			O(V(0.22, 0.18, 0.22), V(sx * 0.2, 1.3, -7.25), dark, SMOOTH, nil, "head")
+			-- splayed legs
+			for _, zz in ipairs({ -2.0, 2.0 }) do
+				local g = (sx * (zz < 0 and 1 or -1))
+				local t = { g, V(sx * 1.1, 0.9, zz) }
+				O(V(1.4, 0.55, 0.75), V(sx * 1.6, 0.65, zz), skin, M.Slate, CFrame.Angles(0, 0, deg(sx * -25)), t)
+				O(V(0.9, 0.25, 1.0), V(sx * 2.25, 0.15, zz - 0.2), dark, M.Slate, nil, t)
 			end
 		end
-		for zz = -2.6, 7.5, 0.9 do
-			for _, sx in ipairs({ -1, 1 }) do
-				P(V(0.25, 0.25, 0.5), V(sx * 0.4, 1.45 - math.max(0, zz - 3) * 0.12, zz), C(55, 70, 38), M.Slate)
+		-- armoured back and the long tail with a double crest
+		for zz = -2.4, 2.6, 0.7 do
+			for _, sx in ipairs({ -1, -0.35, 0.35, 1 }) do
+				P(V(0.32, 0.22, 0.5), V(sx * 0.6, 1.5, zz), dark, M.Slate)
 			end
+		end
+		m:SetAttribute("TailPivot", V(0, 0.9, 2.6) * s)
+		local tpts = { V(0, 0.9, 2.6), V(0, 0.8, 4.4), V(0, 0.7, 6.2), V(0, 0.6, 7.8), V(0, 0.5, 9.2) }
+		chain(tpts, 1.9, 0.5, skin, M.Slate, "tail", 1.35)
+		for i = 1, #tpts - 1 do
+			local mid = (tpts[i] + tpts[i + 1]) / 2
+			P(V(0.15, 0.4, 1.2), mid + V(0, 0.55 - i * 0.08, 0), dark, M.Slate, nil, "tail")
 		end
 	end
 	m.WorldPivot = CFrame.new()
@@ -2788,13 +3619,13 @@ function WB.animal(kind, s)
 end
 
 local ZOO_PENS = {
-	{ kind = "lion", title = "🦁 LIONS", fact = "A lion's roar can be heard 8 km away!", ground = M.Sand, n = 1, extra = "lioness", extraN = 2, speed = 3.5 },
-	{ kind = "elephant", title = "🐘 ELEPHANTS", fact = "Elephants are the largest land animals.", ground = M.Ground, n = 2, speed = 2.5, scale = 0.9 },
-	{ kind = "giraffe", title = "🦒 GIRAFFES", fact = "A giraffe's neck has only 7 bones — like yours!", ground = M.Grass, n = 3, speed = 3 },
-	{ kind = "zebra", title = "🦓 ZEBRAS", fact = "Every zebra has its own stripe pattern.", ground = M.Grass, n = 4, speed = 5 },
-	{ kind = "penguin", title = "🐧 PENGUINS", fact = "Penguins can't fly, but they swim super fast!", ground = M.Snow, n = 7, speed = 1.6 },
+	{ kind = "lion", title = "🦁 LIONS", fact = "A lion's roar can be heard 8 km away!", ground = M.Sand, n = 1, extra = "lioness", extraN = 2, speed = 3.5, baby = "lioness", babyN = 2, babyScale = 0.45 },
+	{ kind = "elephant", title = "🐘 ELEPHANTS", fact = "Elephants are the largest land animals.", ground = M.Ground, n = 2, speed = 2.5, scale = 0.9, baby = "elephant", babyN = 1, babyScale = 0.48 },
+	{ kind = "giraffe", title = "🦒 GIRAFFES", fact = "A giraffe's neck has only 7 bones — like yours!", ground = M.Grass, n = 3, speed = 3, baby = "giraffe", babyN = 1, babyScale = 0.55 },
+	{ kind = "zebra", title = "🦓 ZEBRAS", fact = "Every zebra has its own stripe pattern.", ground = M.Grass, n = 4, speed = 5, baby = "zebra", babyN = 2, babyScale = 0.6 },
+	{ kind = "penguin", title = "🐧 PENGUINS", fact = "Penguins can't fly, but they swim super fast!", ground = M.Snow, n = 7, speed = 1.6, baby = "penguinChick", babyN = 4, babyScale = 0.65 },
 	{ kind = "flamingo", title = "🦩 FLAMINGOS", fact = "Flamingos are pink because of the shrimp they eat.", ground = M.Mud, n = 7, speed = 1.3 },
-	{ kind = "panda", title = "🐼 PANDAS", fact = "Pandas eat bamboo for about 12 hours a day!", ground = M.LeafyGrass, n = 2, speed = 1 },
+	{ kind = "panda", title = "🐼 PANDAS", fact = "Pandas eat bamboo for about 12 hours a day!", ground = M.LeafyGrass, n = 2, speed = 1, baby = "panda", babyN = 1, babyScale = 0.5 },
 	{ kind = "crocodile", title = "🐊 CROCODILES", fact = "Crocodiles have been around since the dinosaurs.", ground = M.Mud, n = 3, speed = 1.2 },
 }
 
@@ -2908,8 +3739,8 @@ local function buildZoo(z, catalog)
 		penF:SetAttribute("HX", HW - 6)
 		penF:SetAttribute("HZ", HD - 6)
 		penF:SetAttribute("Speed", pen.speed)
-		local function addAnimal(kind)
-			local a = WB.animal(kind, pen.scale or 1)
+		local function addAnimal(kind, sc)
+			local a = WB.animal(kind, sc or pen.scale or 1)
 			a:PivotTo(CFrame.new(ec + V(rng:NextNumber(-HW + 8, HW - 8), LIFT, rng:NextNumber(-HD + 8, HD - 8))) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0))
 			a.Parent = penF
 		end
@@ -2918,6 +3749,9 @@ local function buildZoo(z, catalog)
 		end
 		for _ = 1, pen.extraN or 0 do
 			addAnimal(pen.extra)
+		end
+		for _ = 1, pen.babyN or 0 do
+			addAnimal(pen.baby, pen.babyScale) -- babies 🍼
 		end
 		task.wait()
 	end
@@ -4203,21 +5037,226 @@ local function dallah(f, p, s)
 	box(f, V(0.12, 0.9, 0.12) * s, CFrame.new(p + V(0, 1.4 * s, 0.7 * s)), brass, M.Metal)
 end
 
-local function camel(f, cf, saddle)
-	local brown = C(190, 145, 90)
-	box(f, V(3, 3, 7), cf * CFrame.new(0, 5, 0), brown, M.Fabric)
-	ball(f, 3.2, (cf * CFrame.new(0, 6.6, 0.2)).Position, brown, M.Fabric)
-	box(f, V(1.2, 4.2, 1.2), cf * CFrame.new(0, 7, -4.2) * CFrame.Angles(math.rad(-30), 0, 0), brown, M.Fabric)
-	box(f, V(1.4, 1.4, 2.6), cf * CFrame.new(0, 9, -5.6), brown, M.Fabric)
-	for _, x in ipairs({ -1, 1 }) do
-		for _, zz in ipairs({ -2.6, 2.6 }) do
-			box(f, V(0.7, 3.8, 0.7), cf * CFrame.new(x, 1.9, zz), brown, M.Fabric)
+------------------------------------------------------------------
+-- CAMELS 🐪: a one-humped Arabian camel (dromedary) with a real face, and a saddle you can ride.
+-- cf = the ground under the hump, head towards -Z.
+-- rig = true builds it for riding: the legs (hip + knee) and the neck hang on Motor6D joints,
+-- so every player's screen can make it walk (see Camels.lua).
+------------------------------------------------------------------
+local CAMEL_S = 0.78 -- overall size (the model is drawn in "camel units" and scaled by this)
+local CAMEL_SEAT = 11.12 -- top of the saddle, in camel units
+local SADDLE_COLORS = {
+	{ C(170, 30, 40), C(230, 185, 60) }, { C(30, 70, 140), C(235, 190, 70) },
+	{ C(120, 30, 90), C(240, 200, 90) }, { C(20, 110, 90), C(235, 120, 40) },
+}
+function WB.buildCamel(cf, opts)
+	opts = opts or {}
+	local S = CAMEL_S
+	local m = Instance.new("Model")
+	m.Name = "Camel"
+	local fur, furDark, furLight = C(196, 154, 102), C(158, 116, 70), C(214, 182, 138)
+	local dark, lip = C(38, 28, 22), C(168, 128, 90)
+	local groups = {} -- group name -> parts (each group turns on one joint)
+	local function P(size, lcf, color, group, shape)
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.CanCollide = opts.rig ~= true
+		p.CanTouch = false
+		p.Size = size * S
+		p.CFrame = cf * CFrame.new(lcf.Position * S) * lcf.Rotation
+		p.Color = color
+		p.Material = M.SmoothPlastic
+		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+		if shape == "box" then
+			-- plain block
+		elseif shape == "ball" then
+			p.Shape = Enum.PartType.Ball
+		else
+			local mesh = Instance.new("SpecialMesh") -- smooth ellipsoid: fur, muscles, lips
+			mesh.MeshType = Enum.MeshType.Sphere
+			mesh.Parent = p
+		end
+		p.Parent = m
+		group = group or "body"
+		groups[group] = groups[group] or {}
+		table.insert(groups[group], p)
+		return p
+	end
+	local function at(x, y, z, rx)
+		return CFrame.new(x, y, z) * CFrame.Angles(math.rad(rx or 0), 0, 0)
+	end
+
+	-- BODY: deep chest, barrel, slim rump, one big hump
+	local body = P(V(3.5, 3.4, 7.2), at(0, 7.0, 0.1), fur)
+	P(V(3.0, 3.3, 3.0), at(0, 6.6, -2.7), fur)
+	P(V(3.0, 3.1, 3.0), at(0, 7.1, 2.9), fur)
+	P(V(2.8, 3.2, 3.6), at(0, 8.8, 0), fur) -- the hump
+	P(V(2.0, 1.2, 2.7), at(0, 10.0, 0), furDark) -- shaggy darker fur on top of the hump
+	P(V(1.2, 0.5, 1.4), at(0, 4.95, -2.4), dark) -- the chest pad camels kneel on
+	P(V(0.25, 2.4, 0.25), at(0, 6.2, 4.35, 10), fur, "body", "box") -- tail
+	P(V(0.45, 0.9, 0.4), at(0, 4.9, 4.55), dark) -- tail tuft
+
+	-- NECK: dips forward and down from the chest, then curves up (the S-shape of a real camel)
+	P(V(1.6, 1.8, 3.0), at(0, 7.2, -4.4, -25), fur, "neck")
+	P(V(0.9, 1.0, 2.4), at(0, 6.3, -4.6, -25), furDark, "neck") -- shaggy throat fur
+	P(V(1.3, 1.4, 2.6), at(0, 7.0, -6.3, 20), fur, "neck")
+	P(V(1.15, 1.2, 2.6), at(0, 8.2, -7.5, 65), fur, "neck")
+	P(V(1.05, 1.1, 1.6), at(0, 9.3, -8.0, 80), fur, "neck")
+
+	-- HEAD (slightly nose-down): long face, soft muzzle, split upper lip, heavy-lidded eyes
+	local H = CFrame.new(0, 10.0, -8.7) * CFrame.Angles(math.rad(-10), 0, 0)
+	local function head(size, x, y, z, color, rx, ry, rz, shape)
+		return P(size, H * CFrame.new(x, y, z) * CFrame.Angles(math.rad(rx or 0), math.rad(ry or 0), math.rad(rz or 0)), color, "neck", shape)
+	end
+	head(V(1.5, 1.45, 2.2), 0, 0, 0, fur) -- skull
+	head(V(1.2, 1.1, 2.2), 0, -0.35, -1.55, furLight) -- long muzzle
+	head(V(0.95, 0.6, 1.5), 0, -0.85, -1.2, furLight) -- chin and jaw
+	for _, s in ipairs({ -1, 1 }) do
+		head(V(0.55, 0.55, 0.75), s * 0.29, -0.72, -2.55, lip) -- the split upper lip
+		head(V(0.09, 0.42, 0.16), s * 0.33, -0.12, -2.55, dark, 0, 0, s * 25, "box") -- slit nostrils
+		head(V(0.44, 0.44, 0.44), s * 0.7, 0.22, -0.4, C(28, 18, 12), 0, 0, 0, "ball") -- big dark eyes
+		head(V(0.12, 0.12, 0.12), s * 0.88, 0.3, -0.52, C(240, 240, 240), 0, 0, 0, "ball") -- a glint
+		head(V(0.55, 0.32, 0.85), s * 0.7, 0.5, -0.38, furDark) -- heavy brow / eyelid
+		head(V(0.04, 0.1, 0.6), s * 0.86, 0.36, -0.42, dark, 0, 0, 0, "box") -- long eyelashes
+		head(V(0.32, 0.65, 0.42), s * 0.55, 0.8, 0.55, fur, -35, 0, s * 20) -- small round ears
+		head(V(0.15, 0.3, 0.2), s * 0.58, 0.82, 0.48, dark, -35, 0, s * 20) -- inside of the ear
+	end
+	head(V(0.85, 0.45, 1.2), 0, -1.08, -2.05, lip, 8) -- droopy lower lip
+	head(V(0.95, 0.4, 1.0), 0, 0.75, 0.15, furDark) -- tuft on top of the head
+
+	-- LEGS: thick upper leg, knobbly knee with a callus, thin lower leg, wide padded foot
+	local legs = {
+		{ "FL", -1.0, 6.2, -2.6, false }, { "FR", 1.0, 6.2, -2.6, false },
+		{ "HL", -1.05, 6.4, 2.8, true }, { "HR", 1.05, 6.4, 2.8, true },
+	}
+	local joints = {}
+	for _, L in ipairs(legs) do
+		local name, x, hy, z, hind = L[1], L[2], L[3], L[4], L[5]
+		local ky = hy - 3.0
+		if hind then
+			P(V(1.5, 3.8, 2.0), at(x, hy - 1.2, z + 0.1), fur, name .. "up")
+		else
+			P(V(1.15, 3.6, 1.35), at(x, hy - 1.4, z), fur, name .. "up")
+		end
+		P(V(0.8, 0.8, 0.8), at(x, ky, z), furDark, name .. "low", "ball") -- knee callus
+		local lowLen = ky - 0.4
+		P(V(0.6, lowLen, 0.62), at(x, ky - lowLen / 2, z), fur, name .. "low")
+		P(V(0.6, 0.6, 0.6), at(x, 0.55, z), furDark, name .. "low", "ball")
+		P(V(1.3, 0.5, 1.6), at(x, 0.25, z - 0.2), furLight, name .. "low") -- soft foot pad
+		P(V(0.06, 0.3, 0.7), at(x, 0.3, z - 0.75), dark, name .. "low", "box") -- the split between the two toes
+		joints[name .. "up"] = { parent = "body", pivot = CFrame.new(x, hy, z) }
+		joints[name .. "low"] = { parent = name .. "up", pivot = CFrame.new(x, ky, z) }
+	end
+	joints.neck = { parent = "body", pivot = CFrame.new(0, 7.4, -3.2) }
+
+	-- SADDLE: a colourful blanket over the hump, a leather seat with front and back posts, tassels,
+	-- and a matching halter with a rope rein
+	local seatAt
+	if opts.saddle ~= false then
+		local sc = SADDLE_COLORS[opts.style or rng:NextInteger(1, #SADDLE_COLORS)]
+		P(V(3.3, 2.6, 4.2), at(0, 9.6, 0), sc[1])
+		P(V(3.35, 0.35, 4.25), at(0, 8.75, 0), sc[2]) -- gold trim along the edge
+		for i = -2, 2 do
+			for _, s in ipairs({ -1, 1 }) do
+				P(V(0.35, 0.6, 0.35), at(s * 1.72, 8.25, i * 0.8), ({ C(230, 50, 50), sc[2], C(40, 120, 200) })[(i + 3) % 3 + 1]) -- tassels
+			end
+		end
+		P(V(1.8, 0.35, 2.0), at(0, 10.95, 0), C(110, 65, 35), "body", "box") -- leather seat
+		for _, zz in ipairs({ -1.05, 1.05 }) do
+			P(V(0.3, 1.0, 0.3), at(0, 11.6, zz), C(120, 80, 45), "body", "box")
+			P(V(0.45, 0.45, 0.45), at(0, 12.15, zz), sc[2], "body", "ball")
+		end
+		seatAt = at(0, CAMEL_SEAT, 0)
+		-- halter on the face
+		head(V(1.25, 0.16, 0.3), 0, 0.2, -1.45, sc[1], 0, 0, 0, "box")
+		for _, s in ipairs({ -1, 1 }) do
+			head(V(0.1, 0.95, 0.3), s * 0.62, -0.3, -1.45, sc[1], 0, 0, 0, "box")
+			head(V(0.1, 1.3, 0.25), s * 0.72, 0.1, -0.2, sc[1], 0, 0, 0, "box")
+		end
+		head(V(0.22, 0.22, 0.22), 0.66, -0.75, -1.45, sc[2], 0, 0, 0, "ball")
+	end
+	m:SetAttribute("RiderHeight", CAMEL_SEAT * S + 1.4)
+
+	-- pivot at the ground under the hump
+	local root = Instance.new("Part")
+	root.Name = "CamelRoot"
+	root.Anchored = true
+	root.CanCollide, root.CanQuery, root.CanTouch = false, false, false
+	root.Transparency = 1
+	root.Size = V(1, 1, 1)
+	root.CFrame = cf
+	root.Parent = m
+	m.PrimaryPart = root
+	body.Name = "Body"
+
+	-- the rein: a rope from the halter to the front saddle post
+	if seatAt then
+		local a0 = Instance.new("Attachment")
+		a0.Parent = groups.neck[#groups.neck]
+		local a1 = Instance.new("Attachment")
+		a1.Parent = body
+		a0.WorldPosition = (cf * CFrame.new((H * CFrame.new(0.66, -0.75, -1.45)).Position * S)).Position
+		a1.WorldPosition = (cf * CFrame.new(V(0, 11.8, -1.05) * S)).Position
+		local rein = Instance.new("Beam")
+		rein.Attachment0, rein.Attachment1 = a0, a1
+		rein.Width0, rein.Width1 = 0.12, 0.12
+		rein.Color = ColorSequence.new(C(120, 85, 50))
+		rein.FaceCamera = true
+		rein.CurveSize0, rein.CurveSize1 = -1.2, 0.8
+		rein.Parent = body
+	end
+
+	if opts.rig then
+		-- every group hangs on its own invisible joint part; body parts weld to the root
+		local jparts = { body = root }
+		local order = { "neck", "FLup", "FRup", "HLup", "HRup", "FLlow", "FRlow", "HLlow", "HRlow" }
+		for _, g in ipairs(order) do
+			local j = Instance.new("Part")
+			j.Name = "J_" .. g
+			j.Anchored = true
+			j.CanCollide, j.CanQuery, j.CanTouch = false, false, false
+			j.Transparency = 1
+			j.Size = V(0.2, 0.2, 0.2)
+			j.CFrame = cf * CFrame.new(joints[g].pivot.Position * S)
+			j.Parent = m
+			jparts[g] = j
+		end
+		for g, list in pairs(groups) do
+			local base = jparts[g] or root
+			for _, p in ipairs(list) do
+				local w = Instance.new("WeldConstraint")
+				w.Part0, w.Part1 = base, p
+				w.Parent = p
+			end
+		end
+		for _, g in ipairs(order) do
+			local mo = Instance.new("Motor6D")
+			mo.Name = g
+			mo.Part0 = jparts[joints[g].parent]
+			mo.Part1 = jparts[g]
+			mo.C0 = mo.Part0.CFrame:ToObjectSpace(jparts[g].CFrame)
+			mo.C1 = CFrame.new()
+			mo.Parent = jparts[g]
 		end
 	end
+	return m
+end
+
+-- a camel standing in the world; saddled ones can be ridden (prompt on the body)
+WB.camels = {}
+local function camel(f, cf, saddle)
+	local y = groundY(cf.Position)
+	cf = CFrame.new(cf.Position.X, y, cf.Position.Z) * cf.Rotation
+	local m = WB.buildCamel(cf, { saddle = saddle })
+	m.Parent = f
 	if saddle then
-		box(f, V(3.4, 0.6, 3), cf * CFrame.new(0, 8.1, 0.2), C(170, 30, 40), M.Fabric)
-		box(f, V(3.6, 2, 0.3), cf * CFrame.new(0, 7, 0.2), C(220, 180, 60), M.Fabric)
+		local id = f.Name .. "_" .. (#WB.camels + 1)
+		table.insert(WB.camels, { id = id, zone = f.Name, model = m, folder = f })
+		local pp = prompt(m.Body, "Ride the camel 🐪", "Hop on and walk through the desert", "rideCamel", id)
+		pp.MaxActivationDistance = 14
+		pp.UIOffset = Vector2.new(0, 40)
 	end
+	return m
 end
 
 -- Bedouin tent camp in the red dunes
@@ -4254,7 +5293,7 @@ local function desertCamp(f, p)
 	dallah(f, fp + V(2.6, 0, 1), 1)
 	dallah(f, fp + V(-2.4, 0, 1.4), 0.8)
 	camel(f, CFrame.new(p + V(16, 0, 4)) * CFrame.Angles(0, math.rad(70), 0), true)
-	camel(f, CFrame.new(p + V(20, 0, -6)) * CFrame.Angles(0, math.rad(100), 0), false)
+	camel(f, CFrame.new(p + V(20, 0, -6)) * CFrame.Angles(0, math.rad(100), 0), true)
 	addPerson({ zone = "saudi", cf = CFrame.lookAt(fp + V(-3, 0.4, -2), fp) })
 	addPerson({ zone = "saudi", cf = CFrame.lookAt(fp + V(3, 0.4, -2.5), fp), wave = true })
 end
@@ -4383,7 +5422,7 @@ local function buildSaudi(z, catalog)
 	desertScatter(z, 455, -1450, 1450, 1450, 100, redOk)
 	desertCamp(f, o + V(470, 0, -60))
 	for i = 0, 4 do
-		camel(f, CFrame.new(o + V(520 + i * 12, 0, 60 - i * 3)) * CFrame.Angles(0, math.rad(-80), 0), i % 2 == 0)
+		camel(f, CFrame.new(o + V(520 + i * 12, 0, 60 - i * 3)) * CFrame.Angles(0, math.rad(-80), 0), true)
 	end
 end
 
@@ -4572,6 +5611,131 @@ local function jungleAnimal(kind, s)
 				end
 			else
 				P(V(0.14, 0.34, 0.7), V(x, y0 - 0.1 + h / 2 + 0.15, zz), dark, M.Slate)
+			end
+		end
+	elseif kind == "piranhaSchool" then
+		-- a shoal of red-bellied piranhas (front = -Z)
+		local silver, red = C(120, 128, 130), C(205, 60, 40)
+		for k = 1, 11 do
+			local o = V((math.random() - 0.5) * 6, (math.random() - 0.5) * 2.4, (math.random() - 0.5) * 7)
+			local function F(size, pos, color, rot)
+				return box(m, size * s, CFrame.new((o + pos) * s) * (rot or CFrame.new()), color, SMOOTH, nc)
+			end
+			F(V(0.45, 0.95, 1.3), V(0, 0, 0), silver)
+			F(V(0.42, 0.42, 1.0), V(0, -0.32, -0.05), red)
+			F(V(0.08, 0.7, 0.6), V(0, 0, 0.9), silver:Lerp(C(0, 0, 0), 0.3))
+			F(V(0.06, 0.4, 0.4), V(0, 0.5, 0.1), silver:Lerp(C(0, 0, 0), 0.3))
+			for _, sx in ipairs({ -1, 1 }) do
+				F(V(0.06, 0.14, 0.14), V(sx * 0.23, 0.12, -0.45), C(10, 10, 10))
+			end
+			F(V(0.3, 0.08, 0.2), V(0, -0.2, -0.66), C(245, 245, 235)) -- teeth
+		end
+	elseif kind == "arapaima" then
+		-- ARAPAIMA: one of the biggest river fish in the world, olive front and red-scaled tail
+		local olive, red, dark = C(88, 96, 80), C(160, 50, 40), C(45, 48, 42)
+		P(V(1.6, 1.5, 3), V(0, 0, -2.2), olive)
+		P(V(1.5, 1.45, 3), V(0, 0, 0.6), olive:Lerp(red, 0.4))
+		P(V(1.3, 1.3, 2.4), V(0, 0, 3.2), red)
+		P(V(0.9, 1.0, 1.4), V(0, 0, 5), red)
+		P(V(0.2, 1.8, 1.4), V(0, 0, 6.2), red:Lerp(dark, 0.3)) -- tail fan
+		P(V(1.3, 1.0, 1.3), V(0, 0.1, -4.3), dark) -- flat bony head
+		P(V(1.1, 0.4, 0.6), V(0, -0.25, -5.1), dark)
+		P(V(0.15, 0.7, 2.6), V(0, 0.95, 3.4), red:Lerp(dark, 0.4)) -- dorsal fin
+		P(V(0.15, 0.6, 2.4), V(0, -0.9, 3.4), red:Lerp(dark, 0.4))
+		for _, sx in ipairs({ -1, 1 }) do
+			B(0.3, V(sx * 0.6, 0.3, -4.6), C(220, 190, 60))
+			P(V(0.1, 0.5, 0.8), V(sx * 0.8, -0.4, -2.8), olive, nil, CFrame.Angles(0, 0, deg(sx * 30)))
+			for zz = 0, 3, 1 do -- red scale edges
+				P(V(0.05, 0.9, 0.12), V(sx * 0.74, 0, zz), C(200, 70, 50))
+			end
+		end
+	elseif kind == "eel" then
+		-- ELECTRIC EEL: long dark body with an orange belly line, tiny sparks
+		local skin, belly = C(52, 50, 44), C(210, 120, 50)
+		local pts = {}
+		for i = 0, 15 do
+			table.insert(pts, V(math.sin(i * 0.55) * 0.9, 0, i * 0.6))
+		end
+		tube(pts, function(i)
+			return 0.55 + 0.25 * math.sin(math.pi * math.min(1, (i - 1) / 15 + 0.1))
+		end, skin, M.Slate)
+		for i = 2, 14, 3 do
+			B(0.25, pts[i] + V(0, -0.28, 0), belly)
+			local sp = ball(m, 0.18 * s, (pts[i] + V(0, 0.35, 0)) * s, C(120, 220, 255), M.Neon, nc)
+			sp.Name = "Spark"
+		end
+		eyes(0.12, -0.2, 0.2, 0.12, C(20, 20, 20))
+	elseif kind == "stingray" then
+		-- freshwater stingray lying on the river bed: round brown disc with orange eye-spots
+		local skin = C(110, 86, 58)
+		local d = box(m, V(0.35, 4.2, 4.2) * s, CFrame.new(V(0, 0.18, 0) * s) * CFrame.Angles(0, 0, deg(90)), skin, M.Sand, nc)
+		d.Shape = Enum.PartType.Cylinder
+		for k = 0, 9 do
+			local a = k * 0.63
+			local r = 0.9 + (k % 3) * 0.45
+			local spot = box(m, V(0.05, 0.5, 0.5) * s, CFrame.new(V(math.cos(a) * r, 0.37, math.sin(a) * r) * s) * CFrame.Angles(0, 0, deg(90)), C(225, 140, 50), SMOOTH, nc)
+			spot.Shape = Enum.PartType.Cylinder
+		end
+		P(V(0.15, 0.12, 3.6), V(0, 0.18, 3.6), skin) -- tail
+		P(V(0.06, 0.25, 0.4), V(0, 0.3, 4.6), C(60, 50, 40)) -- spine
+		eyes(0.45, -0.9, 0.35, 0.22, C(30, 25, 20))
+	elseif kind == "turtle" or kind == "turtleBask" then
+		-- yellow-spotted river turtle
+		local shell, skin = C(58, 66, 46), C(75, 82, 60)
+		local d = box(m, V(0.9, 3, 3) * s, CFrame.new(V(0, 0.45, 0) * s) * CFrame.Angles(0, 0, deg(90)), shell, M.Slate, nc)
+		d.Shape = Enum.PartType.Cylinder
+		local d2 = box(m, V(0.5, 2.2, 2.2) * s, CFrame.new(V(0, 1.0, 0) * s) * CFrame.Angles(0, 0, deg(90)), shell:Lerp(C(0, 0, 0), 0.2), M.Slate, nc)
+		d2.Shape = Enum.PartType.Cylinder
+		B(0.9, V(0, 0.4, -1.9), skin)
+		for _, sx in ipairs({ -1, 1 }) do
+			B(0.22, V(sx * 0.28, 0.6, -2.05), C(240, 200, 40)) -- yellow head spots
+			P(V(1.2, 0.2, 0.6), V(sx * 1.5, 0.3, -0.8), skin, nil, CFrame.Angles(0, deg(sx * -25), 0))
+			P(V(0.9, 0.2, 0.5), V(sx * 1.3, 0.3, 1.0), skin, nil, CFrame.Angles(0, deg(sx * 25), 0))
+		end
+	elseif kind == "catfish" then
+		-- big whiskered catfish on the bottom
+		local grey = C(95, 92, 84)
+		P(V(1.3, 0.9, 2.6), V(0, 0, -0.6), grey)
+		P(V(1.0, 0.75, 2.4), V(0, 0, 1.8), grey:Lerp(C(150, 140, 110), 0.2))
+		P(V(0.15, 1.1, 1), V(0, 0, 3.4), grey)
+		P(V(1.4, 0.6, 0.8), V(0, -0.05, -2.2), grey:Lerp(C(0, 0, 0), 0.2))
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, a in ipairs({ 20, 45 }) do
+				P(V(0.06, 0.06, 1.6), V(sx * 0.7, -0.1, -2.9), C(60, 58, 50), nil, CFrame.Angles(0, deg(sx * a), 0))
+			end
+			B(0.18, V(sx * 0.6, 0.2, -2.3), C(15, 15, 15))
+		end
+	elseif kind == "beetles" then
+		-- diving beetles: shiny black with a golden rim, swimming in a little group
+		for k = 1, 6 do
+			local o = V((math.random() - 0.5) * 3, (math.random() - 0.5) * 1, (math.random() - 0.5) * 3)
+			box(m, V(0.5, 0.25, 0.75) * s, CFrame.new(o * s), C(20, 24, 18), SMOOTH, { CanCollide = false, CanQuery = false, CanTouch = false, Reflectance = 0.35 })
+			box(m, V(0.56, 0.1, 0.8) * s, CFrame.new((o - V(0, 0.08, 0)) * s), C(190, 160, 60), SMOOTH, nc)
+			for _, sx in ipairs({ -1, 1 }) do
+				box(m, V(0.5, 0.05, 0.08) * s, CFrame.new((o + V(sx * 0.4, -0.05, 0.2)) * s) * CFrame.Angles(0, deg(sx * 25), 0), C(30, 30, 25), SMOOTH, nc)
+			end
+		end
+	elseif kind == "striders" then
+		-- water striders skating on the surface (y = 0 is the surface)
+		for k = 1, 5 do
+			local o = V((math.random() - 0.5) * 8, 0.08, (math.random() - 0.5) * 8)
+			local yaw = CFrame.Angles(0, math.random() * 6.28, 0)
+			local base = CFrame.new(o * s) * yaw
+			box(m, V(0.12, 0.1, 0.7) * s, base, C(40, 35, 28), SMOOTH, nc)
+			for _, sx in ipairs({ -1, 1 }) do
+				for _, zz in ipairs({ -0.3, 0, 0.35 }) do
+					box(m, V(1.1, 0.03, 0.03) * s, base * CFrame.new(V(sx * 0.55, -0.04, zz) * s) * CFrame.Angles(0, deg(zz * 60 * sx), 0), C(40, 35, 28), SMOOTH, nc)
+				end
+			end
+		end
+	elseif kind == "dragonfly" then
+		local body = math.random() < 0.5 and C(40, 120, 220) or C(200, 50, 40)
+		P(V(0.14, 0.14, 1.6), V(0, 0, 0.3), body)
+		B(0.3, V(0, 0, -0.6), body)
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, zz in ipairs({ -0.3, 0.05 }) do
+				local w = box(m, V(1.2, 0.02, 0.28) * s, CFrame.new(V(sx * 0.65, 0.08, zz) * s), C(230, 240, 255), M.Glass, nc)
+				w.Transparency = 0.5
 			end
 		end
 	elseif kind == "jaguar" then
@@ -5356,6 +6520,55 @@ local function buildAmazon(z)
 		end
 		poi(mid, "🐍 ANACONDA!! The heaviest snake on Earth — one is swimming right across the river!")
 		pois[#pois].event = "anaconda"
+	end
+	-- UNDER THE WATER: piranha shoals, giant arapaima, electric eels, stingrays and catfish on the bottom,
+	-- river turtles, diving beetles; water striders skating on top and dragonflies above
+	do
+		local function swimAt(kind, sc, i, t, side, d, depth, dist, speed)
+			local p, dir = bank(i, t, side, d)
+			local pos = A + p + V(0, WY - depth, 0)
+			local look = dir * (rng:NextNumber() < 0.5 and 1 or -1)
+			return put(kind, sc, CFrame.lookAt(pos, pos + look), "swim", { Dist = dist, Speed = speed })
+		end
+		for _, q in ipairs({ { 2, 0.5, 1, 10 }, { 3, 0.2, 1, 8 }, { 4, 0.3, -1, 12 }, { 5, 0.7, 1, 8 }, { 7, 0.2, -1, 14 }, { 9, 0.3, 1, 10 }, { 12, 0.5, -1, 12 } }) do
+			swimAt("piranhaSchool", 1, q[1], q[2], q[3], q[4], rng:NextNumber(2.5, 5), 24, 3.2)
+		end
+		for _, q in ipairs({ { 4, 0.6, 1, 6 }, { 8, 0.5, -1, 8 }, { 11, 0.6, 1, 6 } }) do
+			swimAt("arapaima", 1.3, q[1], q[2], q[3], q[4], 6, 34, 1.6)
+		end
+		for _, q in ipairs({ { 6, 0.6, -1, 16 }, { 10, 0.5, 1, 12 } }) do
+			swimAt("eel", 1.2, q[1], q[2], q[3], q[4], 11, 18, 1.4)
+		end
+		for _, q in ipairs({ { 3, 0.5, -1, 4 }, { 7, 0.6, 1, 10 }, { 11, 0.3, -1, 8 } }) do
+			swimAt("catfish", 1.2, q[1], q[2], q[3], q[4], 14.5, 10, 0.7)
+		end
+		for _, q in ipairs({ { 2, 0.7, -1, 18 }, { 5, 0.3, 1, 20 }, { 8, 0.8, 1, 18 }, { 12, 0.2, -1, 16 } }) do
+			swimAt("turtle", 1, q[1], q[2], q[3], q[4], 1.6, 16, 1.2)
+		end
+		for _, q in ipairs({ { 2, 0.2, 1, 22 }, { 4, 0.8, -1, 22 }, { 6, 0.2, 1, 24 }, { 8, 0.2, -1, 22 }, { 11, 0.8, 1, 22 }, { 13, 0.4, -1, 20 } }) do
+			swimAt("beetles", 1, q[1], q[2], q[3], q[4], 1.4, 8, 1.6)
+		end
+		for _, q in ipairs({ { 2, 0.4, 1, 6 }, { 3, 0.6, -1, 4 }, { 4, 0.2, 1, 6 }, { 6, 0.8, 1, 4 }, { 7, 0.5, -1, 8 }, { 9, 0.5, -1, 4 }, { 11, 0.2, -1, 4 }, { 12, 0.8, 1, 6 } }) do
+			local p, dir = bank(q[1], q[2], q[3], q[4])
+			put("striders", 1, CFrame.lookAt(A + p + V(0, WY, 0), A + p + V(0, WY, 0) + dir), "drift", { Dist = 6, Speed = 0.6 })
+		end
+		for _, q in ipairs({ { 2, 0.3, -1, 8 }, { 4, 0.5, 1, 14 }, { 6, 0.4, 1, 4 }, { 9, 0.7, -1, 10 }, { 12, 0.3, 1, 6 } }) do
+			local p, dir = bank(q[1], q[2], q[3], q[4])
+			local pos = A + p + V(0, WY - 15.7, 0)
+			put("stingray", 1.2, CFrame.lookAt(pos, pos + dir) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), "bob")
+		end
+		for _, q in ipairs({ { 3, 0.65, 1 }, { 7, 0.4, -1 }, { 12, 0.55, 1 } }) do
+			local p, dir = bank(q[1], q[2], q[3], 36)
+			local right = dir:Cross(V(0, 1, 0))
+			local gy = groundY(A + p)
+			local pos = V(A.X + p.X, gy, A.Z + p.Z)
+			put("turtleBask", 1, CFrame.lookAt(pos, pos - right * q[3]))
+		end
+		for k, q in ipairs({ { 2, 0.6, 1, 16 }, { 3, 0.3, -1, 14 }, { 5, 0.5, 1, 18 }, { 6, 0.3, -1, 12 }, { 8, 0.6, 1, 16 }, { 9, 0.2, -1, 18 }, { 11, 0.4, 1, 14 }, { 13, 0.5, -1, 12 } }) do
+			local p = bank(q[1], q[2], q[3], q[4])
+			local c = A + p + V(0, WY + 2.5, 0)
+			put("dragonfly", 1.2, CFrame.new(c), "flutter", { Center = c, Phase = k * 1.3 })
+		end
 	end
 	-- jaguar prowling along the water's edge (it ROARS when the boat comes close)
 	do
@@ -6455,7 +7668,7 @@ local function buildDubai(z)
 		{ "cruise", V(1390, 0, -1300), V(1390, 0, 1300), 5 },
 		{ "sail", V(480, 0, -1350), V(760, 0, -960), 3, { lateen = true, wood = true, hull = C(130, 90, 55), sail = C(240, 230, 210) } },
 		{ "sail", V(520, 0, 1350), V(760, 0, 900), 3, { lateen = true, wood = true, hull = C(130, 90, 55), sail = C(240, 230, 210) } },
-		{ "sail", V(400, 0, -700), V(430, 0, -250), 5 },
+		{ "sail", V(700, 0, -1050), V(1150, 0, -1150), 5 }, -- (kept clear of the parasail route near the beach)
 	})
 end
 
@@ -6602,19 +7815,9 @@ local function buildEgypt(z)
 	for zz = -330, 100, 36 do
 		palm(f, o + V(272, 0, zz))
 	end
+	-- camels waiting near the pyramids (hop on and ride!)
 	for i = 1, 4 do
-		local cp = o + V(60 + i * 14, 0, -150 - i * 9)
-		local brown = C(180, 135, 80)
-		box(f, V(3, 3, 7), CFrame.new(cp + V(0, 5, 0)), brown, M.Fabric)
-		ball(f, 3, cp + V(0, 7, -1.2), brown, M.Fabric)
-		ball(f, 3, cp + V(0, 7, 1.6), brown, M.Fabric)
-		box(f, V(1.2, 4, 1.2), CFrame.new(cp + V(0, 7, -4.2)) * CFrame.Angles(math.rad(-30), 0, 0), brown, M.Fabric)
-		box(f, V(1.4, 1.4, 2.4), CFrame.new(cp + V(0, 9, -5.4)), brown, M.Fabric)
-		for _, x in ipairs({ -1, 1 }) do
-			for _, zz in ipairs({ -2.6, 2.6 }) do
-				box(f, V(0.7, 3.6, 0.7), CFrame.new(cp + V(x, 1.8, zz)), brown, M.Fabric)
-			end
-		end
+		camel(f, CFrame.new(o + V(60 + i * 14, 0, -150 - i * 9)) * CFrame.Angles(0, math.rad(-20 + i * 12), 0), true)
 	end
 	for i = 1, 5 do
 		local mp = o + V(-120 - (i % 3) * 20, 0, 20 - math.floor(i / 3) * 25)
@@ -6844,7 +8047,7 @@ local function buildMoon(z)
 	end
 
 	-- EARTH far away in the black sky
-	earth(f, o + V(420, 520, -1100), 300)
+	earth(f, o + V(300, 330, -700), 190)
 
 	-- MOON BASE: white habitat modules joined by tunnels, solar arrays and a dish
 	local white, panel = C(238, 238, 240), C(25, 40, 90)
@@ -7304,7 +8507,9 @@ local function buildSchool(z, cf, st)
 	-- level the ground
 	local _, gmat = groundY(cf.Position)
 	local okMat = { [M.Grass] = true, [M.Sand] = true, [M.Sandstone] = true, [M.Ground] = true, [M.LeafyGrass] = true, [M.Concrete] = true, [M.Pavement] = true }
-	local ground = okMat[gmat] and gmat or M.Grass
+	-- a green, watered lawn on every campus (even in the desert cities) instead of bare sand
+	local ground = (gmat == M.LeafyGrass) and gmat or M.Grass
+	local _ = okMat
 	Terrain:FillBlock(cf * CFrame.new(0, 40, 0), V(272, 80, 232), M.Air)
 	Terrain:FillBlock(cf * CFrame.new(0, -4, 0), V(272, 8, 232), ground)
 
@@ -7768,6 +8973,98 @@ local function buildSchool(z, cf, st)
 		plant(x, -92)
 	end
 
+	-- GREENERY: hedges, flower beds, a school garden with a greenhouse, shady trees and benches
+	local hedgeC, soil = C(52, 110, 48), C(96, 66, 42)
+	local FLOWERS = { C(240, 70, 90), C(255, 205, 40), C(250, 250, 250), C(170, 90, 220), C(255, 140, 40), C(240, 120, 170) }
+	local function hedge(x1, z1, x2, z2)
+		local a, b = at(x1, 0, z1).Position, at(x2, 0, z2).Position
+		local len = (b - a).Magnitude
+		box(f, V(2.2, 2.6, len), CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, 1.3, 0), hedgeC, M.LeafyGrass)
+	end
+	local function flowerBed(x, zz, w, d)
+		P(V(w + 0.8, 0.8, d + 0.8), x, 0.2, zz, C(205, 200, 190), M.Brick) -- low brick edge
+		P(V(w, 0.7, d), x, 0.3, zz, soil, M.Ground)
+		P(V(w - 0.4, 0.5, d - 0.4), x, 0.8, zz, C(60, 130, 55), M.LeafyGrass, NC)
+		local i = 0
+		for fx2 = x - w / 2 + 1, x + w / 2 - 1, 2 do
+			for fz2 = zz - d / 2 + 1, zz + d / 2 - 1, 2 do
+				i += 1
+				ball(f, 0.9, at(fx2, 1.25, fz2).Position, FLOWERS[i % #FLOWERS + 1], SMOOTH, { CanCollide = false })
+			end
+		end
+	end
+	local function bench(x, zz, yaw)
+		local bcf = at(x, 0, zz) * CFrame.Angles(0, math.rad(yaw or 0), 0)
+		box(f, V(6, 0.4, 1.8), bcf * CFrame.new(0, 1.7, 0), C(150, 105, 65), M.Wood)
+		box(f, V(6, 1.4, 0.3), bcf * CFrame.new(0, 2.6, 0.8), C(150, 105, 65), M.Wood)
+		for _, bx2 in ipairs({ -2.6, 2.6 }) do
+			box(f, V(0.3, 1.5, 1.6), bcf * CFrame.new(bx2, 0.8, 0), metal, M.Metal)
+		end
+	end
+	local function shadeTree(x, zz)
+		if st.trees == "cherry" then
+			tree(f, at(x, 0, zz).Position, C(240, 170, 200), 13)
+		else
+			tree(f, at(x, 0, zz).Position, C(70, 125, 55), 15) -- a broad shady tree (also in the palm cities)
+		end
+	end
+	-- hedges just inside the front fence, either side of the gate and the bus bay
+	hedge(-117, -97.5, -78, -97.5)
+	hedge(-46, -97.5, -18, -97.5)
+	hedge(18, -97.5, 117, -97.5)
+	hedge(117.5, -95, 117.5, -24)
+	-- flower beds in front of the buildings and behind the main block
+	flowerBed(-96, -85, 24, 4)
+	flowerBed(-32, -85, 22, 4)
+	flowerBed(40, -89, 40, 3)
+	flowerBed(-88, -45, 36, 5)
+	flowerBed(-36, -45, 36, 5)
+	flowerBed(22, 76, 4, 24)
+	-- a shady lawn between the pool and the basketball court, and a row of trees by the playground
+	for _, q in ipairs({ { -100, 39 }, { -50, 39 }, { 37, 6 }, { 37, 26 }, { 37, 46 } }) do
+		shadeTree(q[1], q[2])
+	end
+	bench(-86, 38, 0)
+	bench(-64, 38, 0)
+	bench(30, 66, 90)
+	bench(30, 84, 90)
+	-- 🌱 SCHOOL GARDEN: vegetable beds, a greenhouse and fruit trees
+	local gx2, gz2 = 94, -60
+	sign(f, "🌱 SCHOOL GARDEN", at(gx2, 4, gz2 - 33) * CFrame.Angles(0, math.pi, 0), V(14, 2.2, 0.3), C(60, 130, 55), C(255, 255, 255))
+	vcyl(f, 4, 0.3, at(gx2, 1.5, gz2 - 32.8).Position, metal, M.Metal)
+	for k = 0, 3 do
+		local bz2 = gz2 - 24 + k * 9
+		P(V(20, 1.2, 5), gx2 - 8, 0.6, bz2, C(130, 90, 55), M.WoodPlanks)
+		P(V(19.2, 0.3, 4.2), gx2 - 8, 1.25, bz2, soil, M.Ground)
+		local crop = ({ C(255, 130, 30), C(220, 40, 40), C(70, 160, 60), C(240, 220, 60) })[k + 1]
+		for xx = gx2 - 16, gx2, 2.6 do
+			ball(f, 1.1, at(xx, 1.75, bz2 - 1).Position, C(70, 150, 60), SMOOTH, { CanCollide = false })
+			ball(f, 0.6, at(xx, 1.75, bz2 + 1).Position, crop, SMOOTH, { CanCollide = false })
+		end
+	end
+	-- greenhouse
+	local ghx, ghz = gx2 + 14, gz2 - 10
+	P(V(12, 0.3, 18), ghx, 0.35, ghz, C(200, 195, 185), M.Pavement)
+	for _, sx in ipairs({ -1, 1 }) do
+		P(V(0.3, 6, 18), ghx + sx * 6, 3.2, ghz, C(200, 230, 220), M.Glass, { Transparency = 0.55 })
+		box(f, V(0.3, 4.4, 18), at(ghx + sx * 3.2, 7.4, ghz) * CFrame.Angles(0, 0, math.rad(-sx * 50)), C(200, 230, 220), M.Glass, { Transparency = 0.55 })
+	end
+	P(V(12, 6, 0.3), ghx, 3.2, ghz + 9, C(200, 230, 220), M.Glass, { Transparency = 0.55 })
+	for _, zz2 in ipairs({ -9, -3, 3, 9 }) do
+		P(V(12.2, 0.3, 0.3), ghx, 6.2, ghz + zz2, C(240, 240, 240), M.Metal)
+	end
+	for _, zz2 in ipairs({ -5, 0, 5 }) do
+		P(V(3, 1.2, 4), ghx - 3, 1.1, ghz + zz2, C(130, 90, 55), M.WoodPlanks)
+		ball(f, 1.6, at(ghx - 3, 2.3, ghz + zz2).Position, C(60, 150, 60), M.LeafyGrass, { CanCollide = false })
+	end
+	for _, q in ipairs({ { gx2 - 12, gz2 + 22 }, { gx2 + 8, gz2 + 22 } }) do
+		tree(f, at(q[1], 0, q[2]).Position, C(80, 140, 60), 11)
+		for k = 0, 4 do
+			ball(f, 0.8, at(q[1] + math.cos(k * 1.3) * 3, 9, q[2] + math.sin(k * 1.3) * 3).Position, C(240, 140, 30), SMOOTH, { CanCollide = false })
+		end
+	end
+	addPerson({ zone = z.id, cf = CFrame.lookAt(at(gx2 - 2, 0, gz2 - 19.5).Position, at(gx2 - 2, 0, gz2 - 24).Position) })
+
 	-- students
 	local function pts(list)
 		local out = {}
@@ -7788,6 +9085,713 @@ local function buildSchool(z, cf, st)
 	end
 
 	WB.schools[z.id] = { name = st.name, gate = at(0, 0, -112).Position }
+end
+
+------------------------------------------------------------------
+-- LA GRANJA FOOTBALL ACADEMY ⚽ (Barcelona) — a youth academy around an old stone farmhouse.
+-- (fictional stand-in: Roblox doesn't allow real clubs or their academies)
+-- 260 x 220 campus: farmhouse, training centre, main pitch with floodlights and a stand,
+-- 7-a-side pitch for shooting practice, dribbling slalom course, drills with cones/ladders/mannequins.
+------------------------------------------------------------------
+local function findOpenSite(z, W, D, radii)
+	local o = z.origin
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { Terrain, TrafficFolder }
+	params.MaxParts = 1
+	local best, bestScore
+	for _, r in ipairs(radii) do
+		for k = 0, 23 do
+			local a = k * math.pi / 12
+			local c = o + V(math.floor(math.cos(a) * r / 4 + 0.5) * 4, 0, math.floor(math.sin(a) * r / 4 + 0.5) * 4)
+			local to = o - c
+			local yaw
+			if math.abs(to.X) > math.abs(to.Z) then
+				yaw = to.X > 0 and -math.pi / 2 or math.pi / 2
+			else
+				yaw = to.Z > 0 and math.pi or 0
+			end
+			local cf = CFrame.new(c) * CFrame.Angles(0, yaw, 0)
+			local ok = #workspace:GetPartBoundsInBox(cf * CFrame.new(0, 45, 0), V(W + 16, 110, D + 16), params) == 0
+			local lo, hi = math.huge, -math.huge
+			if ok then
+				for i = -2, 2 do
+					for j = -2, 2 do
+						local y, mat = groundY((cf * CFrame.new(i * W / 4.2, 0, j * D / 4.2)).Position)
+						if mat == nil or mat == M.Water then
+							ok = false
+						end
+						lo, hi = math.min(lo, y), math.max(hi, y)
+					end
+				end
+			end
+			if ok and lo > o.Y - 3 and hi < o.Y + 16 then
+				local score = (hi - lo) + r / 150
+				if not bestScore or score < bestScore then
+					best, bestScore = cf, score
+				end
+			end
+		end
+	end
+	return best
+end
+
+------------------------------------------------------------------
+-- BIG AIRPORT ✈️ (added after the city is built, behind the old terminal, only where the ground is free):
+-- a long runway with lights and markings, taxiways, a gates concourse with jet bridges and airliners,
+-- a control tower, a hangar, and the PRIVATE JET HIRE where everyone can take a jet (it comes back after you're done).
+-- The client animates planes landing and taking off on the runway.
+------------------------------------------------------------------
+WB.jetHire = {}
+local AIRLINE_LOOKS = {
+	{ C(245, 245, 248), C(30, 70, 150), C(30, 70, 150) }, -- blue
+	{ C(245, 245, 248), C(200, 30, 45), C(200, 30, 45) }, -- red
+	{ C(245, 245, 248), C(0, 120, 90), C(212, 175, 55) }, -- green & gold
+	{ C(235, 238, 245), C(250, 140, 20), C(250, 140, 20) }, -- orange
+	{ C(245, 245, 248), C(110, 40, 140), C(110, 40, 140) }, -- purple
+}
+
+local function airportFree(z, W)
+	local o = z.origin
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { Terrain, TrafficFolder }
+	params.MaxParts = 1
+	local cf = CFrame.new(o + V(0, 40, 360))
+	if #workspace:GetPartBoundsInBox(cf, V(W * 2 + 10, 76, 200), params) > 0 then
+		return false
+	end
+	for x = -W, W, W / 4 do
+		for zz = 265, 455, 38 do
+			local y, mat = groundY(o + V(x, 0, zz))
+			if mat == nil or mat == M.Water or y < o.Y - 3 or y > o.Y + 6 then
+				return false
+			end
+		end
+	end
+	return true
+end
+
+local function airportExtras(z)
+	local o = z.origin
+	local W = nil
+	for _, w in ipairs({ 320, 290 }) do
+		if airportFree(z, w) then
+			W = w
+			break
+		end
+	end
+	if not W then
+		return false
+	end
+	local f = folder("BigAirport", z.folder)
+	local asphalt, white, yellow = C(48, 48, 52), C(240, 240, 240), C(250, 200, 40)
+	fillRect(z, -W - 5, 262, W + 5, 460, M.Grass)
+	-- RUNWAY along X at z = 400
+	local RZ = 400
+	box(f, V(W * 2, 1, 50), CFrame.new(o + V(0, 0.5, RZ)), asphalt, M.Asphalt)
+	for x = -W + 60, W - 60, 34 do
+		box(f, V(16, 1.04, 1.2), CFrame.new(o + V(x, 0.5, RZ)), white, SMOOTH) -- centre line
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for k = -3, 3 do
+			box(f, V(22, 1.04, 2.2), CFrame.new(o + V(sx * (W - 18), 0.5, RZ + k * 5.6)), white, SMOOTH) -- threshold "piano keys"
+		end
+		for _, dz in ipairs({ -12, 12 }) do
+			box(f, V(30, 1.04, 4), CFrame.new(o + V(sx * (W - 70), 0.5, RZ + dz)), white, SMOOTH) -- touchdown zones
+		end
+		box(f, V(1.5, 1.04, 50), CFrame.new(o + V(sx * (W - 4), 0.5, RZ)), C(60, 220, 90), M.Neon) -- green end lights
+	end
+	for _, dz in ipairs({ -24.2, 24.2 }) do
+		box(f, V(W * 2 - 4, 1.03, 0.6), CFrame.new(o + V(0, 0.5, RZ + dz)), white, SMOOTH) -- edge lines
+		for x = -W + 10, W - 10, 30 do
+			box(f, V(0.7, 0.7, 0.7), CFrame.new(o + V(x, 1.2, RZ + dz + (dz > 0 and 2 or -2))), C(255, 250, 220), M.Neon) -- edge lights
+		end
+	end
+	-- TAXIWAYS: one parallel to the runway, and links down to the old apron
+	local function taxi(a, b, w)
+		local mid, len = (a + b) / 2, (b - a).Magnitude
+		local cf = CFrame.lookAt(o + mid + V(0, 0.45, 0), o + b + V(0, 0.45, 0))
+		box(f, V(w, 0.9, len + w), cf, C(58, 58, 62), M.Asphalt)
+		box(f, V(0.6, 0.94, len), cf, yellow, SMOOTH)
+	end
+	taxi(V(-W + 40, 0, 350), V(W - 40, 0, 350), 18)
+	for _, sx in ipairs({ -1, 1 }) do
+		taxi(V(sx * (W - 40), 0, 350), V(sx * (W - 40), 0, 376), 18)
+		taxi(V(sx * 170, 0, 232), V(sx * 170, 0, 350), 16)
+	end
+	-- GATES CONCOURSE with jet bridges and parked airliners
+	box(f, V(300, 1, 30), CFrame.new(o + V(0, 0.5, 279)), C(200, 200, 205), M.Concrete)
+	box(f, V(310, 0.8, 50), CFrame.new(o + V(0, 0.4, 319)), C(150, 150, 155), M.Concrete) -- apron
+	box(f, V(300, 14, 24), CFrame.new(o + V(0, 7.5, 279)), C(150, 185, 205), M.Glass, { Transparency = 0.25, Reflectance = 0.3 })
+	for x = -150, 150, 10 do
+		box(f, V(0.6, 14, 24.4), CFrame.new(o + V(x, 7.5, 279)), C(210, 212, 218), M.Metal)
+	end
+	box(f, V(306, 1.6, 30), CFrame.new(o + V(0, 15.2, 279)), C(235, 235, 240), M.Metal)
+	sign(f, "GATES A1 – A5   ✈", CFrame.new(o + V(0, 18.4, 266)), V(40, 4, 0.8), C(20, 45, 90), white)
+	for i, x in ipairs({ -120, -60, 0, 60, 120 }) do
+		local look = AIRLINE_LOOKS[(i + #(z.id)) % #AIRLINE_LOOKS + 1]
+		airplane(f, CFrame.new(o + V(x, 0.8, 318)), look[1], 1, look[2], look[3])
+		-- jet bridge from the concourse to the front door
+		box(f, V(3.6, 3.6, 13), CFrame.new(o + V(x - 4.6, 6.2, 297.5)), C(190, 192, 198), M.Metal)
+		box(f, V(4.2, 4.2, 2.4), CFrame.new(o + V(x - 4.6, 6.2, 304.5)), C(70, 72, 78), M.Metal)
+		box(f, V(0.8, 4.4, 0.8), CFrame.new(o + V(x - 4.6, 2.2, 301)), C(90, 90, 95), M.Metal)
+		sign(f, "A" .. i, CFrame.new(o + V(x - 4.6, 10.4, 296)) * CFrame.Angles(0, math.pi, 0), V(3.6, 2, 0.4), C(250, 200, 40), C(20, 20, 20))
+		-- baggage cart and a little tug
+		box(f, V(3, 1.6, 5), CFrame.new(o + V(x + 8, 1.8, 312)), C(90, 95, 100), M.Metal)
+		box(f, V(2.6, 1.8, 3.2), CFrame.new(o + V(x + 8, 1.9, 306)), C(250, 200, 40), M.Metal)
+	end
+	-- fuel truck by gate A3
+	box(f, V(4, 3, 6), CFrame.new(o + V(28, 2.3, 322)), C(240, 240, 240), M.Metal)
+	local tank = box(f, V(12, 4, 4), CFrame.new(o + V(28, 3, 331)) * CFrame.Angles(0, math.rad(90), 0), C(220, 220, 225), M.Metal)
+	tank.Shape = Enum.PartType.Cylinder
+	-- CONTROL TOWER south of the runway
+	local tp = o + V(-W + 45, 0, 448)
+	vcyl(f, 56, 9, tp + V(0, 28, 0), C(225, 225, 228), M.Concrete)
+	vcyl(f, 2, 20, tp + V(0, 57, 0), C(235, 235, 240), M.Metal)
+	vcyl(f, 8, 18, tp + V(0, 62, 0), C(60, 110, 140), M.Glass, { Transparency = 0.3, Reflectance = 0.4 })
+	vcyl(f, 1.5, 21, tp + V(0, 66.6, 0), C(235, 235, 240), M.Metal)
+	vcyl(f, 8, 0.6, tp + V(0, 71, 0), C(60, 60, 65), M.Metal)
+	box(f, V(1, 1, 1), CFrame.new(tp + V(0, 75.3, 0)), C(255, 40, 40), M.Neon)
+	local dish = ball(f, 5, tp + V(5, 69, 0), C(240, 240, 240), M.Metal)
+	dish.Shape = Enum.PartType.Cylinder
+	dish.Size = V(0.6, 5, 5)
+	sign(f, "CONTROL TOWER", CFrame.new(tp + V(0, 12, -4.8)), V(14, 2.4, 0.4), C(20, 45, 90), white)
+	-- HANGAR with a business jet inside
+	local hc = CFrame.new(o + V(W - 42, 0, 296)) -- open side faces -Z (the apron)
+	box(f, V(72, 1, 56), hc * CFrame.new(0, 0.5, 0), C(170, 170, 175), M.Concrete)
+	box(f, V(72, 22, 1.5), hc * CFrame.new(0, 11, 28), C(200, 205, 210), M.CorrodedMetal)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(1.5, 22, 56), hc * CFrame.new(sx * 36, 11, 0), C(200, 205, 210), M.CorrodedMetal)
+		box(f, V(37, 1.2, 58), hc * CFrame.new(sx * 17.5, 26, 0) * CFrame.Angles(0, 0, math.rad(-sx * 14)), C(150, 155, 160), M.CorrodedMetal)
+	end
+	box(f, V(72, 3, 1.5), hc * CFrame.new(0, 21.5, -28), C(200, 205, 210), M.CorrodedMetal)
+	sign(f, "HANGAR 1", hc * CFrame.new(0, 21.5, -28.9), V(20, 2.6, 0.2), C(200, 205, 210), C(30, 30, 35))
+	local hj = WB.buildJet(hc * CFrame.new(0, 1, 2), true)
+	hj.Parent = f
+	-- PRIVATE JET HIRE: 4 jets on the apron; take one, and a new one is parked there after you're done
+	local kioskPos = o + V(-W + 52, 0, 268)
+	local kiosk = box(f, V(10, 4, 3), CFrame.new(kioskPos + V(0, 2, 0)), C(20, 20, 24), M.Metal)
+	box(f, V(9, 1.2, 0.3), CFrame.new(kioskPos + V(0, 4.8, -1.4)), C(212, 175, 55), M.Neon)
+	sign(f, "🛩 PRIVATE JET HIRE — FREE", CFrame.new(kioskPos + V(0, 9, 1.6)) * CFrame.Angles(0, math.pi, 0), V(26, 3.4, 0.4), C(20, 20, 24), C(212, 175, 55))
+	label(kiosk, "🛩 Take a private jet and fly around!\nFree for everyone", 5, C(255, 230, 140), 16, 3)
+	prompt(kiosk, "Hire a Private Jet 🛩", "Free — fly around " .. z.short, "hireJet", z.id).MaxActivationDistance = 14
+	local hire = { zone = z.id, kiosk = kioskPos, slots = {} }
+	for i, p in ipairs({ V(-W + 30, 0, 300), V(-W + 80, 0, 300), V(-W + 30, 0, 338), V(-W + 80, 0, 338) }) do
+		local pos = o + p
+		box(f, V(36, 0.4, 34), CFrame.new(pos + V(0, 0.2, 0)), C(70, 70, 75), M.Concrete)
+		box(f, V(34, 0.44, 0.6), CFrame.new(pos + V(0, 0.2, -16.4)), yellow, SMOOTH)
+		local slot = { cf = CFrame.lookAt(pos + V(0, 0.4, 0), pos + V(1, 0.4, 0)), folder = f }
+		hire.slots[i] = slot
+	end
+	function hire.park(slot)
+		if slot.display and slot.display.Parent then
+			return
+		end
+		local jet = WB.buildJet(slot.cf, true)
+		jet.Name = "Hire Jet"
+		jet.Parent = slot.folder
+		slot.display = jet
+	end
+	for _, slot in ipairs(hire.slots) do
+		hire.park(slot)
+	end
+	WB.jetHire[z.id] = hire
+	-- people: travellers walking along the concourse, pilots by the jets
+	addPerson({ zone = z.id, path = { o + V(-140, 0, 262), o + V(140, 0, 262) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { o + V(120, 0, 260), o + V(-130, 0, 260) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { o + V(-40, 0, 258), o + V(60, 0, 258) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(kioskPos + V(4, 0, -4), kioskPos + V(4, 0, -20)), wave = true })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(o + V(-W + 55, 0, 318), o + V(-W + 30, 0, 318)) })
+	-- runway info for the client (planes landing and taking off)
+	local rw = Instance.new("Folder")
+	rw.Name = "Runway"
+	rw:SetAttribute("A", o + V(-W + 25, 1, RZ))
+	rw:SetAttribute("B", o + V(W - 25, 1, RZ))
+	rw.Parent = f
+	z.bigAirport = true
+	return true
+end
+
+-- templates the clients clone: airliners for the flights, police car + fire truck for road accidents
+local function buildVehicleKits()
+	local RS = game:GetService("ReplicatedStorage")
+	local function lock(m)
+		for _, p in ipairs(m:GetDescendants()) do
+			if p:IsA("Seat") or p:IsA("VehicleSeat") or p:IsA("ProximityPrompt") or p:IsA("BillboardGui") then
+				p:Destroy()
+			elseif p:IsA("BasePart") then
+				p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+			end
+		end
+	end
+	local kit = Instance.new("Folder")
+	kit.Name = "AirportKit"
+	for i, look in ipairs(AIRLINE_LOOKS) do
+		local m = airplane(nil, CFrame.new(), look[1], 1, look[2], look[3])
+		m.Name = "Airliner" .. i
+		m.WorldPivot = CFrame.new()
+		lock(m)
+		m.Parent = kit
+	end
+	kit.Parent = RS
+
+	local ek = Instance.new("Folder")
+	ek.Name = "EmergencyKit"
+	-- POLICE car: white with blue stripes and a red/blue light bar
+	local pc = WB.buildCar({ name = "Police", color = C(245, 245, 248), style = "hatch" }, CFrame.new(), true)
+	local blue, dark = C(25, 60, 170), C(22, 22, 26)
+	box(pc, V(6.28, 0.55, 11.6), CFrame.new(0, 1.85, 0), blue, SMOOTH)
+	box(pc, V(4.4, 0.3, 1.1), CFrame.new(0, 4.35, 0.9), dark, M.Metal)
+	box(pc, V(1.9, 0.45, 0.95), CFrame.new(-1.05, 4.7, 0.9), C(255, 30, 30), M.Neon, { Name = "LightRed" })
+	box(pc, V(1.9, 0.45, 0.95), CFrame.new(1.05, 4.7, 0.9), C(30, 80, 255), M.Neon, { Name = "LightBlue" })
+	for _, sx in ipairs({ -1, 1 }) do
+		local sp, st = sign(pc, "POLICE", CFrame.new(sx * 3.16, 1.85, 1) * CFrame.Angles(0, math.rad(sx * 90), 0), V(5, 0.55, 0.02), blue, C(255, 255, 255))
+		st.Font = Enum.Font.GothamBlack
+	end
+	box(pc, V(6.0, 0.9, 0.4), CFrame.new(0, 1.3, -6.75), dark) -- push bar
+	pc.WorldPivot = CFrame.new()
+	lock(pc)
+	pc.Parent = ek
+	-- FIRE TRUCK (front = -Z)
+	local ft = Instance.new("Model")
+	ft.Name = "FireTruck"
+	local red, chrome = C(200, 25, 25), C(200, 200, 208)
+	box(ft, V(7, 1.4, 25), CFrame.new(0, 2.0, 0), dark)
+	box(ft, V(7.6, 6, 7), CFrame.new(0, 5.4, -9), red, SMOOTH, { Reflectance = 0.1 })
+	box(ft, V(7.0, 2.4, 0.3), CFrame.new(0, 6.8, -12.55), C(25, 35, 45), M.Glass)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(ft, V(0.3, 2.2, 4.2), CFrame.new(sx * 3.82, 6.8, -9.6), C(25, 35, 45), M.Glass)
+	end
+	box(ft, V(7.6, 6.6, 17), CFrame.new(0, 5.7, 3.4), red, SMOOTH, { Reflectance = 0.1 })
+	for _, sx in ipairs({ -1, 1 }) do
+		box(ft, V(0.2, 3.8, 15), CFrame.new(sx * 3.85, 5.1, 3.4), C(170, 172, 178), M.DiamondPlate) -- equipment lockers
+		local sp, st = sign(ft, "FIRE RESCUE", CFrame.new(sx * 3.92, 7.8, 3.4) * CFrame.Angles(0, math.rad(sx * 90), 0), V(12, 1.2, 0.02), red, C(255, 255, 255))
+		st.Font = Enum.Font.GothamBlack
+	end
+	box(ft, V(7.7, 0.5, 24.6), CFrame.new(0, 3.0, 0), C(245, 245, 245), SMOOTH)
+	box(ft, V(7.6, 0.9, 0.5), CFrame.new(0, 2.6, -12.7), chrome, M.Metal) -- bumper
+	box(ft, V(4, 1.4, 0.2), CFrame.new(0, 4.4, -12.6), chrome, M.Metal) -- grille
+	for _, sx in ipairs({ -1, 1 }) do
+		box(ft, V(1.2, 0.6, 0.2), CFrame.new(sx * 2.8, 4.2, -12.6), C(240, 248, 255), M.Neon)
+		box(ft, V(0.3, 9.8, 0.3), CFrame.new(sx * 1.3, 9.3, 3.4) * CFrame.Angles(math.rad(90), 0, 0), chrome, M.Metal) -- ladder rails
+	end
+	for zz = -1, 8, 1.4 do
+		box(ft, V(2.6, 0.2, 0.2), CFrame.new(0, 9.3, zz), chrome, M.Metal)
+	end
+	box(ft, V(5, 0.3, 1.1), CFrame.new(0, 8.55, -8.6), dark, M.Metal)
+	box(ft, V(2.2, 0.5, 1), CFrame.new(-1.3, 8.9, -8.6), C(255, 30, 30), M.Neon, { Name = "LightRed" })
+	box(ft, V(2.2, 0.5, 1), CFrame.new(1.3, 8.9, -8.6), C(30, 80, 255), M.Neon, { Name = "LightBlue" })
+	box(ft, V(0.7, 0.7, 2.4), CFrame.new(0, 9.4, -3.6), chrome, M.Metal, { Name = "Nozzle" }) -- water cannon
+	for _, zz in ipairs({ -8.4, 4.6, 8.6 }) do
+		for _, x in ipairs({ -3.4, 3.4 }) do
+			carWheel(ft, CFrame.new(), x, zz, 3.2, 1.4, chrome)
+		end
+	end
+	ft.WorldPivot = CFrame.new()
+	lock(ft)
+	ft.Parent = ek
+	ek.Parent = RS
+end
+
+------------------------------------------------------------------
+-- DUBAI GOLD SOUK 🪙: a covered market street of jewellery shops with glittering windows,
+-- a giant golden ring, and the Gold Exchange where you buy and sell gold at the live price.
+-- (shop names are made up)
+------------------------------------------------------------------
+WB.goldBoards = {}
+local function buildGoldSouk(z, cf)
+	local f = folder("GoldSouk", z.folder)
+	local function at(x, y, zz)
+		return cf * CFrame.new(x, y, zz)
+	end
+	local function P(size, x, y, zz, color, mat, extra)
+		return box(f, size, at(x, y, zz), color, mat or SMOOTH, extra)
+	end
+	local GOLD = C(255, 200, 55)
+	local function goldPart(size, lcf, shape)
+		local p = box(f, size, lcf, GOLD, M.Metal, { Reflectance = 0.45, CanCollide = false })
+		if shape then
+			p.Shape = shape
+		end
+		return p
+	end
+	local wall, trim, wood = C(232, 214, 180), C(140, 95, 55), C(110, 72, 40)
+	local SHOPS = { "Golden Falcon Jewellers", "Desert Rose Gold", "24 Karat House", "Pearl & Gold", "Al Majd Gold", "Shams Jewellers", "Noor Gold Traders", "Royal Dune Jewels" }
+	-- the street: polished stone floor, lattice wood roof on arches
+	Terrain:FillBlock(cf * CFrame.new(0, 30, 0), V(80, 60, 52), M.Air)
+	Terrain:FillBlock(cf * CFrame.new(0, -4, 0), V(80, 8, 52), M.Sandstone)
+	P(V(72, 0.4, 32), 0, 0.2, 0, C(225, 215, 195), M.Marble)
+	P(V(64, 0.42, 3), 0, 0.22, 0, C(190, 160, 110), M.Marble)
+	for _, x in ipairs({ -30, -18, -6, 6, 18, 30 }) do -- arches stand on the walls between the shops
+		for _, s in ipairs({ -1, 1 }) do
+			P(V(1.2, 13, 1.2), x, 6.5, s * 5.2, wood, M.Wood)
+		end
+		P(V(1, 1.4, 11.6), x, 13.4, 0, wood, M.Wood)
+	end
+	for zz = -5, 5, 1.25 do
+		P(V(66, 0.25, 0.5), 0, 14.3, zz, C(150, 105, 60), M.Wood)
+	end
+	-- warm hanging lanterns down the street
+	for _, x in ipairs({ -24, -12, 0, 12, 24 }) do
+		local lan = P(V(1.2, 1.6, 1.2), x, 11, 0, C(255, 190, 90), M.Neon, { CanCollide = false })
+		P(V(0.1, 2.4, 0.1), x, 13, 0, C(40, 40, 40), M.Metal, { CanCollide = false })
+		local pl = Instance.new("PointLight")
+		pl.Color = C(255, 200, 120)
+		pl.Range = 16
+		pl.Brightness = 1.2
+		pl.Parent = lan
+	end
+	-- entrance arches at both ends, with the live gold price
+	for _, ex in ipairs({ -36, 36 }) do
+		for _, s in ipairs({ -1, 1 }) do
+			P(V(3, 16, 3), ex, 8, s * 7, wall, M.Sandstone)
+			P(V(3.4, 1, 3.4), ex, 16.3, s * 7, GOLD, M.Metal)
+		end
+		P(V(3, 3, 17), ex, 15, 0, wall, M.Sandstone)
+		local outward = ex < 0 and -1 or 1
+		sign(f, "🪙 GOLD SOUK", at(ex + outward * 1.6, 15, 0) * CFrame.Angles(0, outward * -math.pi / 2, 0), V(15, 2.6, 0.3), C(120, 30, 30), GOLD)
+		local _, live = sign(f, "GOLD TODAY", at(ex + outward * 1.6, 11.6, 0) * CFrame.Angles(0, outward * -math.pi / 2, 0), V(10, 2.6, 0.3), C(20, 20, 24), C(255, 230, 120))
+		table.insert(WB.goldBoards, live)
+	end
+	-- the city-side wall of the market, with a big sign
+	sign(f, "🪙 GOLD SOUK • JEWELLERY • GOLD EXCHANGE", at(0, 13.5, -15.4) * CFrame.Angles(0, math.pi, 0), V(40, 3, 0.3), C(120, 30, 30), GOLD)
+
+	-- the shops: four along each side; the middle of each side is special
+	local slots = { -24, -12, 12, 24 }
+	local n = 0
+	for _, s in ipairs({ -1, 1 }) do
+		local face = s == 1 and CFrame.new() or CFrame.Angles(0, math.pi, 0) -- shop fronts face the street
+		for _, x in ipairs(slots) do
+			n += 1
+			P(V(11.6, 13, 0.6), x, 6.5, s * 15, wall, M.Sandstone)
+			P(V(0.6, 13, 10), x - 5.8, 6.5, s * 10, wall, M.Sandstone)
+			P(V(0.6, 13, 10), x + 5.8, 6.5, s * 10, wall, M.Sandstone)
+			P(V(11.6, 0.6, 10), x, 12.7, s * 10, wall, M.Sandstone)
+			P(V(11, 0.3, 9.6), x, 0.45, s * 10, C(245, 238, 225), M.Marble)
+			-- glittering shop windows either side of the door
+			for _, wx in ipairs({ -3.8, 3.8 }) do
+				P(V(3.6, 6.6, 0.25), x + wx, 4.3, s * 5.1, C(220, 235, 240), M.Glass, { Transparency = 0.65 })
+				P(V(3.8, 0.5, 1.2), x + wx, 0.9, s * 5.6, trim, M.Wood)
+				P(V(3.2, 5, 0.25), x + wx, 4.3, s * 6.2, C(110, 20, 30), M.Fabric) -- red velvet board
+				-- necklaces hanging in U-shapes
+				for k = -1, 1 do
+					for b = 0, 6 do
+						local u = b / 6 * 2 - 1
+						goldPart(V(0.28, 0.28, 0.28), at(x + wx + k * 1 + u * 0.42, 5.6 - (1 - u * u) * 1.1, s * 6.05), Enum.PartType.Ball)
+					end
+					goldPart(V(0.4, 0.5, 0.15), at(x + wx + k * 1, 4.35, s * 6.05)) -- pendant
+				end
+				-- bangles stacked on stands, and gold bars
+				for b = 0, 3 do
+					goldPart(V(0.25, 1.3, 1.3), at(x + wx - 1, 1.3 + b * 0.27, s * 5.7) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
+				end
+				for b = 0, 2 do
+					goldPart(V(1, 0.35, 0.5), at(x + wx + 1, 1.35 + b * 0.36, s * 5.7) * CFrame.Angles(0, math.rad(b * 15), 0))
+				end
+				local glow = P(V(3, 0.2, 0.2), x + wx, 7.4, s * 5.6, C(255, 240, 200), M.Neon, { CanCollide = false })
+				local spot = Instance.new("SpotLight")
+				spot.Face = Enum.NormalId.Bottom
+				spot.Range = 9
+				spot.Brightness = 2.5
+				spot.Color = C(255, 235, 190)
+				spot.Parent = glow
+			end
+			sign(f, SHOPS[n], at(x, 9.4, s * 4.9) * face, V(11, 1.8, 0.3), C(30, 25, 20), GOLD)
+			-- counter with a glass top, the shopkeeper, and the prompt
+			local counter = P(V(7, 3, 1.6), x, 1.5, s * 11.5, C(60, 35, 25), M.Wood)
+			P(V(7.2, 0.2, 1.8), x, 3.1, s * 11.5, C(220, 235, 240), M.Glass, { Transparency = 0.4 })
+			for k = -2, 2 do
+				goldPart(V(0.2, 0.7, 0.7), at(x + k * 1.2, 2.6, s * 11.5) * CFrame.Angles(0, 0, math.rad(90)), Enum.PartType.Cylinder)
+			end
+			prompt(counter, "Buy & sell gold 🪙", SHOPS[n], "goldShop").MaxActivationDistance = 14
+			addPerson({ zone = z.id, cf = CFrame.lookAt(at(x, 0.6, s * 13.3).Position, at(x, 0.6, 0).Position) })
+		end
+	end
+	-- south middle: the GOLD EXCHANGE with the big live price board
+	local ex0 = P(V(10, 3.4, 2), 0, 1.7, -11, C(40, 30, 25), M.Wood)
+	P(V(11.6, 13, 0.6), 0, 6.5, -15, wall, M.Sandstone)
+	P(V(10.2, 0.3, 2.2), 0, 3.5, -11, GOLD, M.Metal, { Reflectance = 0.4 })
+	local _, bigBoard = sign(f, "GOLD TODAY", at(0, 8, -14.6) * CFrame.Angles(0, math.pi, 0), V(10, 5, 0.3), C(15, 15, 20), C(255, 230, 120))
+	table.insert(WB.goldBoards, bigBoard)
+	sign(f, "🪙 GOLD EXCHANGE — BUY • SELL", at(0, 12, -5.3) * CFrame.Angles(0, math.pi, 0), V(11, 1.8, 0.3), C(120, 30, 30), GOLD)
+	prompt(ex0, "Buy & sell gold 🪙", "Gold Exchange — live price", "goldShop").MaxActivationDistance = 16
+	addPerson({ zone = z.id, cf = CFrame.lookAt(at(0, 0.6, -13).Position, at(0, 0.6, 0).Position), wave = true })
+	-- north middle: THE GIANT GOLDEN RING in a glass case
+	vcyl(f, 1.6, 7, at(0, 0.8, 10).Position, C(60, 20, 25), M.Marble)
+	for k = 0, 27 do
+		local a = k / 28 * math.pi * 2
+		goldPart(V(1.05, 1.1, 1.1), at(0, 7, 10) * CFrame.Angles(0, 0, a) * CFrame.new(0, 3.6, 0))
+	end
+	ball(f, 1.6, at(0, 10.9, 10).Position, C(200, 240, 255), M.Glass, { Reflectance = 0.5, CanCollide = false })
+	P(V(9, 11, 7), 0, 6.6, 10, C(220, 235, 240), M.Glass, { Transparency = 0.8 })
+	sign(f, "THE GIANT GOLDEN RING ✨\n64 kg of gold!", at(0, 1.6, 6.3), V(6, 1.4, 0.2), C(30, 25, 20), GOLD)
+	-- shoppers strolling through
+	for k = 0, 3 do
+		local zz = k % 2 == 0 and -2 or 2
+		addPerson({ zone = z.id, path = { at(-34, 0.4, zz).Position, at(34, 0.4, zz).Position, at(34, 0.4, -zz).Position, at(-34, 0.4, -zz).Position } })
+	end
+	WB.goldSouk = { zone = z.id, center = cf.Position, entrance = at(-40, 0, 0).Position }
+end
+
+local function buildAcademy(z, cf)
+	local f = folder("FootballAcademy", z.folder)
+	local function at(x, y, zz)
+		return cf * CFrame.new(x, y, zz)
+	end
+	local function P(size, x, y, zz, color, mat, extra)
+		return box(f, size, at(x, y, zz), color, mat or SMOOTH, extra)
+	end
+	local NC = { CanCollide = false }
+	local white = C(250, 250, 250)
+	local stone, stoneDark = C(196, 178, 148), C(160, 142, 112)
+	local terracotta = C(176, 86, 52)
+	local claret, navy = C(150, 30, 60), C(20, 50, 120) -- academy colours
+	local metal = C(60, 62, 68)
+
+	-- level the ground (grass)
+	Terrain:FillBlock(cf * CFrame.new(0, 40, 0), V(268, 80, 228), M.Air)
+	Terrain:FillBlock(cf * CFrame.new(0, -4, 0), V(268, 8, 228), M.Grass)
+
+	-- fence + gate
+	local function fence(x1, z1, x2, z2)
+		local a, b = at(x1, 0, z1).Position, at(x2, 0, z2).Position
+		local len = (b - a).Magnitude
+		local c = CFrame.lookAt((a + b) / 2, b)
+		box(f, V(1, 2, len), c * CFrame.new(0, 1, 0), stone, M.Cobblestone)
+		box(f, V(0.2, 5, len), c * CFrame.new(0, 4.5, 0), C(30, 80, 40), M.Fabric, { Transparency = 0.35 }) -- green mesh
+		for d = 0, len, 10 do
+			box(f, V(0.35, 7, 0.35), c * CFrame.new(0, 3.5, -len / 2 + d), metal, M.Metal)
+		end
+	end
+	fence(-130, -110, -16, -110)
+	fence(16, -110, 130, -110)
+	fence(130, -110, 130, 110)
+	fence(130, 110, -130, 110)
+	fence(-130, 110, -130, -110)
+	for _, x in ipairs({ -16, 16 }) do
+		P(V(5, 12, 5), x, 6, -110, stone, M.Cobblestone)
+		P(V(6, 1, 6), x, 12.5, -110, terracotta, M.Slate)
+	end
+	P(V(36, 4, 2), 0, 14, -110, claret, SMOOTH)
+	P(V(36, 0.6, 2.2), 0, 12.2, -110, navy, SMOOTH)
+	sign(f, "⚽ LA GRANJA FOOTBALL ACADEMY", at(0, 14, -111.1), V(34, 3.2, 0.3), claret, C(255, 220, 90))
+	sign(f, "Where young players learn the beautiful game", at(0, 14, -108.9) * CFrame.Angles(0, math.pi, 0), V(30, 2.4, 0.3), claret, C(255, 255, 255))
+	-- entrance path
+	P(V(14, 0.3, 64), 0, 0.3, -80, C(200, 190, 170), M.Pavement)
+	P(V(230, 0.3, 8), 0, 0.3, -44, C(200, 190, 170), M.Pavement)
+
+	-- THE FARMHOUSE (masia): stone walls, terracotta roof, green shutters, arched door, little tower
+	local hx, hz, HW, HD, HH = -68, -76, 40, 22, 17
+	P(V(HW, HH, HD), hx, HH / 2, hz, stone, M.Cobblestone)
+	for _, x in ipairs({ hx - HW / 2, hx + HW / 2 }) do
+		for _, zz in ipairs({ hz - HD / 2, hz + HD / 2 }) do
+			P(V(1.6, HH, 1.6), x, HH / 2, zz, stoneDark, M.Cobblestone) -- corner quoins
+		end
+	end
+	wedge(f, V(HW + 3, 7, HD / 2 + 1.5), at(hx, HH + 3.5, hz - HD / 4 - 0.75), terracotta, M.Slate)
+	wedge(f, V(HW + 3, 7, HD / 2 + 1.5), at(hx, HH + 3.5, hz + HD / 4 + 0.75) * CFrame.Angles(0, math.pi, 0), terracotta, M.Slate)
+	for _, y in ipairs({ 5, 12 }) do
+		for x = hx - 14, hx + 14, 7 do
+			if not (y == 5 and math.abs(x - hx) < 3) then
+				local zf = hz - HD / 2 - 0.15
+				P(V(2.6, 3.6, 0.3), x, y, zf, C(40, 45, 50), M.Glass)
+				P(V(3.4, 0.5, 0.8), x, y - 2, zf - 0.2, stoneDark, M.Cobblestone)
+				for _, sx in ipairs({ -1, 1 }) do
+					P(V(1.3, 3.6, 0.25), x + sx * 2.1, y, zf - 0.2, C(40, 100, 60), M.Wood) -- green shutters
+				end
+			end
+		end
+	end
+	-- arched wooden door
+	P(V(5, 6, 0.4), hx, 3, hz - HD / 2 - 0.25, C(100, 65, 40), M.Wood)
+	local arch = box(f, V(0.6, 5, 5), at(hx, 6, hz - HD / 2 - 0.2) * CFrame.Angles(0, math.pi / 2, 0), C(100, 65, 40), M.Wood)
+	arch.Shape = Enum.PartType.Cylinder
+	local archStone = box(f, V(0.5, 6.4, 6.4), at(hx, 6, hz - HD / 2 - 0.1) * CFrame.Angles(0, math.pi / 2, 0), stoneDark, M.Cobblestone)
+	archStone.Shape = Enum.PartType.Cylinder
+	-- the little tower on the side
+	local tx = hx + HW / 2 + 4
+	P(V(8, HH + 8, 8), tx, (HH + 8) / 2, hz + 4, stone, M.Cobblestone)
+	wedge(f, V(9, 4, 4.5), at(tx, HH + 10, hz + 1.75), terracotta, M.Slate)
+	wedge(f, V(9, 4, 4.5), at(tx, HH + 10, hz + 6.25) * CFrame.Angles(0, math.pi, 0), terracotta, M.Slate)
+	P(V(2.2, 3, 0.3), tx, HH + 3, hz - 0.15, C(40, 45, 50), M.Glass)
+	-- sundial-style plaque and crest
+	sign(f, "LA GRANJA\nest. 1979", at(hx, 10, hz - HD / 2 - 0.3), V(8, 2.6, 0.25), C(235, 225, 200), claret)
+	local crest = box(f, V(0.4, 4, 4), at(hx, HH - 2, hz - HD / 2 - 0.25) * CFrame.Angles(0, math.pi / 2, 0), claret, SMOOTH)
+	crest.Shape = Enum.PartType.Cylinder
+	local crest2 = box(f, V(0.45, 2.6, 2.6), at(hx, HH - 2, hz - HD / 2 - 0.3) * CFrame.Angles(0, math.pi / 2, 0), navy, SMOOTH)
+	crest2.Shape = Enum.PartType.Cylinder
+	-- olive trees and a bench in front of the farmhouse
+	for _, x in ipairs({ hx - 24, hx + 30 }) do
+		tree(f, at(x, 0, hz - 18).Position, C(120, 140, 90), 11)
+	end
+	P(V(8, 0.5, 2), hx - 10, 1.6, hz - 16, C(130, 95, 60), M.Wood)
+	P(V(8, 1.6, 0.4), hx - 10, 2.6, hz - 15.2, C(130, 95, 60), M.Wood)
+
+	-- MODERN TRAINING CENTRE (gym, residence)
+	local cx2, cz2 = 66, -80
+	P(V(58, 16, 20), cx2, 8, cz2, C(245, 245, 245), SMOOTH)
+	P(V(54, 5, 0.3), cx2, 4.5, cz2 - 10.15, C(40, 60, 80), M.Glass, { Reflectance = 0.2 })
+	P(V(54, 4, 0.3), cx2, 12, cz2 - 10.15, C(40, 60, 80), M.Glass, { Reflectance = 0.2 })
+	P(V(59, 1, 21), cx2, 16.5, cz2, claret, SMOOTH)
+	P(V(59, 0.8, 21), cx2, 8.2, cz2, navy, SMOOTH)
+	sign(f, "TRAINING CENTRE • RESIDENCE", at(cx2, 14.5, cz2 - 10.4), V(30, 2.2, 0.3), C(245, 245, 245), claret)
+
+	-- MAIN PITCH with floodlights and a small stand
+	local px, pz, PW, PL = -58, 36, 64, 100
+	for s2 = 0, 9 do
+		P(V(PW + 6, 0.3, (PL + 6) / 10), px, 0.3, pz - (PL + 6) / 2 + (s2 + 0.5) * (PL + 6) / 10, s2 % 2 == 0 and C(68, 150, 62) or C(58, 136, 54), M.Grass)
+	end
+	local function line(sx, sz, x, zz)
+		P(V(sx, 0.32, sz), x, 0.33, zz, white, SMOOTH)
+	end
+	line(PW, 0.4, px, pz)
+	line(0.4, PL, px - PW / 2, pz)
+	line(0.4, PL, px + PW / 2, pz)
+	line(PW, 0.4, px, pz - PL / 2)
+	line(PW, 0.4, px, pz + PL / 2)
+	for k = 0, 15 do
+		local a = k * math.pi / 8
+		line(0.4, 3.4, px + math.cos(a) * 8.5, pz + math.sin(a) * 8.5)
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		local gz = pz + side * PL / 2
+		line(32, 0.4, px, gz - side * 16)
+		line(0.4, 16, px - 16, gz - side * 8)
+		line(0.4, 16, px + 16, gz - side * 8)
+		for _, dx in ipairs({ -7, 7 }) do
+			P(V(0.6, 8, 0.6), px + dx, 4, gz, white, SMOOTH)
+		end
+		P(V(14.6, 0.6, 0.6), px, 8, gz, white, SMOOTH)
+		P(V(14, 8, 0.1), px, 4, gz + side * 3.5, C(240, 240, 240), SMOOTH, { Transparency = 0.6, CanCollide = false })
+		P(V(14, 0.1, 3.5), px, 8, gz + side * 1.75, C(240, 240, 240), SMOOTH, { Transparency = 0.6, CanCollide = false })
+	end
+	for _, x in ipairs({ px - PW / 2 - 6, px + PW / 2 + 6 }) do
+		for _, zz in ipairs({ pz - PL / 2 - 4, pz + PL / 2 + 4 }) do
+			P(V(1.2, 40, 1.2), x, 20, zz, C(200, 200, 205), M.Metal)
+			local lamp = P(V(6, 3, 1), x, 40, zz, C(255, 250, 230), M.Neon)
+			local sl = Instance.new("SpotLight")
+			sl.Face = Enum.NormalId.Bottom
+			sl.Range = 60
+			sl.Angle = 80
+			sl.Brightness = 1.2
+			sl.Parent = lamp
+		end
+	end
+	-- stand along the west touchline (you can sit)
+	for row = 0, 3 do
+		P(V(4, 1 + row * 1.6, 50), px - PW / 2 - 12 - row * 4, (1 + row * 1.6) / 2, pz, C(200, 200, 200), M.Concrete)
+		for zz = pz - 22, pz + 22, 4 do
+			local seat = Instance.new("Seat")
+			seat.Anchored = true
+			seat.Size = V(2, 0.6, 2)
+			seat.CFrame = at(px - PW / 2 - 12 - row * 4, 1.3 + row * 1.6, zz) * CFrame.Angles(0, -math.pi / 2, 0)
+			seat.Color = (row + math.floor(zz / 4)) % 2 == 0 and claret or navy
+			seat.Parent = f
+		end
+	end
+	-- free-kick mannequins on the main pitch
+	for k = -2, 1 do
+		local mx, mz = px + k * 2.2 + 1.1, pz + PL / 2 - 26
+		P(V(1.6, 5, 0.6), mx, 3.2, mz, navy, SMOOTH)
+		ball(f, 1.2, at(mx, 6.3, mz).Position, claret, SMOOTH)
+		P(V(0.4, 0.8, 0.4), mx, 0.6, mz, metal, M.Metal)
+	end
+
+	-- 7-A-SIDE PITCH (shooting practice at the north goal)
+	local qx, qz, QW, QL = 20, 40, 40, 64
+	P(V(QW + 4, 0.3, QL + 4), qx, 0.3, qz, C(64, 146, 60), M.Grass)
+	line(QW, 0.4, qx, qz)
+	line(0.4, QL, qx - QW / 2, qz)
+	line(0.4, QL, qx + QW / 2, qz)
+	line(QW, 0.4, qx, qz - QL / 2)
+	line(QW, 0.4, qx, qz + QL / 2)
+	local goalZ = qz + QL / 2
+	for _, side in ipairs({ -1, 1 }) do
+		local gz = qz + side * QL / 2
+		for _, dx in ipairs({ -6, 6 }) do
+			P(V(0.5, 6.5, 0.5), qx + dx, 3.25, gz, white, SMOOTH)
+		end
+		P(V(12.5, 0.5, 0.5), qx, 6.5, gz, white, SMOOTH)
+		P(V(12, 6.5, 0.1), qx, 3.25, gz + side * 3, C(240, 240, 240), SMOOTH, { Transparency = 0.6, CanCollide = false })
+		P(V(12, 0.1, 3), qx, 6.5, gz + side * 1.5, C(240, 240, 240), SMOOTH, { Transparency = 0.6, CanCollide = false })
+	end
+	local shootSpot = at(qx, 0, goalZ - 16)
+	P(V(0.8, 0.33, 0.8), qx, 0.34, goalZ - 16, white, SMOOTH)
+	local shootBoard = P(V(4, 3, 0.4), qx + 8, 2, goalZ - 20, navy, SMOOTH)
+	sign(f, "🥅 SHOOTING PRACTICE", at(qx + 8, 4.6, goalZ - 20.3), V(10, 1.6, 0.25), navy, C(255, 255, 255))
+	prompt(shootBoard, "Shooting practice 🥅", "La Granja Football Academy", "academyDrill", "shoot")
+
+	-- DRIBBLING SLALOM course with cone gates, agility ladders, rebound boards
+	local gates = {}
+	local function cone(x, zz)
+		local c = at(x, 0, zz).Position
+		vcyl(f, 0.3, 1.6, c + V(0, 0.45, 0), C(245, 110, 30), SMOOTH)
+		vcyl(f, 0.8, 1.0, c + V(0, 1.0, 0), C(245, 110, 30), SMOOTH)
+		vcyl(f, 0.5, 0.5, c + V(0, 1.6, 0), C(255, 255, 255), SMOOTH)
+	end
+	local k = 0
+	for zz = -30, 96, 18 do
+		k += 1
+		local x = (k % 2 == 1) and 78 or 106
+		cone(x - 4, zz)
+		cone(x + 4, zz)
+		table.insert(gates, at(x, 0, zz).Position)
+	end
+	P(V(46, 0.28, 138), 92, 0.28, 34, C(64, 146, 60), M.Grass)
+	local drillBoard = P(V(4, 3, 0.4), 70, 2, -40, navy, SMOOTH)
+	sign(f, "⚽ DRIBBLING DRILL — slalom the cones!", at(70, 4.8, -40.3), V(14, 1.6, 0.25), navy, C(255, 255, 255))
+	prompt(drillBoard, "Dribbling drill ⚽", "La Granja Football Academy", "academyDrill", "dribble")
+	for _, x in ipairs({ 120, 124 }) do -- agility ladders
+		for zz = -20, 20, 2.5 do
+			P(V(2.8, 0.34, 0.25), x, 0.32, zz, C(250, 220, 40), SMOOTH, NC)
+		end
+	end
+	for zz = 40, 80, 20 do -- rebound boards for passing
+		P(V(0.6, 2.4, 8), 124, 1.5, zz, navy, SMOOTH)
+	end
+	for _, q in ipairs({ { 92, -36 }, { 30, 6 }, { -40, 70 }, { 110, 100 }, { 0, -30 } }) do -- loose balls
+		ball(f, 1.4, at(q[1], 0.9, q[2]).Position, white, SMOOTH)
+	end
+
+	-- young players and coaches
+	local function pts(list)
+		local out = {}
+		for _, q in ipairs(list) do
+			table.insert(out, at(q[1], 0, q[2]).Position)
+		end
+		return out
+	end
+	addPerson({ zone = z.id, path = pts({ { px - 34, pz - 52 }, { px + 34, pz - 52 }, { px + 34, pz + 52 }, { px - 34, pz + 52 } }) })
+	addPerson({ zone = z.id, path = pts({ { px + 34, pz + 52 }, { px - 34, pz + 52 }, { px - 34, pz - 52 }, { px + 34, pz - 52 } }) })
+	addPerson({ zone = z.id, path = pts({ { px - 30, pz - 50 }, { px + 30, pz - 50 }, { px + 30, pz + 50 }, { px - 30, pz + 50 } }) })
+	addPerson({ zone = z.id, path = pts({ { 78, -30 }, { 106, -12 }, { 78, 6 }, { 106, 24 }, { 78, 42 }, { 106, 60 }, { 78, 78 }, { 106, 96 } }) })
+	addPerson({ zone = z.id, path = pts({ { 120, -20 }, { 120, 20 } }) })
+	addPerson({ zone = z.id, path = pts({ { qx - 12, qz - 10 }, { qx + 12, qz + 10 }, { qx - 12, qz + 10 }, { qx + 12, qz - 10 } }) })
+	-- pairs passing to each other
+	for _, q in ipairs({ { px - 10, pz - 20 }, { px + 10, pz - 20 }, { qx - 8, qz - 20 }, { qx + 8, qz - 20 } }) do
+		local p = at(q[1], 0, q[2]).Position
+		local other = at(q[1] < px + 1 and q[1] + 20 or q[1] - 20, 0, q[2]).Position
+		if q[1] > qx - 10 and q[1] < qx + 10 then
+			other = at(q[1] < qx and q[1] + 16 or q[1] - 16, 0, q[2]).Position
+		end
+		addPerson({ zone = z.id, cf = CFrame.lookAt(p, V(other.X, p.Y, other.Z)) })
+	end
+	for _, q in ipairs({ { 66, -38 }, { qx + 11, goalZ - 18 }, { px, pz - 8 }, { 0, -60 } }) do -- coaches
+		local p = at(q[1], 0, q[2]).Position
+		addPerson({ zone = z.id, cf = CFrame.lookAt(p, at(q[1], 0, q[2] + 10).Position), wave = true })
+	end
+
+	WB.academy = {
+		zone = z.id,
+		gate = at(0, 0, -122).Position,
+		gates = gates,
+		drillStart = at(70, 0, -46),
+		shootCf = CFrame.lookAt(shootSpot.Position + V(0, 3, 0) - (at(qx, 0, goalZ).Position - shootSpot.Position).Unit * 3, at(qx, 3, goalZ).Position),
+		ball = shootSpot.Position,
+		goal = at(qx, 0, goalZ).Position,
+		goalRight = cf.RightVector,
+	}
 end
 
 ------------------------------------------------------------------
@@ -7839,6 +9843,63 @@ function WB.build(catalog)
 			end
 			task.wait()
 		end
+	end
+	-- La Granja Football Academy in Barcelona (after the school, so it finds its own free spot)
+	if WB.zones.spain and WB.zones.spain.folder then
+		local ok, err = pcall(function()
+			local cf = findOpenSite(WB.zones.spain, 260, 220, { 650, 760, 880, 1000, 1120, 1240 })
+			if cf then
+				buildAcademy(WB.zones.spain, cf)
+				print("[WorldBuilder] ⚽ built La Granja Football Academy")
+			else
+				warn("[WorldBuilder] no free space found for the football academy")
+			end
+		end)
+		if not ok then
+			warn("[WorldBuilder] football academy failed: " .. tostring(err))
+		end
+	end
+	-- Dubai water sports: parasailing, jet skis and the Splash Island aqua park on the beach
+	if WB.zones.dubai and WB.zones.dubai.folder then
+		local ok, err = pcall(buildWaterSports, WB.zones.dubai)
+		if ok then
+			print("[WorldBuilder] 🪂 built Dubai water sports")
+		else
+			warn("[WorldBuilder] Dubai water sports failed: " .. tostring(err))
+		end
+	end
+	-- Dubai Gold Souk: a free spot in the city (after the school and water sports)
+	if WB.zones.dubai and WB.zones.dubai.folder then
+		local ok, err = pcall(function()
+			local cf = findOpenSite(WB.zones.dubai, 80, 52, { 260, 340, 420, 500, 580, 660, 760, 860 })
+			if cf then
+				buildGoldSouk(WB.zones.dubai, cf)
+				print("[WorldBuilder] 🪙 built the Gold Souk")
+			else
+				warn("[WorldBuilder] no free space found for the Gold Souk")
+			end
+		end)
+		if not ok then
+			warn("[WorldBuilder] Gold Souk failed: " .. tostring(err))
+		end
+	end
+	-- BIG AIRPORTS: runway, gates, tower, hangar and private jet hire behind every city's terminal (where there is room)
+	for _, z in ipairs(WB.ZONE_LIST) do
+		if z.id ~= "space" and z.folder then
+			local ok, res = pcall(airportExtras, z)
+			if not ok then
+				warn("[WorldBuilder] big airport in " .. z.id .. " failed: " .. tostring(res))
+			elseif res then
+				print("[WorldBuilder] ✈️ built the big airport in " .. z.short)
+			else
+				warn("[WorldBuilder] no room for the big airport in " .. z.id)
+			end
+			task.wait()
+		end
+	end
+	local okKit, errKit = pcall(buildVehicleKits)
+	if not okKit then
+		warn("[WorldBuilder] vehicle kits failed: " .. tostring(errKit))
 	end
 	-- WATER CHECK: prints what terrain is really at a few spots that must be water (see the Output window in Studio)
 	task.delay(3, function()
@@ -7918,6 +9979,15 @@ function WB.build(catalog)
 		table.insert(WB.zones.dubai.taxi, 2, { name = "🏙️ Burj Sky Tower", pos = WB.burj.lobby.Position + V(0, -4, 0), desc = "Lobby of the tallest tower — take the lift up!" })
 		table.insert(WB.zones.dubai.taxi, 3, { name = "🌆 Burj Sky Deck", cf = WB.burj.deck, desc = "Straight to the view at the very top" })
 	end
+	if WB.waterSports and WB.zones.dubai.taxi then
+		table.insert(WB.zones.dubai.taxi, 2, { name = "🪂 Water Sports & Aqua Park", pos = WB.waterSports.club, desc = "Parasailing, jet skis and the Splash Island floating park" })
+	end
+	if WB.catchGame and WB.zones.dubai.taxi then
+		table.insert(WB.zones.dubai.taxi, 3, { name = "🎁 Parachute Catch (beach)", pos = WB.catchGame.booth + V(-6, 0, 0), desc = "Catch the gifts floating down before they land!" })
+	end
+	if WB.goldSouk and WB.zones.dubai.taxi then
+		table.insert(WB.zones.dubai.taxi, 2, { name = "🪙 Gold Souk", pos = WB.goldSouk.entrance, desc = "Jewellery shops — buy and sell gold at the live price" })
+	end
 	if WB.eiffel and WB.zones.france.taxi then
 		table.insert(WB.zones.france.taxi, 3, { name = "🗼 Tower 2nd floor", cf = WB.eiffel.spots[2], desc = "115 m up, great view of Paris" })
 		table.insert(WB.zones.france.taxi, 4, { name = "🗼 Tower summit", cf = WB.eiffel.spots[3], desc = "276 m — the very top!" })
@@ -7937,6 +10007,9 @@ function WB.build(catalog)
 		if zz and zz.taxi then
 			table.insert(zz.taxi, { name = "🏫 International School", pos = sc.gate, desc = sc.name .. " — classes, pool, playground & sports" })
 		end
+	end
+	if WB.academy and WB.zones.spain.taxi then
+		table.insert(WB.zones.spain.taxi, 2, { name = "⚽ La Granja Football Academy", pos = WB.academy.gate, desc = "Youth football academy — dribbling & shooting drills" })
 	end
 	for id, dock in pairs(WB.boatDocks) do
 		local zz = WB.zones[id]

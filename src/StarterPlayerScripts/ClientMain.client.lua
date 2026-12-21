@@ -36,6 +36,11 @@ local Prog = require(script.Parent:WaitForChild("Progression"))
 local MatchSim = require(script.Parent:WaitForChild("MatchSim"))
 MatchSim.init()
 local AmazonTour = require(script.Parent:WaitForChild("AmazonTour"))
+local WaterSports = require(script.Parent:WaitForChild("WaterSports"))
+local Camels = require(script.Parent:WaitForChild("Camels"))
+local DubaiGames = require(script.Parent:WaitForChild("DubaiGames"))
+local CityLife = require(script.Parent:WaitForChild("CityLife"))
+local MapView = require(script.Parent:WaitForChild("MapView"))
 local Scenery = require(script.Parent:WaitForChild("Scenery"))
 Scenery.init()
 
@@ -118,7 +123,7 @@ local zoneL = hudLabel(205, Color3.fromRGB(255, 225, 120))
 -- Notifications
 ------------------------------------------------------------------
 local toasts = new("Frame", {
-	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 96), Size = UDim2.fromOffset(460, 400),
+	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -206, 0, 96), Size = UDim2.fromOffset(460, 400),
 	BackgroundTransparency = 1, Parent = gui,
 }, { new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
 autoScale(toasts, 540, 300)
@@ -1232,6 +1237,52 @@ local function stopBoatEffects(model)
 end
 local shipCheckT = 0
 local shipBlocked = false
+-- 🚤 jump ramps out at sea (Dubai): drive onto one fast and the boat flies, then SPLASHES down
+local CollectionService = game:GetService("CollectionService")
+local boatAir = nil -- { model, vy, t }
+local function onRamp(pos, flat, spd)
+	if spd < 12 then
+		return nil
+	end
+	for _, r in ipairs(CollectionService:GetTagged("BoatRamp")) do
+		if r:IsA("BasePart") and (r.Position - pos).Magnitude < 30 then
+			local rel = r.CFrame:PointToObjectSpace(pos)
+			local up = -r.CFrame.LookVector -- the wedge rises toward its +Z
+			if math.abs(rel.X) < r.Size.X / 2 + 1 and math.abs(rel.Z) < r.Size.Z / 2 + 2 and flat:Dot(Vector3.new(up.X, 0, up.Z).Unit) > 0.5 then
+				return r
+			end
+		end
+	end
+	return nil
+end
+local function bigSplash(pos, size)
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.Transparency = true, false, false, false, 1
+	p.Size = Vector3.new(1, 1, 1)
+	p.CFrame = CFrame.new(pos)
+	p.Parent = workspace
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	e.Color = ColorSequence.new(Color3.fromRGB(235, 248, 255))
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5 * size), NumberSequenceKeypoint.new(1, 4 * size) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(0.6, 1.2)
+	e.Speed = NumberRange.new(14 * size, 30 * size)
+	e.SpreadAngle = Vector2.new(60, 60)
+	e.Acceleration = Vector3.new(0, -50, 0)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Rate = 0
+	e.Parent = p
+	e:Emit(math.floor(45 * size))
+	local snd = Instance.new("Sound")
+	snd.SoundId = "rbxasset://sounds/impact_water.mp3"
+	snd.Volume = 0.8
+	snd.Parent = p
+	snd:Play()
+	task.delay(3, function()
+		p:Destroy()
+	end)
+end
 RunService.Heartbeat:Connect(function(dt)
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -1239,6 +1290,7 @@ RunService.Heartbeat:Connect(function(dt)
 	if not (seat and seat:IsA("VehicleSeat") and seat:GetAttribute("MaxSpeed")) then
 		speed = 0
 		driveUI.Visible = false
+		boatAir = nil
 		if lastBoat then
 			stopBoatEffects(lastBoat)
 			lastBoat = nil
@@ -1264,6 +1316,40 @@ RunService.Heartbeat:Connect(function(dt)
 	if seat:GetAttribute("Boat") then
 		local model = seat.Parent
 		lastBoat = model
+		local pos = root.Position
+		if boatAir and boatAir.model ~= model then
+			boatAir = nil
+		end
+		if not boatAir then
+			local ramp = onRamp(pos, flat, speed)
+			if ramp then
+				boatAir = { model = model, vy = math.clamp(speed * 0.6, 12, 45), t = 0 }
+				speed = math.max(speed, 30)
+				bigSplash(pos - Vector3.new(0, 1, 0), 0.6)
+			end
+		end
+	end
+	if seat:GetAttribute("Boat") and boatAir then
+		-- ✈️ airborne: fly forward on a nice arc, then land with a big splash
+		local model = seat.Parent
+		local pos = root.Position
+		boatAir.vy -= 55 * dt
+		boatAir.t += dt
+		local wy = waterAt(pos)
+		local below = workspace:Raycast(pos, Vector3.new(0, -3, 0), hitParams)
+		if boatAir.vy < 0 and ((wy and pos.Y <= wy + 0.6) or below or boatAir.t > 6) then
+			if wy and pos.Y <= wy + 2 then
+				bigSplash(Vector3.new(pos.X, wy, pos.Z), 1.2)
+			end
+			boatAir = nil
+			speed *= 0.75
+			lv.VectorVelocity = flat * speed
+		else
+			lv.VectorVelocity = flat * speed + Vector3.new(0, boatAir.vy, 0)
+		end
+		boatEffects(model, 0)
+	elseif seat:GetAttribute("Boat") then
+		local model = seat.Parent
 		local pos = root.Position
 		-- bow check: is there still water (and nothing solid) just ahead?
 		local dirSign = speed >= 0 and 1 or -1
@@ -1370,7 +1456,7 @@ local WATER = {
 	usa = { RGB(30, 90, 115), 0.5, 0.18, 9, 0.3 }, london = { RGB(60, 82, 74), 0.35, 0.1, 6, 0.3 },
 	egypt = { RGB(40, 105, 110), 0.45, 0.1, 6, 0.3 },
 	-- murky Amazon: dark tea-brown, gentle ripples, a little reflective
-	amazon = { RGB(112, 88, 54), 0.2, 0.1, 5, 0.45 }, -- café-au-lait, you can't see the bottom
+	amazon = { RGB(104, 80, 46), 0.06, 0.1, 5, 0.45 }, -- café-au-lait, murky: you can't see the bottom
 }
 local defaultWater = { RGB(20, 115, 150), 0.6, 0.18, 9, 0.3 }
 local function inAmazon()
@@ -1402,7 +1488,9 @@ local function applyZone()
 		Lighting.ClockTime = 0
 		Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 160)
 		Lighting.Brightness = 3
-		if atmo then atmo.Density = 0 end
+		if atmo then
+			atmo.Density, atmo.Haze, atmo.Color, atmo.Decay = 0.12, 0, Color3.new(0, 0, 0), Color3.new(0, 0, 0)
+		end
 		if clouds then clouds.Enabled = false end
 	else
 		workspace.Gravity = 196.2
@@ -1494,7 +1582,7 @@ UIS.InputBegan:Connect(function(input, gp)
 	end
 end)
 RunService.Heartbeat:Connect(function(dt)
-	if timeMode == "cycle" and player:GetAttribute("Zone") ~= "space" and not AmazonTour.lightingBusy() then
+	if timeMode == "cycle" and player:GetAttribute("Zone") ~= "space" and not AmazonTour.lightingBusy() and not WaterSports.lightingBusy() then
 		cycleClock = (cycleClock + dt * 24 / 720) % 24
 		Lighting.ClockTime = cycleClock
 	end
@@ -1512,7 +1600,25 @@ task.spawn(function()
 					if a:IsA("Model") then
 						local cf = a:GetPivot()
 						local _, yaw = cf:ToOrientation()
-						table.insert(pen.animals, { model = a, pos = cf.Position, yaw = yaw, wait = math.random() * 4, phase = math.random() * 6 })
+						-- legs, head and tail that move (tagged by the server)
+						local legs, heads, tails = {}, {}, {}
+						for _, p in ipairs(a:GetDescendants()) do
+							if p:IsA("BasePart") then
+								local rest = cf:ToObjectSpace(p.CFrame)
+								if p:GetAttribute("Leg") then
+									table.insert(legs, { p = p, rest = rest, hip = p:GetAttribute("Hip") or Vector3.zero, g = p:GetAttribute("Leg") })
+								elseif p:GetAttribute("Head") then
+									table.insert(heads, { p = p, rest = rest })
+								elseif p:GetAttribute("Tail") then
+									table.insert(tails, { p = p, rest = rest })
+								end
+							end
+						end
+						table.insert(pen.animals, {
+							model = a, pos = cf.Position, yaw = yaw, wait = math.random() * 4, phase = math.random() * 6,
+							legs = legs, heads = heads, tails = tails, neck = a:GetAttribute("NeckPivot"), tailP = a:GetAttribute("TailPivot"),
+							look = math.random() * 6,
+						})
 					end
 				end
 				pens[pf] = pen
@@ -1558,9 +1664,33 @@ task.spawn(function()
 					end
 					a.phase += dt * pen.speed * 2.2
 					local moving = a.target ~= nil and a.wait <= 0
-					local bob = moving and math.abs(math.sin(a.phase)) * 0.12 or 0
-					local sway = moving and math.sin(a.phase) * 0.03 or math.sin(a.phase * 0.2) * 0.01
-					a.model:PivotTo(CFrame.new(a.pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, a.yaw, sway))
+					local bob = moving and math.abs(math.sin(a.phase)) * 0.06 or 0
+					local sway = moving and math.sin(a.phase) * 0.015 or 0
+					local base = CFrame.new(a.pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, a.yaw, sway)
+					a.model:PivotTo(base)
+					-- walking legs
+					a.swing = (a.swing or 0) + ((moving and math.sin(a.phase) * 0.42 or 0) - (a.swing or 0)) * math.min(1, dt * 8)
+					if math.abs(a.swing) > 0.003 then
+						for _, l in ipairs(a.legs) do
+							l.p.CFrame = base * CFrame.new(l.hip) * CFrame.Angles(a.swing * l.g, 0, 0) * CFrame.new(-l.hip) * l.rest
+						end
+					end
+					-- looking around when standing still, nodding a little when walking
+					a.look += dt
+					if a.neck and #a.heads > 0 then
+						local turn = moving and 0 or math.sin(a.look * 0.45) * 0.45
+						local nod = moving and math.sin(a.phase * 2) * 0.04 or math.sin(a.look * 0.3) * 0.06
+						local neck = base * CFrame.new(a.neck) * CFrame.Angles(0, turn, 0) * CFrame.Angles(nod, 0, 0) * CFrame.new(-a.neck)
+						for _, h in ipairs(a.heads) do
+							h.p.CFrame = neck * h.rest
+						end
+					end
+					if a.tailP and #a.tails > 0 then
+						local tp = base * CFrame.new(a.tailP) * CFrame.Angles(0, math.sin(a.look * 2.2) * 0.35, 0) * CFrame.new(-a.tailP)
+						for _, tl in ipairs(a.tails) do
+							tl.p.CFrame = tp * tl.rest
+						end
+					end
 				end
 			end
 		end
@@ -1624,6 +1754,7 @@ task.spawn(function()
 		carState[c] = nil
 	end)
 	local STOP_AHEAD, LANE_HALF = 24, 5.5
+	local crashCheckT, pendingCrash, nextCrash = 0, nil, os.clock() + math.random(45, 90)
 	-- ground check ignores cars, people and pets
 	local groundParams = RaycastParams.new()
 	groundParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -1676,9 +1807,13 @@ task.spawn(function()
 				table.insert(obstacles, cf.Position - look * half)
 			end
 		end
+		for _, q in ipairs(CityLife.obstacles()) do
+			table.insert(obstacles, q)
+		end
 		-- group cars by lane so they keep their distance
 		local lanes = {}
 		local cars = {}
+		local stCar = {}
 		for _, car in ipairs(trafficFolder:GetChildren()) do
 			if car:GetAttribute("Zone") == zone and car.PrimaryPart then
 				local a, b = car:GetAttribute("A"), car:GetAttribute("B")
@@ -1696,11 +1831,54 @@ task.spawn(function()
 					lanes[key] = lanes[key] or {}
 					table.insert(lanes[key], st)
 					table.insert(cars, { car, st, lanes[key] })
+					stCar[st] = car
+				end
+			end
+		end
+		-- 💥 now and then two cars crash (one brakes hard, the one behind doesn't stop in time)
+		crashCheckT -= dt
+		if crashCheckT <= 0 then
+			crashCheckT = 1.5
+			if pendingCrash and os.clock() - pendingCrash.t0 > 7 then
+				pendingCrash.A.crashBrake, pendingCrash.B.noBrake = nil, nil -- it didn't happen after all
+				pendingCrash = nil
+			end
+			local cam = workspace.CurrentCamera
+			if not pendingCrash and cam and zone ~= "space" and os.clock() > nextCrash and not CityLife.crashBusy() then
+				local camPos, camLook = cam.CFrame.Position, cam.CFrame.LookVector
+				for _, laneList in pairs(lanes) do
+					for _, A in ipairs(laneList) do
+						local carA = stCar[A]
+						local posA = A.a + A.dir * A.s
+						local dist = (posA - camPos).Magnitude
+						if carA and not A.wreck and A.v > 15 and A.s + 60 < A.len and A.s > 40 and dist > 45 and dist < 240 and (posA - camPos).Unit:Dot(camLook) > 0.45 then
+							for _, B in ipairs(laneList) do
+								local gap = (A.s - B.s) % A.len
+								if B ~= A and stCar[B] and not B.wreck and B.v > 15 and gap > 22 and gap < 70 and B.s < A.s then
+									local _, sa = carA:GetBoundingBox()
+									local _, sb = stCar[B]:GetBoundingBox()
+									pendingCrash = { A = A, B = B, carA = carA, carB = stCar[B], contact = (math.min(sa.Z, 24) + math.min(sb.Z, 24)) / 2 - 0.4, t0 = os.clock() }
+									A.crashBrake, B.noBrake = true, true
+									break
+								end
+							end
+						end
+						if pendingCrash then
+							break
+						end
+					end
+					if pendingCrash then
+						break
+					end
 				end
 			end
 		end
 		for _, item in ipairs(cars) do
 			local car, st, lane = item[1], item[2], item[3]
+			if st.wreck then
+				car:PivotTo(st.wreckCf)
+				continue
+			end
 			local pos = st.a + st.dir * st.s
 			local blocked = false
 			for _, q in ipairs(obstacles) do
@@ -1725,8 +1903,58 @@ task.spawn(function()
 					end
 				end
 			end
+			if st.crashBrake then
+				blocked = true
+			end
+			local pc = pendingCrash
+			if st.noBrake and pc and pc.B == st then
+				blocked = false
+				local gap = (pc.A.s - st.s) % st.len
+				if gap < pc.contact then
+					-- 💥 IMPACT
+					pendingCrash = nil
+					local A, B = pc.A, st
+					local posA, posB = pc.carA:GetPivot(), pc.carB:GetPivot()
+					A.wreck, B.wreck = true, true
+					A.v, B.v = 0, 0
+					local side = math.random() < 0.5 and -1 or 1
+					A.wreckCf = posA * CFrame.new(0, 0, -1.8) * CFrame.Angles(0, math.rad(side * math.random(6, 14)), 0)
+					B.wreckCf = posB * CFrame.Angles(math.rad(-2), math.rad(-side * math.random(5, 12)), math.rad(side * 2))
+					-- the rescue comes along the lane going the other way (or, if there isn't one, from ahead)
+					local road = nil
+					local pa = posA.Position
+					for _, laneList in pairs(lanes) do
+						local o2 = laneList[1]
+						if o2 and o2.dir:Dot(A.dir) < -0.95 then
+							local rel = pa - o2.a
+							local along = rel:Dot(o2.dir)
+							local perp = rel - o2.dir * along
+							if Vector3.new(perp.X, 0, perp.Z).Magnitude < 16 and along > 30 and along < o2.len then
+								road = { a = o2.a, dir = o2.dir }
+								break
+							end
+						end
+					end
+					if not road then
+						local right = A.dir:Cross(Vector3.new(0, 1, 0))
+						road = { a = pa + A.dir * 240 - right * 11, dir = -A.dir }
+					end
+					CityLife.startCrash({
+						cars = { pc.carA, pc.carB }, at = (pa + posB.Position) / 2, dir = A.dir, road = road,
+						done = function()
+							for _, q in ipairs({ A, B }) do
+								q.wreck, q.wreckCf, q.crashBrake, q.noBrake = nil, nil, nil, nil
+								q.s = (q.s + q.len * 0.5) % q.len
+								q.v = q.spd
+							end
+							B.s = (B.s - 25) % B.len
+						end,
+					})
+					nextCrash = os.clock() + math.random(90, 170)
+				end
+			end
 			local target = blocked and 0 or st.spd
-			local rate = blocked and 8 or 1.5
+			local rate = (blocked and st.crashBrake) and 14 or (blocked and 8 or 1.5)
 			st.v += (target - st.v) * math.min(1, dt * rate)
 			if st.v < 0.3 and blocked then
 				st.v = 0
@@ -1793,7 +2021,7 @@ end
 local function schoolQuiz(data)
 	closeQuiz()
 	local frame = new("Frame", { Name = "SchoolQuiz", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(460, 400), BackgroundColor3 = Color3.fromRGB(28, 52, 40), Parent = gui }, { corner(18), stroke(Color3.fromRGB(240, 220, 150), 3) })
-	new("TextLabel", { Name = "Title", Size = UDim2.new(1, -60, 0, 40), Position = UDim2.fromOffset(12, 8), BackgroundTransparency = 1, Text = "📚 " .. data.school, Font = FONT, TextScaled = true, TextColor3 = Color3.fromRGB(255, 230, 150), Parent = frame })
+	new("TextLabel", { Name = "Title", Size = UDim2.new(1, -60, 0, 40), Position = UDim2.fromOffset(12, 8), BackgroundTransparency = 1, Text = "📚 " .. (data.title or data.school), Font = FONT, TextScaled = true, TextColor3 = Color3.fromRGB(255, 230, 150), Parent = frame })
 	new("TextLabel", { Name = "Q", Size = UDim2.new(1, -24, 0, 84), Position = UDim2.fromOffset(12, 52), BackgroundTransparency = 1, Text = "", Font = FONT, TextScaled = true, TextWrapped = true, TextColor3 = WHITE, Parent = frame })
 	new("Frame", { Name = "Opts", Size = UDim2.new(1, -40, 0, 220), Position = UDim2.fromOffset(20, 146), BackgroundTransparency = 1, Parent = frame }, { new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
 	local quit = new("TextButton", { Name = "Quit", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = Color3.fromRGB(150, 50, 50), Text = "✕", Font = FONT, TextSize = 20, TextColor3 = WHITE, Parent = frame }, { corner(18) })
@@ -1803,6 +2031,56 @@ local function schoolQuiz(data)
 	end)
 	quizUI = frame
 	showQuestion({ n = data.n, total = data.total, q = data.q, options = data.options })
+end
+-- choose your grade and subject before class starts
+local function schoolPick(data)
+	closeQuiz()
+	local frame = new("Frame", { Name = "SchoolQuiz", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(520, 420), BackgroundColor3 = Color3.fromRGB(28, 52, 40), Parent = gui }, { corner(18), stroke(Color3.fromRGB(240, 220, 150), 3) })
+	new("TextLabel", { Size = UDim2.new(1, -60, 0, 36), Position = UDim2.fromOffset(12, 8), BackgroundTransparency = 1, Text = "📚 " .. data.school, Font = FONT, TextScaled = true, TextColor3 = Color3.fromRGB(255, 230, 150), Parent = frame })
+	local quit = new("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = Color3.fromRGB(150, 50, 50), Text = "✕", Font = FONT, TextSize = 20, TextColor3 = WHITE, Parent = frame }, { corner(18) })
+	quit.Activated:Connect(function()
+		Action:FireServer("schoolQuit")
+		closeQuiz()
+	end)
+	new("TextLabel", { Size = UDim2.new(1, -24, 0, 28), Position = UDim2.fromOffset(12, 52), BackgroundTransparency = 1, Text = "1️⃣  Pick your grade", Font = FONT, TextSize = 22, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = WHITE, Parent = frame })
+	local gradeRow = new("Frame", { Size = UDim2.new(1, -24, 0, 54), Position = UDim2.fromOffset(12, 84), BackgroundTransparency = 1, Parent = frame }, { new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	new("TextLabel", { Size = UDim2.new(1, -24, 0, 28), Position = UDim2.fromOffset(12, 150), BackgroundTransparency = 1, Text = "2️⃣  Pick a subject — 5 questions, all right = ⭐ gold star", Font = FONT, TextSize = 20, TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = WHITE, Parent = frame })
+	local subjGrid = new("Frame", { Size = UDim2.new(1, -24, 0, 220), Position = UDim2.fromOffset(12, 184), BackgroundTransparency = 1, Parent = frame }, { new("UIGridLayout", { CellSize = UDim2.new(0.5, -6, 0, 100), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	local grade = math.clamp(tonumber(data.grade) or 1, 1, 6)
+	local stars = data.stars or {}
+	local gradeBtns, subjBtns = {}, {}
+	local SUBJ = { { "maths", "➗ Maths", Color3.fromRGB(220, 90, 60) }, { "english", "📖 English", Color3.fromRGB(70, 120, 220) }, { "science", "🔬 Science", Color3.fromRGB(60, 170, 110) }, { "world", "🌍 World", Color3.fromRGB(200, 150, 40) } }
+	local function refresh()
+		for g, b in pairs(gradeBtns) do
+			b.BackgroundColor3 = g == grade and Color3.fromRGB(255, 200, 60) or Color3.fromRGB(60, 90, 75)
+			b.TextColor3 = g == grade and Color3.fromRGB(30, 30, 30) or WHITE
+		end
+		for _, sb in ipairs(subjBtns) do
+			sb[1].Text = sb[2] .. "\nGrade " .. grade .. (stars[grade .. "_" .. sb[3]] and "  ⭐" or "")
+		end
+	end
+	for g = 1, 6 do
+		local b = new("TextButton", { LayoutOrder = g, Size = UDim2.fromOffset(74, 54), Text = "Grade\n" .. g, Font = FONT, TextSize = 18, Parent = gradeRow }, { corner(12) })
+		b.Activated:Connect(function()
+			grade = g
+			refresh()
+		end)
+		gradeBtns[g] = b
+	end
+	for i, sj in ipairs(SUBJ) do
+		local b = new("TextButton", { LayoutOrder = i, BackgroundColor3 = sj[3], Text = sj[2], Font = FONT, TextSize = 24, TextColor3 = WHITE, Parent = subjGrid }, { corner(14) })
+		b.Activated:Connect(function()
+			if quizUI == frame then
+				Action:FireServer("schoolStart", grade, sj[1])
+			end
+		end)
+		table.insert(subjBtns, { b, sj[2], sj[1] })
+	end
+	refresh()
+	quizUI = frame
+	if UIS.GamepadEnabled then
+		GuiService.SelectedObject = gradeBtns[grade]
+	end
 end
 local function schoolResult(r)
 	local frame = quizUI
@@ -1833,7 +2111,7 @@ local function schoolResult(r)
 					b:Destroy()
 				end
 			end
-			frame.Q.Text = (r.done.star and "⭐ STAR STUDENT! ⭐\n" or "Class finished!\n") .. r.done.score .. " / 3 correct  •  +$" .. r.done.cash
+			frame.Q.Text = (r.done.star and "⭐ STAR STUDENT! ⭐\n" or "Class finished!\n") .. r.done.score .. " / " .. (r.done.total or 3) .. " correct  •  +$" .. r.done.cash .. (r.done.newStar and "\n🌟 New gold star!" or "")
 			task.delay(3.5, function()
 				if quizUI == frame then
 					closeQuiz()
@@ -1864,6 +2142,252 @@ do
 			hrp.AssemblyLinearVelocity = Vector3.new(v.X, b, v.Z)
 		end
 	end)
+end
+
+------------------------------------------------------------------
+-- La Granja Football Academy drills ⚽ (dribbling slalom, shooting practice)
+------------------------------------------------------------------
+local drillUI = nil
+local function endDrill()
+	if drillUI then
+		drillUI.cleanup()
+		drillUI = nil
+	end
+end
+local function drillPart(size, cf, color, mat, shape)
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Size, p.CFrame, p.Color = size, cf, color
+	p.Material = mat or Enum.Material.SmoothPlastic
+	if shape then
+		p.Shape = shape
+	end
+	p.Parent = workspace
+	return p
+end
+local function academyDrill(d)
+	endDrill()
+	local parts, conns = {}, {}
+	local frame = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 72), Size = UDim2.fromOffset(380, 70), BackgroundColor3 = Color3.fromRGB(120, 28, 55), BackgroundTransparency = 0.08, Parent = gui }, { corner(14) })
+	local label = new("TextLabel", { Size = UDim2.new(1, -64, 1, -8), Position = UDim2.fromOffset(12, 4), BackgroundTransparency = 1, Text = "", Font = FONT, TextScaled = true, TextColor3 = WHITE, Parent = frame })
+	local quit = new("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(42, 42), BackgroundColor3 = Color3.fromRGB(60, 60, 70), Text = "✕", Font = FONT, TextSize = 20, TextColor3 = WHITE, Parent = frame }, { corner(21) })
+	local st = {}
+	st.cleanup = function()
+		for _, c in ipairs(conns) do
+			c:Disconnect()
+		end
+		for _, q in ipairs(parts) do
+			q:Destroy()
+		end
+		frame:Destroy()
+	end
+	drillUI = st
+	quit.Activated:Connect(function()
+		Action:FireServer("academyDrillQuit")
+		endDrill()
+	end)
+	local function finish(result, text)
+		Action:FireServer("academyDrillDone", result)
+		label.Text = text
+		task.delay(2.5, function()
+			if drillUI == st then
+				endDrill()
+			end
+		end)
+	end
+
+	if d.kind == "dribble" then
+		-- glowing gates between the cones, a ball at your feet, beat the clock
+		local rings = {}
+		for i, g in ipairs(d.gates) do
+			local r = drillPart(Vector3.new(0.3, 7, 7), CFrame.new(g + Vector3.new(0, 0.55, 0)) * CFrame.Angles(0, 0, math.pi / 2), WHITE, Enum.Material.Neon, Enum.PartType.Cylinder)
+			table.insert(parts, r)
+			rings[i] = r
+		end
+		local ballP = drillPart(Vector3.new(1.4, 1.4, 1.4), CFrame.new(), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+		table.insert(parts, ballP)
+		local patch = drillPart(Vector3.new(0.5, 0.5, 0.5), CFrame.new(), Color3.fromRGB(20, 20, 20), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+		table.insert(parts, patch)
+		local nextI, t0, roll, done = 1, os.clock(), 0, false
+		local function paint()
+			for i, r in ipairs(rings) do
+				if i < nextI then
+					r.Transparency = 1
+				elseif i == nextI then
+					r.Color = Color3.fromRGB(80, 255, 120)
+					r.Transparency = 0.2
+				else
+					r.Color = WHITE
+					r.Transparency = 0.7
+				end
+			end
+		end
+		paint()
+		table.insert(conns, RunService.Heartbeat:Connect(function(dt)
+			if done then
+				return
+			end
+			local char = player.Character
+			local hrp = char and char:FindFirstChild("HumanoidRootPart")
+			local hum = char and char:FindFirstChildOfClass("Humanoid")
+			if not (hrp and hum) then
+				return
+			end
+			local el = os.clock() - t0
+			local look = hrp.CFrame.LookVector
+			local flat = Vector3.new(look.X, 0, look.Z)
+			flat = flat.Magnitude > 0.01 and flat.Unit or Vector3.new(0, 0, -1)
+			roll += Vector3.new(hrp.AssemblyLinearVelocity.X, 0, hrp.AssemblyLinearVelocity.Z).Magnitude * dt / 0.7
+			local footY = hrp.Position.Y - hum.HipHeight - hrp.Size.Y / 2
+			local bc = CFrame.lookAt(Vector3.new(hrp.Position.X, footY + 0.7, hrp.Position.Z) + flat * 2.4, Vector3.new(hrp.Position.X, footY + 0.7, hrp.Position.Z) + flat * 3.4) * CFrame.Angles(-roll, 0, 0)
+			ballP.CFrame = bc
+			patch.CFrame = bc * CFrame.new(0, 0.5, 0)
+			label.Text = "⚽ Gate " .. math.min(nextI, #rings) .. " / " .. #rings .. "    ⏱ " .. string.format("%.1f", el) .. " s"
+			local g = d.gates[nextI]
+			if g and (Vector3.new(hrp.Position.X, 0, hrp.Position.Z) - Vector3.new(g.X, 0, g.Z)).Magnitude < 5 then
+				nextI += 1
+				paint()
+				if nextI > #rings then
+					done = true
+					finish(el, "🏁 Slalom done in " .. string.format("%.1f", el) .. " s!")
+				end
+			elseif el > (d.limit or 90) then
+				done = true
+				Action:FireServer("academyDrillQuit")
+				label.Text = "⏱ Time's up! Try again."
+				task.delay(2, function()
+					if drillUI == st then
+						endDrill()
+					end
+				end)
+			end
+		end))
+		notify("⚽ Run through the GREEN gates with the ball — as fast as you can!", "good")
+	else
+		-- shooting practice: stop the moving marker in the green zone, beat the keeper
+		local right = d.right
+		local goal = d.goal
+		local toGoal = Vector3.new(goal.X - d.ball.X, 0, goal.Z - d.ball.Z).Unit
+		local ballP = drillPart(Vector3.new(1.4, 1.4, 1.4), CFrame.new(d.ball + Vector3.new(0, 0.7, 0)), Color3.new(1, 1, 1), Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+		table.insert(parts, ballP)
+		-- the goalkeeper
+		local keeperBase = CFrame.lookAt(goal - toGoal * 1 + Vector3.new(0, 2.6, 0), goal - toGoal * 10 + Vector3.new(0, 2.6, 0))
+		local kBody = drillPart(Vector3.new(2.4, 3.2, 1.2), keeperBase, Color3.fromRGB(240, 200, 30))
+		local kHead = drillPart(Vector3.new(1.4, 1.4, 1.4), keeperBase * CFrame.new(0, 2.4, 0), Color3.fromRGB(230, 190, 150), nil, Enum.PartType.Ball)
+		local kLegs = drillPart(Vector3.new(2, 2, 1), keeperBase * CFrame.new(0, -2.6, 0), Color3.fromRGB(30, 30, 35))
+		local kArms = drillPart(Vector3.new(5.6, 0.8, 0.8), keeperBase * CFrame.new(0, 1.2, 0), Color3.fromRGB(240, 200, 30))
+		for _, q in ipairs({ kBody, kHead, kLegs, kArms }) do
+			table.insert(parts, q)
+		end
+		local function placeKeeper(off, tilt)
+			local base = keeperBase * CFrame.new(-off, 0, 0) * CFrame.Angles(0, 0, tilt)
+			kBody.CFrame = base
+			kHead.CFrame = base * CFrame.new(0, 2.4, 0)
+			kLegs.CFrame = base * CFrame.new(0, -2.6, 0)
+			kArms.CFrame = base * CFrame.new(0, 1.2, 0)
+		end
+		-- timing bar
+		local bar = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110), Size = UDim2.fromOffset(420, 34), BackgroundColor3 = Color3.fromRGB(40, 40, 50), Parent = frame.Parent }, { corner(10) })
+		local green = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.5, 1), BackgroundColor3 = Color3.fromRGB(70, 190, 90), Parent = bar }, { corner(10) })
+		local sweet = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromScale(0.16, 1), BackgroundColor3 = Color3.fromRGB(150, 255, 150), BackgroundTransparency = 0.3, Parent = bar })
+		local marker = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(8, 46), BackgroundColor3 = WHITE, Parent = bar }, { corner(4) })
+		local shootBtn = new("TextButton", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -40), Size = UDim2.fromOffset(200, 58), BackgroundColor3 = Color3.fromRGB(220, 60, 60), Text = "⚽ SHOOT! (F)", Font = FONT, TextSize = 26, TextColor3 = WHITE, Parent = frame.Parent }, { corner(14) })
+		local oldCleanup = st.cleanup
+		st.cleanup = function()
+			bar:Destroy()
+			shootBtn:Destroy()
+			oldCleanup()
+		end
+		local shots, goals, busy, t0 = 0, 0, false, os.clock()
+		local speed = 1.2
+		local function update()
+			label.Text = "🥅 Shot " .. math.min(shots + 1, d.shots) .. " / " .. d.shots .. "    ⚽ Goals: " .. goals
+		end
+		update()
+		local function shoot()
+			if busy or shots >= d.shots or drillUI ~= st then
+				return
+			end
+			busy = true
+			shots += 1
+			local m = marker.Position.X.Scale -- 0..1
+			local aim = (m - 0.5) * 2 -- -1 (left) .. 1 (right)
+			local xoff = aim * 8 -- the goal is 12 wide (±6)
+			local h = 1 + math.random() * 4.5
+			local inSweet = math.abs(aim) < 0.16
+			-- the keeper guesses a side; he can't reach shots in the sweet zone corners
+			local guess = (math.random() < 0.5 and -1 or 1) * (2 + math.random() * 3)
+			local result
+			if math.abs(xoff) > 6 then
+				result = "wide"
+			elseif not inSweet and math.abs(guess - xoff) < 2.6 then
+				result = "saved"
+			else
+				result = "goal"
+			end
+			if inSweet then -- a perfect strike goes into the top corner away from the keeper
+				xoff = (guess > 0 and -1 or 1) * 5
+				h = 5
+			end
+			local from = d.ball + Vector3.new(0, 0.7, 0)
+			local target = goal - right * xoff + Vector3.new(0, h, 0) -- (the shooter faces the goal, so their right is -right) + toGoal * (result == "saved" and -1 or 2)
+			local tStart = os.clock()
+			local dur = 0.55
+			local conn
+			conn = RunService.RenderStepped:Connect(function()
+				local u = math.clamp((os.clock() - tStart) / dur, 0, 1)
+				local pos = from:Lerp(target, u) + Vector3.new(0, math.sin(u * math.pi) * 2.2, 0)
+				ballP.CFrame = CFrame.new(pos) * CFrame.Angles(u * 20, 0, 0)
+				placeKeeper(guess * math.min(1, u * 1.6), -math.sign(guess) * math.min(1, u * 1.6) * 1.1)
+				if u >= 1 then
+					conn:Disconnect()
+				end
+			end)
+			table.insert(conns, conn)
+			task.delay(dur + 0.1, function()
+				if drillUI ~= st then
+					return
+				end
+				if result == "goal" then
+					goals += 1
+					notify("⚽ GOOOAL!", "good")
+				elseif result == "saved" then
+					notify("🧤 SAVED by the keeper!", "bad")
+				else
+					notify("❌ Wide! Aim for the green zone.", "bad")
+				end
+				update()
+				task.wait(1.1)
+				if drillUI ~= st then
+					return
+				end
+				ballP.CFrame = CFrame.new(d.ball + Vector3.new(0, 0.7, 0))
+				placeKeeper(0, 0)
+				speed += 0.25
+				busy = false
+				if shots >= d.shots then
+					bar.Visible, shootBtn.Visible = false, false
+					finish(goals, "🥅 " .. goals .. " / " .. d.shots .. " goals!")
+				end
+			end)
+		end
+		shootBtn.Activated:Connect(shoot)
+		table.insert(conns, UIS.InputBegan:Connect(function(input, gp)
+			if gp then
+				return
+			end
+			if input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonR2 or input.KeyCode == Enum.KeyCode.ButtonX then
+				shoot()
+			end
+		end))
+		table.insert(conns, RunService.RenderStepped:Connect(function()
+			if not busy then
+				local x = (math.sin((os.clock() - t0) * speed * 2) + 1) / 2
+				marker.Position = UDim2.fromScale(x, 0.5)
+			end
+		end))
+		notify("🥅 Stop the marker in the GREEN zone and press SHOOT (F / R2). Bright green = top corner!", "good")
+	end
 end
 
 ToClient.OnClientEvent:Connect(function(kind, a, b, c)
@@ -1922,8 +2446,30 @@ ToClient.OnClientEvent:Connect(function(kind, a, b, c)
 	elseif kind == "schoolQuiz" then
 		closePhone()
 		schoolQuiz(a)
+	elseif kind == "schoolPick" then
+		closePhone()
+		schoolPick(a)
 	elseif kind == "schoolResult" then
 		schoolResult(a)
+	elseif kind == "academyDrill" then
+		closePhone()
+		academyDrill(a)
+	elseif kind == "parasail" then
+		closePhone()
+		WaterSports.start(a)
+	elseif kind == "camelRide" then
+		closePhone()
+		Camels.start(a)
+	elseif kind == "camelOff" then
+		Camels.stop()
+	elseif kind == "goldShop" then
+		if a and a.open then
+			closePhone()
+		end
+		DubaiGames.gold(a)
+	elseif kind == "catchGame" then
+		closePhone()
+		DubaiGames.catchStart(a)
 	elseif kind == "haircutJob" then
 		if catalog then
 			haircutJob(a)
@@ -1955,6 +2501,13 @@ ToClient.OnClientEvent:Connect(function(kind, a, b, c)
 end)
 
 AmazonTour.init(gui, Action)
+WaterSports.init(gui, Action)
+Camels.init(gui, Action)
+DubaiGames.init(gui, Action)
+CityLife.init(gui, inAmazon)
+MapView.init(gui, Action, function()
+	return catalog
+end)
 Action:FireServer("ready")
 -- safety net: if the server was still building the world and missed our "ready", ask again
 task.spawn(function()
