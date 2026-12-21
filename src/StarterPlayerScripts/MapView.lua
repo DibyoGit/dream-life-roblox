@@ -23,6 +23,17 @@ local miniHolder, miniFrame, bigFrame, bigHolder, statusL, miniArrow, bigArrow, 
 local labelsFolder, dotsMini, dotsBig
 local builtZone, buildToken = nil, nil
 local isOpen = false
+local showBtn = nil -- small 🗺️ button shown when the minimap is switched off
+local function miniOff()
+	return player:GetAttribute("MapHidden") == true
+end
+local function refreshMini()
+	if not miniHolder then
+		return
+	end
+	miniHolder.Visible = not isOpen and not miniOff()
+	showBtn.Visible = not isOpen and miniOff()
+end
 local MAX_PARTS = 5000
 local MINI_RADIUS = 170 -- studs from the centre to the edge of the minimap
 local FOV = 30
@@ -267,6 +278,28 @@ local function buildUI()
 	local tap = make("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 10 }, miniHolder)
 	tap.Activated:Connect(function()
 		MV.toggle()
+	end)
+	-- ✕ switches the minimap off (remembered); the little 🗺️ button brings it back
+	local hideBtn = make("TextButton", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 22, 0, 22), Size = UDim2.fromOffset(30, 30),
+		BackgroundColor3 = C(200, 50, 50), Text = "✕", TextSize = 18, Font = Enum.Font.GothamBlack, TextColor3 = WHITE, ZIndex = 12,
+	}, miniHolder)
+	corner(hideBtn, UDim.new(0.5, 0))
+	hideBtn.Activated:Connect(function()
+		player:SetAttribute("MapHidden", true) -- instantly on your screen
+		Action:FireServer("setMapHidden", true) -- and saved for next time
+		refreshMini()
+	end)
+	showBtn = make("TextButton", {
+		Name = "MapButton", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(54, 54),
+		BackgroundColor3 = C(20, 22, 30), BackgroundTransparency = 0.1, Text = "🗺️", TextSize = 30, Font = FONT, TextColor3 = WHITE, Visible = false,
+	}, gui)
+	corner(showBtn, UDim.new(0.5, 0))
+	make("UIStroke", { Color = C(255, 255, 255), Thickness = 2, Transparency = 0.2 }, showBtn)
+	showBtn.Activated:Connect(function()
+		player:SetAttribute("MapHidden", false)
+		Action:FireServer("setMapHidden", false)
+		refreshMini()
 	end)
 
 	-- the big map (full screen)
@@ -513,6 +546,7 @@ function MV.open()
 	vp.ZIndex = 22
 	bigFrame.Visible = true
 	miniHolder.Visible = false
+	showBtn.Visible = false
 	local cat = getCatalog and getCatalog()
 	local zone = player:GetAttribute("Zone")
 	local title = bigFrame:FindFirstChild("Title")
@@ -542,7 +576,7 @@ function MV.close()
 	CAS:UnbindAction("BigMapPad")
 	CAS:UnbindAction("BigMapSink")
 	bigFrame.Visible = false
-	miniHolder.Visible = true
+	refreshMini()
 	vp.Parent = miniFrame
 	for _, c in ipairs(vp:GetChildren()) do
 		if c:IsA("UICorner") then
@@ -567,6 +601,8 @@ function MV.init(screenGui, actionRemote, catalogGetter)
 	Action = actionRemote
 	getCatalog = catalogGetter
 	buildUI()
+	refreshMini()
+	player:GetAttributeChangedSignal("MapHidden"):Connect(refreshMini)
 	UIS.InputBegan:Connect(function(input, gp)
 		if gp then
 			return
@@ -656,7 +692,7 @@ function MV.init(screenGui, actionRemote, catalogGetter)
 				end
 			end
 			dots("big", bigHolder, true)
-		else
+		elseif miniHolder.Visible then
 			camT -= dt
 			if camT <= 0 then
 				camT = 1 / 15

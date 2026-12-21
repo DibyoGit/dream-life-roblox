@@ -2839,6 +2839,14 @@ actions.ready = function(plr)
 	sendState(plr)
 end
 
+actions.setMapHidden = function(plr, on)
+	local d = Data[plr]
+	if d and type(on) == "boolean" then
+		d.mapHidden = on
+		plr:SetAttribute("MapHidden", on)
+	end
+end
+
 actions.arrivalDone = function(plr)
 	finishArrival(plr)
 end
@@ -3439,6 +3447,7 @@ local function onPlayerAdded(plr)
 	fol.Name = "Followers"
 	fol.Parent = ls
 	ls.Parent = plr
+	plr:SetAttribute("MapHidden", d.mapHidden == true) -- the player switched the minimap off
 	if d.house then
 		assignPlot(plr)
 	end
