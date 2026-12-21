@@ -162,7 +162,81 @@ local phoneBtn = new("TextButton", {
 	AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(72, 72),
 	BackgroundColor3 = Color3.fromRGB(25, 25, 35), Text = "📱", TextSize = 38, Font = FONT, TextColor3 = WHITE, Parent = gui,
 }, { corner(20), stroke(ACCENT, 3) })
-new("TextLabel", { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.new(0, 0, 1, 2), BackgroundTransparency = 1, Text = "Phone (M)", Font = FONT, TextSize = 14, TextColor3 = WHITE, TextStrokeTransparency = 0.3, Parent = phoneBtn })
+local phoneLbl = new("TextLabel", { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.new(0, 0, 1, 2), BackgroundTransparency = 1, Text = "Phone (M)", Font = FONT, TextSize = 14, TextColor3 = WHITE, TextStrokeTransparency = 0.3, Parent = phoneBtn })
+-- on a controller: a △ / Y badge on the phone button, and the label says which button to press
+local padBadge = new("ImageLabel", {
+	AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(30, 30),
+	BackgroundTransparency = 1, Image = "", Visible = false, ZIndex = 3, Parent = phoneBtn,
+})
+local function padGlyph()
+	local ok, img = pcall(function()
+		return UIS:GetImageForKeyCode(Enum.KeyCode.ButtonY)
+	end)
+	return ok and img or ""
+end
+local function phoneHintText()
+	-- PlayStation calls it Triangle, Xbox calls it Y
+	local ok, str = pcall(function()
+		return UIS:GetStringForKeyCode(Enum.KeyCode.ButtonY)
+	end)
+	str = ok and str or ""
+	if str == "" or str == "ButtonY" then
+		return "△ / Y"
+	end
+	return str
+end
+local function refreshPhoneLabel()
+	local pad = UIS:GetLastInputType().Name:find("Gamepad") ~= nil
+	local img = pad and padGlyph() or ""
+	padBadge.Image = img
+	padBadge.Visible = pad and img ~= ""
+	phoneLbl.Text = pad and ("Phone (" .. phoneHintText() .. ")") or "Phone (M)"
+end
+refreshPhoneLabel()
+UIS.LastInputTypeChanged:Connect(refreshPhoneLabel)
+-- the first time you use a controller, a bubble points at the phone and tells you which button opens it
+local phoneHintShown = false
+local function showPhoneHint()
+	if phoneHintShown then
+		return
+	end
+	phoneHintShown = true
+	local img = padGlyph()
+	local bubble = new("Frame", {
+		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 96, 0.5, 0), Size = UDim2.fromOffset(300, 64),
+		BackgroundColor3 = Color3.fromRGB(255, 215, 60), Parent = gui,
+	}, { corner(16) })
+	new("TextLabel", {
+		Position = UDim2.fromOffset(img ~= "" and 60 or 14, 0), Size = UDim2.new(1, img ~= "" and -70 or -24, 1, 0), BackgroundTransparency = 1,
+		Text = img ~= "" and "◀ Press this button to open your phone 📱" or ("◀ Press " .. phoneHintText() .. " to open your phone 📱"),
+		Font = FONT, TextScaled = true, TextWrapped = true, TextColor3 = Color3.fromRGB(30, 30, 40), Parent = bubble,
+	})
+	if img ~= "" then
+		new("ImageLabel", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Image = img, Parent = bubble })
+	end
+	task.spawn(function()
+		for _ = 1, 6 do
+			TweenService:Create(phoneBtn, TweenInfo.new(0.35), { Size = UDim2.fromOffset(84, 84) }):Play()
+			task.wait(0.4)
+			TweenService:Create(phoneBtn, TweenInfo.new(0.35), { Size = UDim2.fromOffset(72, 72) }):Play()
+			task.wait(0.4)
+			if not bubble.Parent then
+				break
+			end
+		end
+		task.wait(4)
+		bubble:Destroy()
+	end)
+end
+task.spawn(function()
+	task.wait(8)
+	while not phoneHintShown do
+		if UIS:GetLastInputType().Name:find("Gamepad") or (UIS.GamepadEnabled and not UIS.KeyboardEnabled) then
+			showPhoneHint()
+		end
+		task.wait(2)
+	end
+end)
 
 local phone = new("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 96, 0.5, 0), Size = UDim2.fromOffset(330, 590),
@@ -283,7 +357,8 @@ homeBtn.Activated:Connect(function()
 	openApp("home")
 end)
 UIS.InputBegan:Connect(function(input, gp)
-	if gp then
+	-- △ / Y works even while a menu button is selected with the controller
+	if gp and input.KeyCode ~= Enum.KeyCode.ButtonY then
 		return
 	end
 	if input.KeyCode == Enum.KeyCode.M or input.KeyCode == Enum.KeyCode.ButtonY then
@@ -1484,13 +1559,30 @@ local function applyZone()
 	atmo = atmo or Lighting:FindFirstChildOfClass("Atmosphere")
 	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
 	local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
-	if z == "space" then
-		workspace.Gravity = 35
+	if z == "space" and player:GetAttribute("Planet") == "mars" then
+		-- Mars: daylight through a dusty butterscotch sky, 38% of Earth's gravity
+		workspace.Gravity = 75
+		Lighting.ClockTime = 13.5
+		Lighting.OutdoorAmbient = Color3.fromRGB(150, 110, 90)
+		Lighting.Brightness = 2.6
+		if atmo then
+			atmo.Density, atmo.Haze, atmo.Color, atmo.Decay = 0.42, 2.6, Color3.fromRGB(215, 150, 105), Color3.fromRGB(160, 85, 55)
+		end
+		if cc then
+			cc.TintColor, cc.Saturation = Color3.fromRGB(255, 232, 215), 0.1
+		end
+		if clouds then clouds.Enabled = false end
+	elseif z == "space" then
+		-- the Moon and the Jupiter Orbit Station: black sky full of stars
+		workspace.Gravity = player:GetAttribute("Planet") == "jupiter" and 60 or 35
 		Lighting.ClockTime = 0
 		Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 160)
 		Lighting.Brightness = 3
 		if atmo then
 			atmo.Density, atmo.Haze, atmo.Color, atmo.Decay = 0.12, 0, Color3.new(0, 0, 0), Color3.new(0, 0, 0)
+		end
+		if cc then
+			cc.TintColor, cc.Saturation = Color3.fromRGB(255, 255, 255), 0.05
 		end
 		if clouds then clouds.Enabled = false end
 	else
@@ -1527,6 +1619,7 @@ local function applyZone()
 	end
 end
 player:GetAttributeChangedSignal("Zone"):Connect(applyZone)
+player:GetAttributeChangedSignal("Planet"):Connect(applyZone)
 -- entering / leaving the Amazon changes the sky and the colour of the river
 task.spawn(function()
 	local was = false
@@ -1841,40 +1934,57 @@ task.spawn(function()
 				end
 			end
 		end
-		-- 💥 now and then two cars crash (one brakes hard, the one behind doesn't stop in time)
+		-- 💥 crashes only happen when YOU drive into a car: then it smokes and burns, and the fire truck and police come
 		crashCheckT -= dt
-		if crashCheckT <= 0 then
-			crashCheckT = 1.5
-			if pendingCrash and os.clock() - pendingCrash.t0 > 7 then
-				pendingCrash.A.crashBrake, pendingCrash.B.noBrake = nil, nil -- it didn't happen after all
-				pendingCrash = nil
-			end
-			local cam = workspace.CurrentCamera
-			if not pendingCrash and cam and zone ~= "space" and os.clock() > nextCrash and not CityLife.crashBusy() then
-				local camPos, camLook = cam.CFrame.Position, cam.CFrame.LookVector
-				for _, laneList in pairs(lanes) do
-					for _, A in ipairs(laneList) do
-						local carA = stCar[A]
-						local posA = A.a + A.dir * A.s
-						local dist = (posA - camPos).Magnitude
-						if carA and not A.wreck and A.v > 15 and A.s + 60 < A.len and A.s > 40 and dist > 45 and dist < 240 and (posA - camPos).Unit:Dot(camLook) > 0.45 then
-							for _, B in ipairs(laneList) do
-								local gap = (A.s - B.s) % A.len
-								if B ~= A and stCar[B] and not B.wreck and B.v > 15 and gap > 22 and gap < 70 and B.s < A.s then
-									local _, sa = carA:GetBoundingBox()
-									local _, sb = stCar[B]:GetBoundingBox()
-									pendingCrash = { A = A, B = B, carA = carA, carB = stCar[B], contact = (math.min(sa.Z, 24) + math.min(sb.Z, 24)) / 2 - 0.4, t0 = os.clock() }
-									A.crashBrake, B.noBrake = true, true
-									break
+		local myHum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		local mySeat = myHum and myHum.SeatPart
+		if mySeat and mySeat:IsA("VehicleSeat") and crashCheckT <= 0 and zone ~= "space" and not CityLife.crashBusy() then
+			local vel = mySeat.AssemblyLinearVelocity
+			local mySpeed = Vector3.new(vel.X, 0, vel.Z).Magnitude
+			if mySpeed > 22 then
+				local seatPos = mySeat.Position
+				for _, item in ipairs(cars) do
+					local car, st = item[1], item[2]
+					if not st.wreck and car.Parent then
+						local cf = car:GetPivot()
+						local rel = cf:PointToObjectSpace(seatPos)
+						local _, size = car:GetBoundingBox()
+						if math.abs(rel.X) < size.X / 2 + 4 and math.abs(rel.Z) < math.min(size.Z, 26) / 2 + 5 and math.abs(rel.Y) < 9 then
+							-- 💥 IMPACT: the car you hit is knocked sideways and stops
+							crashCheckT = 25
+							st.wreck, st.v = true, 0
+							local push = Vector3.new(vel.X, 0, vel.Z).Unit
+							local side = cf.RightVector:Dot(push) >= 0 and 1 or -1
+							st.wreckCf = cf * CFrame.new(side * 2.5, 0, 0) * CFrame.Angles(0, math.rad(-side * math.random(14, 28)), math.rad(side * 2))
+							local pa = cf.Position
+							local road = nil
+							for _, laneList in pairs(lanes) do
+								local o2 = laneList[1]
+								if o2 and o2.dir:Dot(st.dir) < -0.95 then
+									local relA = pa - o2.a
+									local along = relA:Dot(o2.dir)
+									local perp = relA - o2.dir * along
+									if Vector3.new(perp.X, 0, perp.Z).Magnitude < 16 and along > 30 and along < o2.len then
+										road = { a = o2.a, dir = o2.dir }
+										break
+									end
 								end
 							end
-						end
-						if pendingCrash then
+							if not road then
+								local right = st.dir:Cross(Vector3.new(0, 1, 0))
+								road = { a = pa + st.dir * 240 - right * 11, dir = -st.dir }
+							end
+							CityLife.startCrash({
+								cars = { car }, extraSpot = seatPos + Vector3.new(0, 1.5, 0) + push * 3, byPlayer = true,
+								at = (pa + seatPos) / 2, dir = st.dir, road = road,
+								done = function()
+									st.wreck, st.wreckCf, st.crashBrake, st.noBrake = nil, nil, nil, nil
+									st.s = (st.s + st.len * 0.5) % st.len
+									st.v = st.spd
+								end,
+							})
 							break
 						end
-					end
-					if pendingCrash then
-						break
 					end
 				end
 			end

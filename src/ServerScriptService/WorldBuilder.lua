@@ -1309,6 +1309,16 @@ local function saudiDress(model)
 	end
 end
 
+-- people in the world never bump into players (you walk straight past them, e.g. out of the airport)
+pcall(function()
+	local PS = game:GetService("PhysicsService")
+	for _, g in ipairs({ "NPC", "Players" }) do
+		if not PS:IsCollisionGroupRegistered(g) then
+			PS:RegisterCollisionGroup(g)
+		end
+	end
+	PS:CollisionGroupSetCollidable("NPC", "Players", false)
+end)
 function WB.spawnPeople()
 	local pf = folder("People", WORLD)
 	for n, spec in ipairs(PEOPLE) do
@@ -1320,6 +1330,15 @@ function WB.spawnPeople()
 			local hrp = model:FindFirstChild("HumanoidRootPart")
 			local yOff = hum.HipHeight + hrp.Size.Y / 2
 			model.PrimaryPart = hrp
+			local function npcGroup(d)
+				if d:IsA("BasePart") then
+					d.CollisionGroup = "NPC"
+				end
+			end
+			for _, d in ipairs(model:GetDescendants()) do
+				npcGroup(d)
+			end
+			model.DescendantAdded:Connect(npcGroup)
 			if spec.path then
 				hum.WalkSpeed = rng:NextNumber(5, 8)
 				model:PivotTo(CFrame.new(spec.path[1] + V(0, yOff + 0.5, 0)))
@@ -2103,6 +2122,58 @@ WB.snackStand = snackStand
 -- drop-off road on the city side, and an apron with airliners at the gates on the other side.
 -- When you fly in, you walk down the stairs of the plane at gate A1, into the arrivals hall and out of the terminal.
 -- Agra has a small regional airport.
+-- "KNOW ABOUT ..." history boards outside each airport
+local HISTORY = {
+	home = { "SUNNY CITY", "🏙️ Our home town by the sea (a made-up city, just for this game!)", "🏠 Buy a house, a car, a jet — or even a spaceship", "🚀 The Space Center flies you all the way to the Moon", "🦁 Visit the zoo, the beach and the big Ferris wheel" },
+	spain = { "BARCELONA, SPAIN", "🏛️ The Romans founded it over 2,000 years ago, calling it Barcino", "⛪ Its famous giant basilica was started in 1882 — and is still being built!", "🏅 Barcelona hosted the Summer Olympic Games in 1992", "🗣️ People here speak Catalan as well as Spanish" },
+	usa = { "NEW YORK, USA", "🇳🇱 It began as a Dutch town called New Amsterdam, renamed New York in 1664", "🗽 The Statue of Liberty was a gift from France, opened in 1886", "🚢 About 12 million new arrivals came through Ellis Island (1892–1954)", "🌳 Central Park opened in 1858, right in the middle of the city" },
+	japan = { "TOKYO, JAPAN", "🎣 Tokyo was once a small fishing village called Edo", "👑 In 1868 it became the capital and got its name: 'Eastern Capital'", "🗼 Tokyo Tower (333 m) was finished in 1958", "🏅 Tokyo hosted the Olympic Games in 1964 and in 2021" },
+	france = { "PARIS, FRANCE", "🏝️ It began over 2,000 years ago on a small island in the River Seine", "⛪ Work on Notre-Dame cathedral started in 1163", "🗼 The Eiffel Tower was built for the World's Fair of 1889", "🖼️ The Louvre was a royal palace before it became a museum in 1793" },
+	dubai = { "DUBAI, UAE", "🦪 Dubai was once a small town of pearl divers and fishermen", "🛢️ Oil was found here in 1966 — and the city began to grow fast", "🇦🇪 The United Arab Emirates became one country in 1971", "🏙️ Today Dubai has the tallest building in the world: 828 m, opened in 2010" },
+	brazil = { "RIO DE JANEIRO, BRAZIL", "⛵ Portuguese settlers founded the city in 1565", "🏛️ Rio was the capital of Brazil until 1960", "🚡 The cable car up the big rock in the bay opened in 1912", "🗿 The giant statue with open arms on the mountain was finished in 1931" },
+	london = { "LONDON, ENGLAND", "🏛️ The Romans founded it almost 2,000 years ago, calling it Londinium", "🔥 The Great Fire of London burned much of the city in 1666", "🏰 The Tower of London was started in the 1070s", "🚇 London built the world's first underground railway in 1863" },
+	egypt = { "CAIRO, EGYPT", "🔺 The Great Pyramid is about 4,500 years old", "📏 For over 3,800 years it was the tallest building on Earth", "🦁 The Sphinx — a lion with a human head — guards the pyramids", "🌊 The Nile, flowing through Cairo, is the longest river in Africa" },
+	india = { "AGRA, INDIA", "🕌 The Taj Mahal was built of white marble between 1632 and 1653", "💛 An emperor built it in memory of his beloved wife", "🏰 Agra Fort is a huge red-stone fortress by the Yamuna river", "🌍 The Taj Mahal is a UNESCO World Heritage Site since 1983" },
+	madrid = { "MADRID, SPAIN", "👑 Madrid became the capital of Spain in 1561", "🏰 Its Royal Palace is one of the biggest palaces in Europe", "🖼️ The Prado art museum opened in 1819", "⛰️ At about 650 m high, it is one of the highest capitals in Europe" },
+	saudi = { "RIYADH, SAUDI ARABIA", "🌴 'Riyadh' means 'the gardens' — it grew around a desert oasis", "🏰 Masmak Fortress, made of mud bricks, was built around 1865", "🇸🇦 The Kingdom of Saudi Arabia was founded in 1932", "🏙️ From a small town it has grown into a city of over 7 million people" },
+}
+local function historyBoard(f, cf, info)
+	local wood, frame = C(110, 80, 50), C(60, 45, 30)
+	for _, sx in ipairs({ -10, 10 }) do
+		box(f, V(0.8, 17, 0.8), cf * CFrame.new(sx, 8.5, 0.6), frame, M.Wood)
+	end
+	box(f, V(22, 13, 0.5), cf * CFrame.new(0, 11, 0.4), frame, M.Wood)
+	local panel = box(f, V(21, 12, 0.3), cf * CFrame.new(0, 11, 0), C(245, 235, 210), M.SmoothPlastic)
+	box(f, V(23, 1.2, 2), cf * CFrame.new(0, 17.9, 0.4), wood, M.Wood) -- little roof
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Front
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 30
+	sg.Parent = panel
+	local function L(text, y, h, size, color, font)
+		local t = Instance.new("TextLabel")
+		t.BackgroundTransparency = 1
+		t.Position = UDim2.new(0.04, 0, y, 0)
+		t.Size = UDim2.new(0.92, 0, h, 0)
+		t.Text = text
+		t.TextScaled = true
+		t.TextWrapped = true
+		t.Font = font or Enum.Font.GothamMedium
+		t.TextColor3 = color or C(50, 40, 30)
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		t.Parent = sg
+		local lim = Instance.new("UITextSizeConstraint")
+		lim.MaxTextSize = size
+		lim.Parent = t
+		return t
+	end
+	local title = L("📜 KNOW ABOUT " .. info[1], 0.03, 0.15, 60, C(140, 40, 30), Enum.Font.GothamBlack)
+	title.TextXAlignment = Enum.TextXAlignment.Center
+	for i = 2, #info do
+		L(info[i], 0.2 + (i - 2) * 0.195, 0.18, 34)
+	end
+end
+
 local function airportArea(z)
 	local o = z.origin
 	local f = folder("Airport", z.folder)
@@ -2172,10 +2243,25 @@ local function airportArea(z)
 		box(f, V(1.2, H, Z2 - Z1), CFrame.new(o + V(sx * TW, H / 2, (Z1 + Z2) / 2)), C(215, 215, 220), M.Concrete)
 	end
 	-- big floating roof with an overhang over the curb, and slim columns
-	box(f, V(TW * 2 + 24, 1.6, Z2 - Z1 + 30), CFrame.new(o + V(0, H + 0.8, (Z1 + Z2) / 2 - 7)), white, M.Metal)
-	box(f, V(TW * 2 + 24, 0.3, Z2 - Z1 + 30), CFrame.new(o + V(0, H - 0.2, (Z1 + Z2) / 2 - 7)), C(225, 205, 175), M.Wood)
+	-- the roof doesn't cast a shadow, so the halls are bright like a real terminal full of daylight
+	local noShadow = { CastShadow = false }
+	box(f, V(TW * 2 + 24, 1.6, Z2 - Z1 + 30), CFrame.new(o + V(0, H + 0.8, (Z1 + Z2) / 2 - 7)), white, M.Metal, noShadow)
+	box(f, V(TW * 2 + 24, 0.3, Z2 - Z1 + 30), CFrame.new(o + V(0, H - 0.2, (Z1 + Z2) / 2 - 7)), C(235, 220, 195), M.Wood, noShadow)
 	for i = -3, 3 do
-		box(f, V(TW * 2 + 24, 0.8, 2.5), CFrame.new(o + V(0, H + 1.8, (Z1 + Z2) / 2 - 7 + i * 6)), C(210, 215, 222), M.Metal) -- roof ribs
+		box(f, V(TW * 2 + 24, 0.8, 2.5), CFrame.new(o + V(0, H + 1.8, (Z1 + Z2) / 2 - 7 + i * 6)), C(210, 215, 222), M.Metal, noShadow) -- roof ribs
+	end
+	-- rows of bright ceiling lights over the halls
+	for x = -TW + 15, TW - 15, 30 do
+		for _, zz in ipairs({ Z1 + 12, Z1 + 30 }) do
+			local lp = box(f, V(16, 0.3, 3), CFrame.new(o + V(x, H - 0.5, zz)), C(255, 250, 235), M.Neon, { CanCollide = false, CastShadow = false })
+			local sl = Instance.new("SurfaceLight")
+			sl.Face = Enum.NormalId.Bottom
+			sl.Range = H + 6
+			sl.Angle = 120
+			sl.Brightness = 1.6
+			sl.Color = C(255, 245, 225)
+			sl.Parent = lp
+		end
 	end
 	for x = -TW + 10, TW - 10, 30 do
 		if math.abs(x - exitX) > 9 and math.abs(x) > 9 then
@@ -2328,7 +2414,6 @@ local function airportArea(z)
 		},
 	}
 	-- other passengers getting off too
-	addPerson({ zone = z.id, path = { o + V(arrX, 0, Z2 + 8), o + V(arrX, 0, Z2 - 6), o + V(exitX, 0, Z1 + 12), o + V(exitX, 0, 140), o + V(exitX, 0, Z1 + 12), o + V(arrX, 0, Z2 - 6) }, minY = o.Y - 20 })
 	addPerson({ zone = z.id, path = { o + V(-6, 0, 140), o + V(4, 0, Z1 + 14), o + V(60, 0, Z2 - 24), o + V(4, 0, Z1 + 14) }, minY = o.Y - 20 })
 	addPerson({ zone = z.id, cf = CFrame.lookAt(o + V(30, 0, Z2 - 22), o + V(30, 0, Z2 - 18)) })
 
@@ -2344,6 +2429,11 @@ local function airportArea(z)
 		sign(f, "WELCOME TO " .. string.upper(z.short) .. " " .. (z.emoji or ""), CFrame.new(o + V(exitX - 2, 12, 128)) * CFrame.Angles(0, math.pi, 0), V(40, 7, 1.2), wc[1], wc[2])
 		box(f, V(1.5, 12, 1.5), CFrame.new(o + V(exitX - 23, 6, 128)), C(70, 70, 75), M.Metal)
 		box(f, V(1.5, 12, 1.5), CFrame.new(o + V(exitX + 19, 6, 128)), C(70, 70, 75), M.Metal)
+	end
+	if HISTORY[z.id] then
+		-- just outside the arrivals door, turned towards you as you come out
+		local bp = o + V(exitX + 38, 0, 129) -- next to the WELCOME sign
+		historyBoard(f, CFrame.lookAt(bp, bp + V(0, 0, 1)), HISTORY[z.id])
 	end
 	z.airport = kiosk.Position
 	z.spawn = CFrame.lookAt(o + V(exitX, 4, 138), o + V(exitX, 4, 120))
@@ -4291,14 +4381,21 @@ end
 -- STADIUM (used by Barcelona and Madrid): pitch, bowl, roof, crowd and a live match
 ------------------------------------------------------------------
 local MATCHES = {}
+-- plain clothes for the fans not in team shirts (no bright random colours: a real crowd looks calm from afar)
+local CROWD_PLAIN = { C(240, 240, 240), C(35, 35, 40), C(70, 75, 90), C(130, 135, 145), C(60, 80, 120), C(200, 200, 205) }
 local function stadium(z, c, opts)
 	local f = folder(opts.name, z.folder)
 	local PW, PL = 90, 140
 	local white = Color3.new(1, 1, 1)
 	local mf = folder("Match", f)
+	-- mowing pattern in two directions (a checkerboard of light and dark grass, like a real pitch)
+	local cols = 6
+	local cw = (PW + 16) / cols
 	for i = 0, 19 do
-		local col = (i % 2 == 0) and C(56, 128, 50) or C(70, 148, 60)
-		box(f, V(PW + 16, 0.4, PL / 20), CFrame.new(c + V(0, 0.2, -PL / 2 + PL / 40 + i * PL / 20)), col, M.Grass)
+		for j = 0, cols - 1 do
+			local col = (i + j) % 2 == 0 and C(80, 152, 60) or C(58, 126, 47)
+			box(f, V(cw, 0.4, PL / 20), CFrame.new(c + V(-(PW + 16) / 2 + cw / 2 + j * cw, 0.2, -PL / 2 + PL / 40 + i * PL / 20)), col, M.Grass)
+		end
 	end
 	for _, sx in ipairs({ -1, 1 }) do
 		box(f, V(5, 0.42, PL + 30), CFrame.new(c + V(sx * 50.5, 0.21, 0)), C(130, 70, 62), M.Concrete) -- touchline track
@@ -4373,18 +4470,49 @@ local function stadium(z, c, opts)
 			end
 		end
 	end
+	-- stairway aisles cut through the rows every ~24 studs (grey concrete steps, no fans)
+	local AISLE = 24
+	local function isAisle(len, x)
+		return len > 30 and math.abs(((x + len / 2) % AISLE) - AISLE / 2) < 1.4
+	end
 	for k = 0, ROWS - 1 do
 		local h = rowH(k)
 		local col = seatCol(k)
 		ring(k * RD + RD / 2, RD / 2, function(len, cf)
 			box(f, V(len, h, RD), cf * CFrame.new(0, h / 2, 0), col, SMOOTH)
+			if len > 30 then
+				for x = -len / 2 + AISLE / 2, len / 2, AISLE do
+					box(f, V(2.6, h + 0.06, RD + 0.04), cf * CFrame.new(x, h / 2 + 0.03, 0), C(150, 150, 152), M.Concrete)
+				end
+			end
 		end, gap)
 	end
 	-- tier fronts (white balcony edge) + pitch-side LED boards
+	local ADS = { "DREAMLIFE ⚽ PLAY FAIR", "WORLD HOPPER AIRWAYS ✈", "SUNNY COLA 🥤", opts.sign, "GOLDEN BOOTS 👟", "RESPECT • ⚽ • FRIENDSHIP" }
+	local adN = 0
 	for _, k in ipairs({ 8, 15 }) do
 		local h = rowH(k)
 		ring(k * RD - 0.2, 0.2, function(len, cf)
-			box(f, V(len, 0.8, 0.5), cf * CFrame.new(0, h - 0.6, 0), C(240, 240, 240), M.Metal)
+			local band = box(f, V(len, 2.2, 0.6), cf * CFrame.new(0, h - 1.4, 0), C(14, 24, 60), M.SmoothPlastic)
+			box(f, V(len, 0.3, 0.7), cf * CFrame.new(0, h - 0.15, 0), C(235, 235, 235), M.Metal)
+			if len > 14 then
+				adN += 1
+				for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+					local sg = Instance.new("SurfaceGui")
+					sg.Face = face
+					sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+					sg.PixelsPerStud = 14
+					local t = Instance.new("TextLabel")
+					t.Size = UDim2.fromScale(1, 1)
+					t.BackgroundTransparency = 1
+					t.Text = string.rep(ADS[(adN % #ADS) + 1] .. "     ", math.max(1, math.floor(len / 40)))
+					t.TextScaled = true
+					t.Font = Enum.Font.GothamBold
+					t.TextColor3 = C(240, 240, 250)
+					t.Parent = sg
+					sg.Parent = band
+				end
+			end
 		end, gap)
 	end
 	ring(-1, 0.3, function(len, cf)
@@ -4422,6 +4550,10 @@ local function stadium(z, c, opts)
 	local roofIn = 24
 	ring((roofIn + FD) / 2, (FD - roofIn) / 2, function(len, cf)
 		box(f, V(len, 1.2, FD - roofIn + 1), cf * CFrame.new(0, FH + 0.6, 0), opts.roof, M.Metal)
+		box(f, V(len, 0.3, FD - roofIn + 1), cf * CFrame.new(0, FH - 0.1, 0), C(70, 74, 82), M.Metal) -- dark underside
+		for x = -len / 2 + 4, len / 2 - 2, 9 do
+			box(f, V(0.7, 2.6, FD - roofIn), cf * CFrame.new(x, FH - 1.4, 0), C(55, 58, 66), M.Metal, { CastShadow = false }) -- trusses
+		end
 	end)
 	ring(roofIn, 0.3, function(len, cf)
 		box(f, V(len, 0.8, 0.8), cf * CFrame.new(0, FH - 0.2, 0), C(255, 255, 235), M.Neon)
@@ -4465,15 +4597,16 @@ local function stadium(z, c, opts)
 				local base = cf * CFrame.new(-len / 2 + (i + 0.5) * len / n, h, 0)
 				local lp = base.Position - c
 				local vip = lp.X < -hx and math.abs(lp.Z) < 24 and k >= 2 and k <= 4
-				if not vip and rng:NextNumber() < 0.6 then
+				local aisle = isAisle(len, -len / 2 + (i + 0.5) * len / n)
+				if not vip and not aisle and rng:NextNumber() < 0.82 then
 					local skin = pick(SKINS)
-					local shirt = rng:NextNumber() < 0.65 and pick(opts.fans) or pick(SHIRTS)
+					local shirt = rng:NextNumber() < 0.75 and pick(opts.fans) or pick(CROWD_PLAIN)
 					local nc = { CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }
 					local r = rng:NextNumber()
 					local tall = rng:NextNumber(0.9, 1.1)
 					box(crowd, V(1.25, 1.5 * tall, 0.8), base * CFrame.new(0, 0.95, 0), shirt, M.Fabric, nc)
 					ball(crowd, 0.95, (base * CFrame.new(0, 1.75 + 0.75 * tall, 0)).Position, skin, SMOOTH, nc)
-					if rng:NextNumber() < 0.5 then -- hair / cap
+					if rng:NextNumber() < 0.2 then -- hair / cap
 						box(crowd, V(0.9, 0.3, 0.9), base * CFrame.new(0, 2.1 + 0.75 * tall, 0.05), rng:NextNumber() < 0.3 and pick(opts.fans) or pick(HAIRC), SMOOTH, nc)
 					end
 					if r < 0.22 then -- arms up, cheering
@@ -8368,30 +8501,265 @@ end
 
 ---------------- SPACE: Moon ----------------
 -- realistic Earth hanging in the black sky: oceans, continents, clouds, ice caps and a thin blue glow
-local function earth(parent, pos, d)
+-- EARTH seen from the Moon: deep blue oceans, recognisable continents (the Atlantic side faces you),
+-- polar ice, swirling clouds, a thin glowing atmosphere and a dark night side
+local function earth(parent, pos, d, viewer)
 	local r = d / 2
-	local nc = { CanCollide = false, CanQuery = false, CastShadow = false }
-	ball(parent, d, pos, C(22, 70, 160), SMOOTH, nc)
-	local lands = {
-		{ V(0.55, 0.35, 0.75), 0.42, C(70, 120, 50) }, { V(0.25, -0.25, 0.93), 0.38, C(150, 125, 75) },
-		{ V(-0.45, 0.45, 0.77), 0.36, C(85, 125, 55) }, { V(-0.6, -0.3, 0.74), 0.3, C(110, 130, 60) },
-		{ V(0.85, 0.05, 0.5), 0.28, C(170, 140, 90) }, { V(0.05, 0.62, 0.78), 0.24, C(95, 130, 60) },
+	local nc = { CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }
+	local basis = CFrame.lookAt(pos, viewer or (pos + V(0, 0, 1)))
+	local function dirAt(lat, lon)
+		local la, lo = math.rad(lat), math.rad(lon)
+		return basis:VectorToWorldSpace(V(math.cos(la) * math.sin(lo), math.sin(la), -math.cos(la) * math.cos(lo)))
+	end
+	-- a flat oval patch lying on the surface (w, h in degrees)
+	local function patch(lat, lon, w, h, color, mat, lift, trans)
+		local dir = dirAt(lat, lon)
+		local up = dirAt(lat + 1, lon) - dir
+		local sz = V(r * math.rad(w), r * math.rad(h), d * 0.02)
+		local cf = CFrame.lookAt(pos + dir * (r + (lift or 0)), pos + dir * (r + 10), up)
+		local p = box(parent, sz, cf, color, mat or SMOOTH, nc)
+		if trans then
+			p.Transparency = trans
+		end
+		local m = Instance.new("SpecialMesh")
+		m.MeshType = Enum.MeshType.Sphere
+		m.Parent = p
+		return p
+	end
+	ball(parent, d, pos, C(18, 62, 150), SMOOTH, nc)
+	ball(parent, d * 0.995, pos, C(10, 40, 110), SMOOTH, nc)
+	local green, green2, dry, sandC, ice = C(62, 112, 48), C(84, 128, 58), C(140, 125, 70), C(196, 165, 112), C(240, 245, 255)
+	-- longitude is counted from the middle of the Atlantic (real longitude + 25)
+	local L = {
+		-- Africa
+		{ 22, 18, 52, 24, sandC }, { 8, 22, 40, 24, green2 }, { -6, 42, 28, 26, green }, { -22, 50, 22, 20, dry }, { 30, 25, 40, 10, sandC },
+		-- Arabia
+		{ 23, 70, 20, 14, sandC },
+		-- Europe
+		{ 48, 35, 34, 14, green2 }, { 60, 45, 20, 14, green }, { 40, 20, 14, 8, green2 }, { 54, 22, 6, 8, green }, -- the islands
+		-- South America
+		{ -6, -35, 34, 30, green }, { -22, -30, 24, 22, green2 }, { -38, -40, 12, 18, dry }, { -50, -45, 6, 10, dry }, { 6, -45, 18, 12, green },
+		-- North America
+		{ 40, -70, 34, 22, green2 }, { 52, -75, 44, 18, green }, { 30, -78, 14, 10, dry }, { 20, -72, 10, 10, green }, { 62, -95, 36, 14, C(120, 135, 100) },
+		-- Greenland, the poles
+		{ 72, -15, 22, 12, ice },
 	}
-	for _, l in ipairs(lands) do
-		local dir = l[1].Unit
-		local ld = d * l[2]
-		local p = ball(parent, ld, pos + dir * (r - ld * 0.38), l[3], M.Grass, nc)
-		p.Size = V(ld, ld, ld)
+	for _, l in ipairs(L) do
+		patch(l[1], l[2], l[3], l[4], l[5], M.SmoothPlastic, d * 0.002)
 	end
-	for _, s in ipairs({ 1, -1 }) do
-		ball(parent, d * 0.42, pos + V(0, s * (r - d * 0.15), 0), C(245, 248, 255), SMOOTH, nc)
+	ball(parent, d * 0.42, pos + basis.UpVector * (r - d * 0.16), ice, SMOOTH, nc)
+	ball(parent, d * 0.5, pos - basis.UpVector * (r - d * 0.2), ice, SMOOTH, nc)
+	-- clouds: long swirls and storm spirals
+	for i = 1, 22 do
+		local lat = rng:NextNumber(-60, 60)
+		local lon = rng:NextNumber(-75, 75)
+		local p = patch(lat, lon, rng:NextNumber(14, 40), rng:NextNumber(3, 7), C(255, 255, 255), SMOOTH, d * 0.012, rng:NextNumber(0.15, 0.4))
+		p.CFrame = p.CFrame * CFrame.Angles(0, 0, math.rad(rng:NextNumber(-25, 25)))
+		if i % 6 == 0 then
+			patch(lat + 4, lon + 3, 10, 10, C(250, 250, 255), SMOOTH, d * 0.014, 0.3)
+		end
 	end
-	for i = 1, 9 do
-		local dir = V(rng:NextNumber(-1, 1), rng:NextNumber(-0.7, 0.7), rng:NextNumber(0.2, 1)).Unit
-		local cd = d * rng:NextNumber(0.14, 0.26)
-		ball(parent, cd, pos + dir * (r - cd * 0.36), C(255, 255, 255), SMOOTH, { CanCollide = false, CanQuery = false, CastShadow = false, Transparency = 0.25 })
+	-- the atmosphere: a thin blue glow round the edge
+	ball(parent, d * 1.025, pos, C(120, 180, 255), M.Glass, { CanCollide = false, CanQuery = false, CastShadow = false, Transparency = 0.8 })
+	ball(parent, d * 1.07, pos, C(110, 170, 255), M.ForceField, { CanCollide = false, CanQuery = false, CastShadow = false, Transparency = 0.55 })
+	-- night side: a dark shell pushed to one side (the part sticking out disappears against black space)
+	ball(parent, d * 1.03, pos - basis.RightVector * d * 0.42, C(0, 0, 4), SMOOTH, { CanCollide = false, CanQuery = false, CastShadow = false, Transparency = 0.12 })
+	-- city lights on the night side's edge
+	for _ = 1, 14 do
+		local p = patch(rng:NextNumber(20, 55), rng:NextNumber(-80, -60), 1.4, 1.4, C(255, 210, 120), M.Neon, d * 0.03)
+		p.Transparency = 0.2
 	end
-	ball(parent, d * 1.06, pos, C(120, 180, 255), M.ForceField, { CanCollide = false, CanQuery = false, CastShadow = false, Transparency = 0.3 })
+end
+
+------------------------------------------------------------------
+-- PLANETS 🔴🪐: Mars Base and the Jupiter Orbit Station (inside the space zone, reached by rocket from the Moon)
+------------------------------------------------------------------
+WB.planets = {}
+local function planetKiosk(f, pos, text, sub, arg, color)
+	local k = box(f, V(7, 5, 3), CFrame.new(pos), C(40, 40, 60), M.Metal)
+	box(f, V(6, 1.2, 0.3), CFrame.new(pos + V(0, 2.2, -1.6)), color, M.Neon)
+	label(k, text, 6, color, 16, 3)
+	prompt(k, text, sub, "planetTrip", arg, 0.3)
+	return k
+end
+
+-- rust-red Mars: dunes, rocks, craters, a giant volcano, a base with domes, solar panels and a rover
+local function buildMars(z, f, M0)
+	local rust, rust2, dark = C(178, 92, 56), C(160, 80, 48), C(110, 55, 38)
+	local nc = { CanCollide = false }
+	box(f, V(1000, 8, 1000), CFrame.new(M0 + V(0, -4, 0)), rust, M.Sand)
+	for _, w in ipairs({ { V(1000, 80, 2), V(0, 40, 500) }, { V(1000, 80, 2), V(0, 40, -500) }, { V(2, 80, 1000), V(500, 40, 0) }, { V(2, 80, 1000), V(-500, 40, 0) } }) do
+		box(f, w[1], CFrame.new(M0 + w[2]), rust, SMOOTH, { Transparency = 1, Name = "MarsEdge" })
+	end
+	local function clear(x, zz)
+		return math.abs(x) > 70 or math.abs(zz) > 90
+	end
+	-- dunes (soft, you can walk through them)
+	for _ = 1, 45 do
+		local x, zz = rng:NextNumber(-470, 470), rng:NextNumber(-470, 470)
+		if clear(x, zz) then
+			local p = box(f, V(rng:NextNumber(40, 90), rng:NextNumber(6, 14), rng:NextNumber(20, 40)), CFrame.new(M0 + V(x, 0, zz)) * CFrame.Angles(0, rng:NextNumber(0, 3), 0), rust:Lerp(C(200, 120, 80), rng:NextNumber(0, 0.4)), M.Sand, nc)
+			local m = Instance.new("SpecialMesh")
+			m.MeshType = Enum.MeshType.Sphere
+			m.Parent = p
+		end
+	end
+	-- rocks
+	for _ = 1, 160 do
+		local x, zz = rng:NextNumber(-480, 480), rng:NextNumber(-480, 480)
+		if clear(x, zz) then
+			local sz = rng:NextNumber(0.8, 6)
+			box(f, V(sz * 1.3, sz * 0.8, sz), CFrame.new(M0 + V(x, sz * 0.25, zz)) * CFrame.Angles(rng:NextNumber(-0.4, 0.4), rng:NextNumber(0, 3), rng:NextNumber(-0.4, 0.4)), pick({ dark, C(130, 65, 42), C(95, 50, 35) }), M.Basalt)
+		end
+	end
+	-- craters: raised rims of red rock around a darker floor
+	for _, cr in ipairs({ { -260, -180, 40 }, { 300, 260, 28 }, { -320, 280, 22 }, { 180, -120, 18 } }) do
+		local c, r = M0 + V(cr[1], 0, cr[2]), cr[3]
+		vcyl(f, 0.3, r * 2, c + V(0, 0.1, 0), rust2:Lerp(C(0, 0, 0), 0.25), M.Sand, nc)
+		for k = 0, 19 do
+			local a = k / 20 * math.pi * 2
+			box(f, V(r * 0.36, r * 0.18, r * 0.2), CFrame.new(c + V(math.cos(a) * r, r * 0.05, math.sin(a) * r)) * CFrame.Angles(0, -a, math.rad(-12)), rust2, M.Sand)
+		end
+	end
+	-- a giant volcano on the horizon
+	cone(f, M0 + V(260, 0, -330), 300, 150, 14, C(150, 76, 48), C(120, 60, 40))
+	vcyl(f, 2, 40, M0 + V(260, 150, -330), C(70, 35, 25), M.Basalt)
+	-- MARS BASE: habitat domes, tunnels, solar panels, antenna, rover, rocket
+	local white, metal = C(235, 235, 235), C(170, 172, 178)
+	local domes = { V(-36, 0, -10), V(0, 0, -30), V(36, 0, -10) }
+	for _, dp in ipairs(domes) do
+		local c = M0 + dp
+		ball(f, 26, c, white, SMOOTH)
+		vcyl(f, 2, 27, c + V(0, 1, 0), metal, M.Metal)
+		for k = 0, 5 do
+			local a = math.rad(k * 60)
+			box(f, V(3, 2, 0.4), CFrame.lookAt(c + V(math.cos(a) * 12.6, 6, math.sin(a) * 12.6), c + V(0, 6, 0)), C(40, 70, 110), M.Glass, nc)
+		end
+	end
+	for i = 1, #domes - 1 do
+		local a, b = M0 + domes[i] + V(0, 4, 0), M0 + domes[i + 1] + V(0, 4, 0)
+		local tube = box(f, V(6, 6, (b - a).Magnitude - 20), CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.rad(90), 0), C(220, 220, 220), M.Metal)
+		tube.Shape = Enum.PartType.Cylinder
+	end
+	sign(f, "🔴 MARS BASE RED ROCK", CFrame.new(M0 + V(0, 18, -16)) * CFrame.Angles(0, math.pi, 0), V(30, 4, 0.6), C(30, 30, 40), C(255, 140, 90))
+	for k = 0, 5 do
+		local p = M0 + V(-90 + k * 14, 0, 30)
+		box(f, V(0.6, 4, 0.6), CFrame.new(p + V(0, 2, 0)), metal, M.Metal)
+		box(f, V(12, 0.3, 7), CFrame.new(p + V(0, 4.2, 0)) * CFrame.Angles(math.rad(25), 0, 0), C(25, 40, 90), M.Glass)
+	end
+	vcyl(f, 26, 0.6, M0 + V(70, 13, -30), metal, M.Metal)
+	local dish = ball(f, 9, M0 + V(70, 26, -30), white, M.Metal)
+	dish.Shape = Enum.PartType.Cylinder
+	dish.Size = V(1, 9, 9)
+	dish.CFrame = CFrame.new(dish.Position) * CFrame.Angles(0, 0, math.rad(60))
+	-- the rover (six wheels, camera mast)
+	local rp = M0 + V(34, 0, 24)
+	box(f, V(7, 2.4, 10), CFrame.new(rp + V(0, 3.4, 0)), white, M.Metal)
+	box(f, V(7.4, 0.4, 10.4), CFrame.new(rp + V(0, 4.8, 0)), C(25, 40, 90), M.Glass)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, zz in ipairs({ -4, 0, 4 }) do
+			local w = box(f, V(1.2, 2.6, 2.6), CFrame.new(rp + V(sx * 4.2, 1.3, zz)), C(40, 40, 42), M.Metal)
+			w.Shape = Enum.PartType.Cylinder
+		end
+	end
+	vcyl(f, 4, 0.4, rp + V(2, 7, -3.5), metal, M.Metal)
+	box(f, V(1.6, 1, 1.2), CFrame.new(rp + V(2, 9.3, -3.5)), white, M.Metal)
+	rocket(f, M0 + V(0, 0, 92), 0.8)
+	box(f, V(30, 0.3, 30), CFrame.new(M0 + V(0, 0.15, 92)), C(90, 90, 95), M.DiamondPlate)
+	-- the two little moons of Mars in the sky
+	ball(f, 30, M0 + V(-400, 500, -900), C(120, 100, 85), M.Basalt, nc)
+	ball(f, 16, M0 + V(600, 650, -700), C(140, 120, 100), M.Basalt, nc)
+	-- low-gravity jump pads
+	for _, jp in ipairs({ V(-20, 0, 60), V(30, 0, 70) }) do
+		local pad = vcyl(f, 0.6, 8, M0 + jp + V(0, 0.3, 0), C(255, 150, 80), M.Neon)
+		pad.Name = "JumpPad"
+		pad:SetAttribute("Boost", 110)
+	end
+	planetKiosk(f, M0 + V(-14, 2.5, 62), "Fly back to the Moon 🌙", "Rocket", "moon", C(190, 200, 255))
+	planetKiosk(f, M0 + V(14, 2.5, 62), "Fly to Jupiter 🪐", "Orbit station", "jupiter", C(255, 200, 140))
+	local guide = WB.npc(f, "Astronaut Kai", CFrame.new(M0 + V(-26, 0, 50)) * CFrame.Angles(0, math.rad(180), 0), {
+		shirt = Color3.new(1, 1, 1), pants = Color3.new(1, 1, 1), skin = Color3.new(1, 1, 1),
+	})
+	label(guide.PrimaryPart, "🔴 Welcome to MARS!\nThe red planet — its dust is rusty iron.\nGravity is only 38% of Earth's: jump high!", 6.5, C(255, 190, 150), 24, 4.5)
+	WB.planets.mars = { spawn = CFrame.lookAt(M0 + V(0, 5, 48), M0 + V(0, 5, 0)), center = M0, name = "Mars", emoji = "🔴" }
+end
+
+-- Jupiter, the giant: banded clouds and the Great Red Spot, seen from a station in orbit
+local function buildJupiter(z, f, J)
+	local nc = { CanCollide = false, CanQuery = false, CastShadow = false }
+	local JP, R = J + V(0, 120, -1350), 560
+	local bands = { C(236, 222, 196), C(208, 172, 132), C(232, 214, 184), C(170, 118, 80), C(225, 195, 155), C(196, 140, 96), C(240, 230, 210), C(185, 130, 88) }
+	local n = 56
+	for i = 0, n - 1 do
+		local h = 2 * R / n
+		local yc = -R + (i + 0.5) * h
+		local dia = 2 * math.sqrt(math.max(R * R - yc * yc, 1))
+		local lat = math.abs(yc) / R
+		local col = lat > 0.85 and C(150, 140, 130) or bands[(math.floor(i / 3) % #bands) + 1]
+		vcyl(f, h + 0.4, dia, JP + V(0, yc, 0), col, SMOOTH, nc)
+	end
+	-- the Great Red Spot (a storm bigger than the whole Earth!)
+	local toSt = (J - JP) * V(1, 0, 1)
+	toSt = toSt.Unit
+	local la = math.rad(-22)
+	local sp = JP + V(0, R * math.sin(la), 0) + toSt * R * math.cos(la) * 0.995
+	local spot = box(f, V(130, 66, 24), CFrame.lookAt(sp, sp + (sp - JP)), C(196, 96, 62), SMOOTH, nc)
+	local m = Instance.new("SpecialMesh")
+	m.MeshType = Enum.MeshType.Sphere
+	m.Parent = spot
+	-- some of its moons
+	ball(f, 44, JP + V(900, 260, 500), C(225, 200, 90), SMOOTH, nc) -- Io, the volcano moon
+	ball(f, 38, JP + V(-950, -80, 650), C(220, 210, 190), SMOOTH, nc) -- Europa, the ice moon
+	ball(f, 60, JP + V(-500, 420, 900), C(150, 135, 120), SMOOTH, nc) -- Ganymede, the biggest moon
+	-- THE STATION: round deck with glass walls, telescope, benches and info
+	local metal, white = C(170, 175, 182), C(235, 236, 240)
+	vcyl(f, 4, 130, J + V(0, -2, 0), C(90, 95, 102), M.DiamondPlate)
+	vcyl(f, 1, 120, J + V(0, 0.4, 0), C(60, 64, 70), M.Metal, nc)
+	for i = 0, 35 do
+		local a = math.rad(i * 10)
+		local p = J + V(math.cos(a) * 64, 7, math.sin(a) * 64)
+		box(f, V(0.6, 14, 11.6), CFrame.lookAt(p, J + V(0, 7, 0)) * CFrame.Angles(0, math.rad(90), 0), C(170, 210, 240), M.Glass, { Transparency = 0.75 })
+		box(f, V(0.8, 0.6, 11.6), CFrame.lookAt(p + V(0, 7, 0), J + V(0, 14, 0)) * CFrame.Angles(0, math.rad(90), 0), metal, M.Metal)
+	end
+	-- underside, solar wings and antenna so it looks like a real space station from outside
+	vcyl(f, 20, 40, J + V(0, -14, 0), metal, M.Metal)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(90, 1, 26), CFrame.new(J + V(sx * 115, -10, 0)), C(25, 40, 90), M.Glass)
+		box(f, V(52, 2, 2), CFrame.new(J + V(sx * 80, -10, 0)), metal, M.Metal)
+	end
+	-- the big telescope pointed at Jupiter
+	local tp = J + V(0, 0, -40)
+	vcyl(f, 6, 3, tp + V(0, 3, 0), metal, M.Metal)
+	local tube = box(f, V(16, 4, 4), CFrame.lookAt(tp + V(0, 8, 0), JP) * CFrame.Angles(0, math.rad(90), 0), white, M.Metal)
+	tube.Shape = Enum.PartType.Cylinder
+	for k = -2, 2 do
+		local bp = J + V(k * 12, 0, -20)
+		box(f, V(8, 1, 3), CFrame.new(bp + V(0, 2, 0)), C(60, 90, 140), M.Fabric)
+		box(f, V(8, 3, 0.6), CFrame.new(bp + V(0, 3.5, 1.5)), C(60, 90, 140), M.Fabric)
+	end
+	local info, t = sign(f, "🪐 JUPITER — the biggest planet\n• 11 Earths would fit across it\n• The Great Red Spot is a storm bigger than Earth\n• A day on Jupiter lasts only about 10 hours\n• It has 95 known moons!", CFrame.new(J + V(30, 6, -10)) * CFrame.Angles(0, math.rad(200), 0), V(22, 10, 0.5), C(20, 22, 35), C(255, 225, 170))
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	info.CanCollide = false
+	planetKiosk(f, J + V(-14, 2.5, 30), "Fly back to the Moon 🌙", "Rocket", "moon", C(190, 200, 255))
+	planetKiosk(f, J + V(14, 2.5, 30), "Fly to Mars 🔴", "Mars Base", "mars", C(255, 150, 110))
+	local guide = WB.npc(f, "Astronaut Mira", CFrame.new(J + V(-24, 0, 14)) * CFrame.Angles(0, math.rad(180), 0), {
+		shirt = Color3.new(1, 1, 1), pants = Color3.new(1, 1, 1), skin = Color3.new(1, 1, 1),
+	})
+	label(guide.PrimaryPart, "🪐 JUPITER ORBIT STATION\nNobody can land on Jupiter — it's a ball of gas!\nEnjoy the view from up here.", 6.5, C(255, 220, 170), 24, 4.5)
+	WB.planets.jupiter = { spawn = CFrame.lookAt(J + V(0, 5, 22), J + V(0, 5, -30)), center = J, name = "Jupiter Orbit Station", emoji = "🪐" }
+end
+
+local function buildPlanets(z)
+	local o = z.origin
+	local f = folder("Planets", z.folder)
+	WB.planets.moon = { spawn = z.spawn, center = o, name = "the Moon", emoji = "🌙" }
+	buildMars(z, folder("Mars", f), o + V(5200, 0, 0))
+	buildJupiter(z, folder("Jupiter", f), o + V(-5200, 200, 0))
+	workspace:SetAttribute("MarsCenter", o + V(5200, 0, 0))
+	workspace:SetAttribute("JupiterCenter", o + V(-5200, 200, 0))
+	-- rockets to the planets, next to the Earth rocket on the Moon
+	planetKiosk(f, o + V(-14, 2.5, 66), "Fly to Mars 🔴", "Mars Base", "mars", C(255, 150, 110))
+	planetKiosk(f, o + V(14, 2.5, 66), "Fly to Jupiter 🪐", "Orbit station", "jupiter", C(255, 200, 140))
 end
 
 -- lunar lander (made-up design): gold-foil descent stage on four legs, angular crew cabin on top
@@ -8512,7 +8880,7 @@ local function buildMoon(z)
 	end
 
 	-- EARTH far away in the black sky
-	earth(f, o + V(300, 330, -700), 190)
+	earth(f, o + V(300, 330, -700), 190, o + V(0, 6, 48))
 
 	-- MOON BASE: white habitat modules joined by tunnels, solar arrays and a dish
 	local white, panel = C(238, 238, 240), C(25, 40, 90)
@@ -8617,6 +8985,11 @@ local function buildMoon(z)
 
 	-- snack counter
 	snackStand(f, o + V(44, 0, 62), o + V(20, 0, 48), "space")
+	-- Mars and Jupiter
+	local ok, err = pcall(buildPlanets, z)
+	if not ok then
+		warn("[WorldBuilder] planets failed: " .. tostring(err))
+	end
 end
 
 ------------------------------------------------------------------

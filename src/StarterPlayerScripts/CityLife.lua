@@ -620,10 +620,17 @@ function CL.startCrash(info)
 	thud.PlaybackSpeed = 0.5
 	thud:Play()
 	-- smoke from both cars straight away, fire a moment later
+	local spots = {}
 	for i, car in ipairs(info.cars) do
 		local cf = car:GetPivot()
 		local spot = i == 1 and cf * CFrame.new(0, 2.5, 4) or cf * CFrame.new(0, 2.5, -4) -- back of the front car, bonnet of the one behind
-		local p = fxPart(spot.Position)
+		table.insert(spots, spot.Position)
+	end
+	if info.extraSpot then
+		table.insert(spots, info.extraSpot) -- where your own car hit it
+	end
+	for _, spotPos in ipairs(spots) do
+		local p = fxPart(spotPos)
 		p.Parent = folder
 		local smoke = Instance.new("Smoke")
 		smoke.Color = C(60, 60, 62)
@@ -645,7 +652,7 @@ function CL.startCrash(info)
 		light.Parent = p
 		table.insert(c.lights, light)
 	end
-	toast("💥 CRASH! Two cars hit each other — 🚒 fire truck and 🚓 police are on the way!", C(255, 200, 120))
+	toast(info.byPlayer and "💥 CRASH! You hit a car — 🚒 fire truck and 🚓 police are on the way!" or "💥 CRASH! Two cars hit each other — 🚒 fire truck and 🚓 police are on the way!", C(255, 200, 120))
 	return true
 end
 
@@ -873,27 +880,30 @@ function CL.arrival(info, Action)
 	local cr = Instance.new("UICorner")
 	cr.CornerRadius = UDim.new(0, 10)
 	cr.Parent = skip
-	local function finish()
+	local function finish(walked)
 		if done then
 			return
 		end
 		done = true
 		CAS:UnbindAction("ArrivalSkip")
-		local fade = Instance.new("Frame")
-		fade.Size = UDim2.fromScale(1, 1)
-		fade.BackgroundColor3 = Color3.new(0, 0, 0)
-		fade.BackgroundTransparency = 1
-		fade.ZIndex = 45
-		fade.Parent = holder
-		TweenService:Create(fade, TweenInfo.new(0.5), { BackgroundTransparency = 0 }):Play()
-		task.wait(0.55)
+		if not walked then
+			-- skipped: a quick fade while you're moved outside
+			local fade = Instance.new("Frame")
+			fade.Size = UDim2.fromScale(1, 1)
+			fade.BackgroundColor3 = Color3.new(0, 0, 0)
+			fade.BackgroundTransparency = 1
+			fade.ZIndex = 45
+			fade.Parent = holder
+			TweenService:Create(fade, TweenInfo.new(0.5), { BackgroundTransparency = 0 }):Play()
+			task.wait(0.55)
+		end
 		local ch = player.Character
 		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
 		if hum then
 			hum:Move(Vector3.zero) -- stops the walk (cancels MoveTo)
 		end
-		Action:FireServer("arrivalDone")
-		task.wait(0.6)
+		Action:FireServer("arrivalDone", walked == true)
+		task.wait(walked and 0.1 or 0.6)
 		pcall(function()
 			if controls then
 				controls:Enable()
@@ -959,7 +969,7 @@ function CL.arrival(info, Action)
 				task.wait(0.25)
 			end
 		end
-		finish()
+		finish(true)
 	end)
 end
 

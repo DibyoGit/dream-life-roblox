@@ -457,9 +457,52 @@ local function getRoot(plr)
 end
 
 local finishArrival
+-- 👨‍🚀 astronaut mode: everyone in space wears a helmet with a gold visor and a life-support backpack
+local function spaceGear(plr, on)
+	local char = plr.Character
+	if not char then
+		return
+	end
+	local old = char:FindFirstChild("SpaceGear")
+	if old then
+		old:Destroy()
+	end
+	local head = char:FindFirstChild("Head")
+	local torso = char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso")
+	if not (on and head and torso) then
+		return
+	end
+	local gear = Instance.new("Folder")
+	gear.Name = "SpaceGear"
+	local function part(parentPart, size, offset, color, mat, shape, trans)
+		local p = Instance.new("Part")
+		p.Size = size
+		p.Color = color
+		p.Material = mat
+		p.Shape = shape or Enum.PartType.Block
+		p.Transparency = trans or 0
+		p.CanCollide, p.CanQuery, p.CanTouch, p.Massless = false, false, false, true
+		p.CFrame = parentPart.CFrame * offset
+		local w = Instance.new("WeldConstraint")
+		w.Part0, w.Part1 = parentPart, p
+		w.Parent = p
+		p.Parent = gear
+		return p
+	end
+	part(head, Vector3.new(2.7, 2.7, 2.7), CFrame.new(0, 0.15, 0), Color3.fromRGB(245, 245, 248), Enum.Material.SmoothPlastic, Enum.PartType.Ball, 0.55)
+	part(head, Vector3.new(1.9, 1.3, 0.3), CFrame.new(0, 0.15, -1.2), Color3.fromRGB(230, 175, 60), Enum.Material.Glass, Enum.PartType.Block, 0.25)
+	part(head, Vector3.new(2.9, 0.4, 2.9), CFrame.new(0, -1.1, 0), Color3.fromRGB(200, 200, 205), Enum.Material.Metal, Enum.PartType.Cylinder, 0).CFrame = head.CFrame * CFrame.new(0, -1.1, 0) * CFrame.Angles(0, 0, math.rad(90))
+	part(torso, Vector3.new(2.2, 2.6, 1.2), CFrame.new(0, 0.1, 1.2), Color3.fromRGB(240, 240, 242), Enum.Material.SmoothPlastic)
+	part(torso, Vector3.new(0.5, 0.5, 0.3), CFrame.new(-0.6, 0.8, 1.85), Color3.fromRGB(220, 40, 40), Enum.Material.Neon)
+	part(torso, Vector3.new(0.5, 0.5, 0.3), CFrame.new(0.6, 0.8, 1.85), Color3.fromRGB(40, 200, 90), Enum.Material.Neon)
+	gear.Parent = char
+end
+
 local function setZone(plr, id)
 	Session[plr].zone = id
 	plr:SetAttribute("Zone", id)
+	plr:SetAttribute("Planet", id == "space" and "moon" or nil)
+	pcall(spaceGear, plr, id == "space")
 	sendState(plr)
 end
 
@@ -711,7 +754,7 @@ end
 -- Travel (shared by flights and the pilot job)
 ------------------------------------------------------------------
 -- end of the arrival walk: you're standing outside the terminal, by the taxis
-finishArrival = function(plr)
+finishArrival = function(plr, walked)
 	local s = Session[plr]
 	if not (s and s.arriving) then
 		return
@@ -719,7 +762,11 @@ finishArrival = function(plr)
 	s.arriving = nil
 	local zone = WB.zones[s.zone]
 	if zone then
-		teleport(plr, zone.spawn)
+		-- if you walked all the way out yourself, you're already there: no jump
+		local root = getRoot(plr)
+		if not (walked and root and (root.Position - zone.spawn.Position).Magnitude < 25) then
+			teleport(plr, zone.spawn)
+		end
 		notify(plr, zone.emoji .. " Welcome to " .. zone.name .. "!", "good")
 	end
 	s.traveling = false
@@ -1132,6 +1179,95 @@ end
 ------------------------------------------------------------------
 -- Snack counters 🍔
 ------------------------------------------------------------------
+-- 😋 eating: the arm lifts the food to the mouth, a few bites (it gets smaller each time), then it's gone
+local function eatFood(plr, char, food, drink)
+	local s = Session[plr]
+	local token = {}
+	s.eatToken = token
+	local shoulder = (char:FindFirstChild("RightUpperArm") and char.RightUpperArm:FindFirstChild("RightShoulder"))
+		or (char:FindFirstChild("Torso") and char.Torso:FindFirstChild("Right Shoulder"))
+	local elbow = char:FindFirstChild("RightLowerArm") and char.RightLowerArm:FindFirstChild("RightElbow")
+	local head = char:FindFirstChild("Head")
+	if not (shoulder and head) then
+		return
+	end
+	local r15 = shoulder.Name == "RightShoulder"
+	local s0, e0 = shoulder.C0, elbow and elbow.C0
+	local up = r15 and s0 * CFrame.Angles(math.rad(70), 0, math.rad(-20)) or s0 * CFrame.Angles(0, 0, math.rad(110))
+	local eUp = e0 and e0 * CFrame.Angles(math.rad(95), 0, 0)
+	local ti = TweenInfo.new(0.35, Enum.EasingStyle.Quad)
+	local bubble = Instance.new("BillboardGui")
+	bubble.Size = UDim2.fromOffset(110, 40)
+	bubble.StudsOffset = Vector3.new(0, 2.6, 0)
+	bubble.Adornee = head
+	local txt = Instance.new("TextLabel")
+	txt.Size = UDim2.fromScale(1, 1)
+	txt.BackgroundTransparency = 1
+	txt.Font = Enum.Font.FredokaOne
+	txt.TextScaled = true
+	txt.TextColor3 = Color3.new(1, 1, 1)
+	txt.TextStrokeTransparency = 0.2
+	txt.Text = ""
+	txt.Parent = bubble
+	bubble.Parent = head
+	local function alive()
+		return s.eatToken == token and food.Parent ~= nil and shoulder.Parent ~= nil
+	end
+	task.wait(0.4)
+	for bite = 1, 3 do
+		if not alive() then
+			break
+		end
+		TweenService:Create(shoulder, ti, { C0 = up }):Play()
+		if elbow then
+			TweenService:Create(elbow, ti, { C0 = eUp }):Play()
+		end
+		task.wait(0.45)
+		if not alive() then
+			break
+		end
+		txt.Text = drink and "🥤 slurp!" or ({ "😋 nom!", "😋 nom nom!", "😋 yum!" })[bite]
+		pcall(function()
+			food:ScaleTo(food:GetScale() * 0.75)
+		end)
+		local crumbs = food.PrimaryPart and Instance.new("ParticleEmitter")
+		if crumbs and not drink then
+			crumbs.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+			crumbs.Color = ColorSequence.new(Color3.fromRGB(230, 190, 120))
+			crumbs.Size = NumberSequence.new(0.25)
+			crumbs.Lifetime = NumberRange.new(0.4, 0.7)
+			crumbs.Speed = NumberRange.new(2, 4)
+			crumbs.SpreadAngle = Vector2.new(60, 60)
+			crumbs.Acceleration = Vector3.new(0, -20, 0)
+			crumbs.Rate = 0
+			crumbs.Parent = food.PrimaryPart
+			crumbs:Emit(8)
+		end
+		task.wait(0.5)
+		TweenService:Create(shoulder, ti, { C0 = s0 }):Play()
+		if elbow then
+			TweenService:Create(elbow, ti, { C0 = e0 }):Play()
+		end
+		txt.Text = ""
+		task.wait(0.8)
+	end
+	-- always put the arm back
+	if shoulder.Parent then
+		shoulder.C0 = s0
+	end
+	if elbow and elbow.Parent then
+		elbow.C0 = e0
+	end
+	if s.eatToken == token then
+		if food.Parent then
+			food:Destroy()
+		end
+		txt.Text = drink and "😊 ahh!" or "😊 all gone!"
+		task.wait(1.2)
+	end
+	bubble:Destroy()
+end
+
 promptHandlers.buySnack = function(plr, arg)
 	local d, s = Data[plr], Session[plr]
 	if type(arg) ~= "string" then
@@ -1163,7 +1299,8 @@ promptHandlers.buySnack = function(plr, arg)
 		w.Part0, w.Part1 = hand, food.PrimaryPart
 		w.Parent = food.PrimaryPart
 		food.Parent = char
-		task.delay(12, function()
+		task.spawn(eatFood, plr, char, food, snack.shape == "cup")
+		task.delay(15, function()
 			if food.Parent then
 				food:Destroy()
 			end
@@ -1190,6 +1327,26 @@ end
 ------------------------------------------------------------------
 -- Moon fun: buggy, flags, moon rocks
 ------------------------------------------------------------------
+-- 🚀 rocket trips between the Moon, Mars and the Jupiter Orbit Station
+promptHandlers.planetTrip = function(plr, id)
+	local s = Session[plr]
+	local dest = WB.planets and WB.planets[id]
+	if not dest or s.zone ~= "space" or s.traveling or plr:GetAttribute("Planet") == id then
+		return
+	end
+	s.traveling = true
+	ClientRE:FireClient(plr, "travel", { zone = "space", name = dest.name, emoji = dest.emoji, mode = "rocket" })
+	task.delay(3, function()
+		if Data[plr] and Session[plr] == s then
+			teleport(plr, dest.spawn)
+			plr:SetAttribute("Planet", id)
+			s.traveling = false
+			notify(plr, dest.emoji .. " Welcome to " .. dest.name .. "!", "good")
+			addXP(plr, 25, "Space travel")
+		end
+	end)
+end
+
 promptHandlers.moonBuggy = function(plr)
 	local s = Session[plr]
 	local _, hum = getRoot(plr)
@@ -2847,8 +3004,8 @@ actions.setMapHidden = function(plr, on)
 	end
 end
 
-actions.arrivalDone = function(plr)
-	finishArrival(plr)
+actions.arrivalDone = function(plr, walked)
+	finishArrival(plr, walked == true)
 end
 
 actions.travel = function(plr, zoneId)
@@ -3394,6 +3551,18 @@ local function onCharacter(plr, char)
 	if not d then
 		return
 	end
+	-- players walk straight past the people in the world (no bumping into them)
+	local function playerGroup(p)
+		if p:IsA("BasePart") then
+			pcall(function()
+				p.CollisionGroup = "Players"
+			end)
+		end
+	end
+	for _, p in ipairs(char:GetDescendants()) do
+		playerGroup(p)
+	end
+	char.DescendantAdded:Connect(playerGroup)
 	setZone(plr, "home")
 	local s = Session[plr]
 	s.outfitApplied = false
