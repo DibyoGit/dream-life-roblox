@@ -1305,43 +1305,6 @@ promptHandlers.schoolClass = function(plr, zoneId)
 	ClientRE:FireClient(plr, "schoolQuiz", { school = sc.name, n = 1, total = 3, q = qs[1].q, options = qs[1].options })
 end
 
-actions.schoolAnswer = function(plr, choice)
-	local s, d = Session[plr], Data[plr]
-	local qz = s.quiz
-	if not qz or type(choice) ~= "number" then
-		return
-	end
-	local cur = qz.qs[qz.i]
-	local ok = choice == cur.right
-	if ok then
-		qz.score += 1
-	end
-	qz.i += 1
-	local nextQ = qz.qs[qz.i]
-	local payload = { ok = ok, right = cur.right }
-	if nextQ then
-		payload.nextQ = { n = qz.i, total = 3, q = nextQ.q, options = nextQ.options }
-	else
-		s.quiz = nil
-		s.lastClass = os.clock()
-		local cash = qz.score * 40 + (qz.score == 3 and 60 or 0)
-		d.cash += cash
-		addXP(plr, 10 + qz.score * 15, "School class")
-		payload.done = { score = qz.score, cash = cash, star = qz.score == 3 }
-		d.schools = d.schools or {}
-		if not table.find(d.schools, qz.zone) then
-			table.insert(d.schools, qz.zone)
-			addXP(plr, 60, "New school visited")
-			createPost(plr, "First day at " .. qz.school .. " 🏫📚 " .. (qz.score == 3 and "3/3 — STAR STUDENT ⭐" or "Class was fun!"))
-		end
-		sendState(plr)
-	end
-	ClientRE:FireClient(plr, "schoolResult", payload)
-end
-
-actions.schoolQuit = function(plr)
-	Session[plr].quiz = nil
-end
 
 local moonFlags = {}
 promptHandlers.moonFlag = function(plr)
@@ -1565,6 +1528,46 @@ end
 -- Client actions
 ------------------------------------------------------------------
 local actions = {}
+
+-- school class quiz answers (the class itself starts from promptHandlers.schoolClass)
+actions.schoolAnswer = function(plr, choice)
+	local s, d = Session[plr], Data[plr]
+	local qz = s.quiz
+	if not qz or type(choice) ~= "number" then
+		return
+	end
+	local cur = qz.qs[qz.i]
+	local ok = choice == cur.right
+	if ok then
+		qz.score += 1
+	end
+	qz.i += 1
+	local nextQ = qz.qs[qz.i]
+	local payload = { ok = ok, right = cur.right }
+	if nextQ then
+		payload.nextQ = { n = qz.i, total = 3, q = nextQ.q, options = nextQ.options }
+	else
+		s.quiz = nil
+		s.lastClass = os.clock()
+		local cash = qz.score * 40 + (qz.score == 3 and 60 or 0)
+		d.cash += cash
+		addXP(plr, 10 + qz.score * 15, "School class")
+		payload.done = { score = qz.score, cash = cash, star = qz.score == 3 }
+		d.schools = d.schools or {}
+		if not table.find(d.schools, qz.zone) then
+			table.insert(d.schools, qz.zone)
+			addXP(plr, 60, "New school visited")
+			createPost(plr, "First day at " .. qz.school .. " 🏫📚 " .. (qz.score == 3 and "3/3 — STAR STUDENT ⭐" or "Class was fun!"))
+		end
+		sendState(plr)
+	end
+	ClientRE:FireClient(plr, "schoolResult", payload)
+end
+
+actions.schoolQuit = function(plr)
+	Session[plr].quiz = nil
+end
+
 
 ------------------------------------------------------------------
 -- Taxi 🚕 (to the airport and to the sights of each city)
