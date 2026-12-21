@@ -1,0 +1,1973 @@
+--!nocheck
+-- ClientMain (LocalScript)
+-- HUD, phone apps, travel cutscenes, driving/flying controls, haircut job, GameStation.
+
+local Players = game:GetService("Players")
+local RS = game:GetService("ReplicatedStorage")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+local GuiService = game:GetService("GuiService")
+
+-- controller (PlayStation / Xbox) helpers
+local function padDown(...)
+	for _, k in ipairs({ ... }) do
+		local ok, down = pcall(function()
+			return UIS:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, k)
+		end)
+		if ok and down then
+			return true
+		end
+	end
+	return false
+end
+local function usingPad()
+	local t = UIS:GetLastInputType()
+	return t == Enum.UserInputType.Gamepad1 or t == Enum.UserInputType.Gamepad2
+end
+
+local player = Players.LocalPlayer
+local Remotes = RS:WaitForChild("Remotes")
+local Action = Remotes:WaitForChild("Action")
+local ToClient = Remotes:WaitForChild("ToClient")
+local Football = require(script.Parent:WaitForChild("FootballGame"))
+local Prog = require(script.Parent:WaitForChild("Progression"))
+local MatchSim = require(script.Parent:WaitForChild("MatchSim"))
+MatchSim.init()
+local AmazonTour = require(script.Parent:WaitForChild("AmazonTour"))
+local Scenery = require(script.Parent:WaitForChild("Scenery"))
+Scenery.init()
+
+local state = { cash = 0, followers = 0, subs = 0, cars = {}, autographs = {}, channel = "", zone = "home", totalViews = 0, videos = 0 }
+local catalog = nil
+local feed = {}
+
+------------------------------------------------------------------
+-- UI helpers
+------------------------------------------------------------------
+local FONT = Enum.Font.FredokaOne
+local BODY = Enum.Font.Gotham
+local WHITE = Color3.new(1, 1, 1)
+local ACCENT = Color3.fromRGB(80, 110, 255)
+local DARK = Color3.fromRGB(28, 30, 42)
+
+local function new(class, props, children)
+	local o = Instance.new(class)
+	local parent
+	for k, v in pairs(props or {}) do
+		if k == "Parent" then
+			parent = v
+		else
+			o[k] = v
+		end
+	end
+	for _, c in ipairs(children or {}) do
+		c.Parent = o
+	end
+	if parent then
+		o.Parent = parent
+	end
+	return o
+end
+local function corner(r)
+	return new("UICorner", { CornerRadius = UDim.new(0, r or 12) })
+end
+local function stroke(color, t)
+	return new("UIStroke", { Color = color or Color3.fromRGB(70, 70, 90), Thickness = t or 2, ApplyStrokeMode = Enum.ApplyStrokeMode.Border })
+end
+local function fmt(n)
+	local s = tostring(math.floor(n or 0))
+	local out = s:reverse():gsub("(%d%d%d)", "%1,"):reverse()
+	if out:sub(1, 1) == "," then
+		out = out:sub(2)
+	end
+	return out
+end
+local function autoScale(frame, w, h)
+	local sc = new("UIScale", { Parent = frame })
+	local function upd()
+		local vp = workspace.CurrentCamera.ViewportSize
+		sc.Scale = math.clamp(math.min((vp.X - 20) / w, (vp.Y - 80) / h), 0.45, 1)
+	end
+	upd()
+	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(upd)
+	return sc
+end
+
+local gui = new("ScreenGui", { Name = "WorldHopperUI", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, Parent = player:WaitForChild("PlayerGui") })
+local overlayGui = new("ScreenGui", { Name = "Overlay", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10, Parent = player.PlayerGui })
+
+------------------------------------------------------------------
+-- HUD
+------------------------------------------------------------------
+local hud = new("Frame", {
+	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 6), Size = UDim2.fromOffset(600, 40),
+	BackgroundColor3 = Color3.fromRGB(20, 20, 30), BackgroundTransparency = 0.2, Parent = gui,
+}, { corner(14), new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 6) }) })
+autoScale(hud, 640, 300)
+local function hudLabel(w, color)
+	return new("TextLabel", { Size = UDim2.new(0, w, 1, 0), BackgroundTransparency = 1, Font = FONT, TextSize = 19, TextColor3 = color, Text = "", Parent = hud })
+end
+local cashL = hudLabel(150, Color3.fromRGB(120, 255, 140))
+local folL = hudLabel(110, Color3.fromRGB(120, 200, 255))
+local subL = hudLabel(110, Color3.fromRGB(255, 110, 110))
+local zoneL = hudLabel(205, Color3.fromRGB(255, 225, 120))
+
+------------------------------------------------------------------
+-- Notifications
+------------------------------------------------------------------
+local toasts = new("Frame", {
+	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 96), Size = UDim2.fromOffset(460, 400),
+	BackgroundTransparency = 1, Parent = gui,
+}, { new("UIListLayout", { Padding = UDim.new(0, 6), HorizontalAlignment = Enum.HorizontalAlignment.Center }) })
+autoScale(toasts, 540, 300)
+
+local function notify(text, kind)
+	local col = kind == "good" and Color3.fromRGB(30, 120, 60) or kind == "bad" and Color3.fromRGB(150, 40, 50) or Color3.fromRGB(35, 40, 70)
+	local t = new("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = col, BackgroundTransparency = 0.1,
+		Text = text, TextWrapped = true, TextSize = 18, Font = FONT, TextColor3 = WHITE, Parent = toasts,
+	}, { corner(10), new("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10) }) })
+	local kids = {}
+	for _, c in ipairs(toasts:GetChildren()) do
+		if c:IsA("TextLabel") then
+			table.insert(kids, c)
+		end
+	end
+	if #kids > 5 then
+		kids[1]:Destroy()
+	end
+	task.delay(4.5, function()
+		if t.Parent then
+			TweenService:Create(t, TweenInfo.new(0.5), { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
+			task.wait(0.5)
+			t:Destroy()
+		end
+	end)
+end
+
+Prog.init({ gui = gui, overlay = overlayGui, Action = Action, notify = notify, fmt = fmt })
+require(script.Parent:WaitForChild("Music")).init(gui)
+
+------------------------------------------------------------------
+-- Phone
+------------------------------------------------------------------
+local phoneBtn = new("TextButton", {
+	AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(72, 72),
+	BackgroundColor3 = Color3.fromRGB(25, 25, 35), Text = "📱", TextSize = 38, Font = FONT, TextColor3 = WHITE, Parent = gui,
+}, { corner(20), stroke(ACCENT, 3) })
+new("TextLabel", { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.new(0, 0, 1, 2), BackgroundTransparency = 1, Text = "Phone (M)", Font = FONT, TextSize = 14, TextColor3 = WHITE, TextStrokeTransparency = 0.3, Parent = phoneBtn })
+
+local phone = new("Frame", {
+	AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 96, 0.5, 0), Size = UDim2.fromOffset(330, 590),
+	BackgroundColor3 = Color3.fromRGB(12, 12, 16), Visible = false, Parent = gui,
+}, { corner(30), stroke(Color3.fromRGB(70, 70, 85), 4) })
+autoScale(phone, 340, 600)
+
+local screen = new("Frame", { Position = UDim2.fromOffset(10, 38), Size = UDim2.new(1, -20, 1, -96), BackgroundColor3 = DARK, Parent = phone }, { corner(18) })
+local appTitle = new("TextLabel", { Position = UDim2.fromOffset(20, 6), Size = UDim2.new(1, -40, 0, 28), BackgroundTransparency = 1, Font = FONT, TextSize = 18, TextColor3 = WHITE, Text = "📱 WorldPhone", TextXAlignment = Enum.TextXAlignment.Left, Parent = phone })
+local closeBtn = new("TextButton", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 6), Size = UDim2.fromOffset(28, 26), BackgroundColor3 = Color3.fromRGB(200, 60, 70), Text = "✕", Font = FONT, TextSize = 16, TextColor3 = WHITE, Parent = phone }, { corner(8) })
+local homeBtn = new("TextButton", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(120, 40), BackgroundColor3 = Color3.fromRGB(45, 45, 60), Text = "⌂ Home", Font = FONT, TextSize = 18, TextColor3 = WHITE, Parent = phone }, { corner(20) })
+
+local content = new("ScrollingFrame", {
+	Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5,
+	CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Parent = screen,
+}, {
+	new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	new("UIPadding", { PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 14) }),
+})
+
+local currentApp = "home"
+local hairUnlocked = false
+local closetUnlocked = false
+local busy = false
+local order = 0
+
+local function add(inst)
+	order += 1
+	inst.LayoutOrder = order
+	inst.Parent = content
+	return inst
+end
+local function T(text, size, color, bold, align)
+	return add(new("TextLabel", {
+		Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, Text = text, RichText = true,
+		TextWrapped = true, TextSize = size or 16, Font = bold and FONT or BODY, TextColor3 = color or Color3.fromRGB(225, 225, 235),
+		TextXAlignment = align or Enum.TextXAlignment.Left,
+	}))
+end
+local function B(text, color, cb, h)
+	local b = add(new("TextButton", {
+		Size = UDim2.new(1, 0, 0, h or 44), BackgroundColor3 = color or ACCENT, Text = text, TextColor3 = WHITE,
+		Font = FONT, TextSize = 17, TextWrapped = true, AutoButtonColor = true,
+	}, { corner(10) }))
+	b.Activated:Connect(cb)
+	return b
+end
+local function Card(h, color)
+	return add(new("Frame", { Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = color or Color3.fromRGB(40, 43, 60) }, { corner(12) }))
+end
+
+local renderers = {}
+local function render()
+	for _, c in ipairs(content:GetChildren()) do
+		if not (c:IsA("UIListLayout") or c:IsA("UIPadding")) then
+			c:Destroy()
+		end
+	end
+	order = 0
+	local r = renderers[currentApp] or renderers.home
+	r()
+end
+
+local APPS = {
+	{ id = "travel", icon = "✈️", name = "Travel", color = Color3.fromRGB(40, 140, 255) },
+	{ id = "garage", icon = "🏎️", name = "Garage", color = Color3.fromRGB(255, 170, 0) },
+	{ id = "house", icon = "🏠", name = "Home", color = Color3.fromRGB(80, 200, 120) },
+	{ id = "taxi", icon = "📍", name = "Places", color = Color3.fromRGB(235, 175, 20) },
+	{ id = "tube", icon = "▶️", name = "TubeStar", color = Color3.fromRGB(235, 50, 50) },
+	{ id = "chirp", icon = "🐦", name = "Chirp", color = Color3.fromRGB(30, 170, 240) },
+	{ id = "gs", icon = "🎮", name = "GameStation", color = Color3.fromRGB(40, 60, 160) },
+	{ id = "hair", icon = "💈", name = "Barber", color = Color3.fromRGB(220, 80, 120) },
+	{ id = "pets", icon = "🐾", name = "Pets", color = Color3.fromRGB(240, 150, 50) },
+	{ id = "closet", icon = "👕", name = "Closet", color = Color3.fromRGB(160, 80, 220) },
+	{ id = "me", icon = "⭐", name = "Profile", color = Color3.fromRGB(150, 90, 230) },
+	{ id = "help", icon = "❓", name = "Guide", color = Color3.fromRGB(90, 90, 110) },
+}
+local appNames = { home = "📱 WorldPhone" }
+for _, a in ipairs(APPS) do
+	appNames[a.id] = a.icon .. " " .. a.name
+end
+
+local function openApp(id)
+	currentApp = id
+	phone.Visible = true
+	appTitle.Text = appNames[id] or "📱 WorldPhone"
+	render()
+	content.CanvasPosition = Vector2.zero
+	if usingPad() then
+		task.defer(function()
+			for _, d in ipairs(content:GetDescendants()) do
+				if d:IsA("GuiButton") and d.Visible then
+					GuiService.SelectedObject = d
+					return
+				end
+			end
+			GuiService.SelectedObject = closeBtn
+		end)
+	end
+end
+local function closePhone()
+	phone.Visible = false
+	if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(phone) then
+		GuiService.SelectedObject = nil
+	end
+	hairUnlocked = false
+	closetUnlocked = false
+end
+phoneBtn.Activated:Connect(function()
+	if phone.Visible then
+		closePhone()
+	else
+		openApp("home")
+	end
+end)
+closeBtn.Activated:Connect(closePhone)
+homeBtn.Activated:Connect(function()
+	openApp("home")
+end)
+UIS.InputBegan:Connect(function(input, gp)
+	if gp then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.M or input.KeyCode == Enum.KeyCode.ButtonY then
+		if phone.Visible then
+			closePhone()
+		else
+			openApp("home")
+		end
+	end
+end)
+
+------------------------------------------------------------------
+-- Phone apps
+------------------------------------------------------------------
+renderers.home = function()
+	local grid = add(new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, {
+		new("UIGridLayout", { CellSize = UDim2.fromOffset(86, 100), CellPadding = UDim2.fromOffset(10, 10), SortOrder = Enum.SortOrder.LayoutOrder }),
+	}))
+	for i, a in ipairs(APPS) do
+		local b = new("TextButton", { BackgroundTransparency = 1, Text = "", LayoutOrder = i, Parent = grid })
+		new("TextLabel", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(66, 66), BackgroundColor3 = a.color, Text = a.icon, TextSize = 34, Font = FONT, TextColor3 = WHITE, Parent = b }, { corner(18) })
+		new("TextLabel", { Position = UDim2.new(0, 0, 0, 70), Size = UDim2.new(1, 0, 0, 22), BackgroundTransparency = 1, Text = a.name, TextSize = 14, Font = FONT, TextColor3 = WHITE, Parent = b })
+		b.Activated:Connect(function()
+			openApp(a.id)
+		end)
+	end
+	T("💵 $" .. fmt(state.cash) .. "   👥 " .. fmt(state.followers) .. " followers", 16, Color3.fromRGB(180, 255, 190), true, Enum.TextXAlignment.Center)
+end
+
+renderers.travel = function()
+	if not catalog then
+		T("⏳ Loading destinations... try again in a few seconds.", 16)
+		Action:FireServer("ready")
+		return
+	end
+	if state.zone == "space" then
+		T("🚀 Your rocket back to Earth is <b>FREE</b>. Pick a destination!", 16)
+	elseif state.jet then
+		T("🛩️ You own a <b>Private Jet</b> — fly anywhere for FREE, from anywhere!", 16, Color3.fromRGB(255, 225, 130))
+	else
+		T("✈️ Flights cost <b>$" .. catalog.prices.flight .. "</b>. You must be at an <b>airport</b> check-in desk. (Tip: buy a Private Jet to fly from anywhere for free!)", 15)
+		if catalog.taxi and catalog.taxi[state.zone] then
+			B("🚕 Not at the airport? Take a TAXI there ($" .. (catalog.taxiFare or 20) .. ")", Color3.fromRGB(225, 160, 10), function()
+				closePhone()
+				Action:FireServer("taxi", 1)
+			end, 44)
+		end
+	end
+	for _, z in ipairs(catalog.zones) do
+		if z.id ~= state.zone then
+			local price
+			if state.zone == "space" then
+				price = "FREE"
+			elseif z.id == "space" then
+				price = state.ship and "FREE 🛸" or ("$" .. fmt(catalog.prices.moon) .. " 🚀 from the Space Center")
+			elseif state.jet then
+				price = "FREE 🛩️"
+			else
+				price = "$" .. catalog.prices.flight
+			end
+			local col = z.id == "space" and Color3.fromRGB(70, 40, 140) or Color3.fromRGB(45, 95, 200)
+			B(z.emoji .. "  " .. z.name .. "\n<font size=\"13\">" .. price .. "</font>", col, function()
+				Action:FireServer("travel", z.id)
+			end, 54).RichText = true
+		end
+	end
+end
+
+renderers.taxi = function()
+	if not catalog then
+		T("⏳ Loading places... try again in a few seconds.", 16)
+		Action:FireServer("ready")
+		return
+	end
+	local zoneName = state.zone
+	for _, z in ipairs(catalog.zones) do
+		if z.id == state.zone then
+			zoneName = z.emoji .. " " .. z.name
+		end
+	end
+	T("📍 <b>Places to visit</b> in " .. zoneName, 18)
+	local list = catalog.taxi and catalog.taxi[state.zone]
+	if list then
+		T(state.zone == "space" and "🛻 The moon rover is FREE — tap a place to go there." or ("🚕 A taxi takes you there for <b>$" .. (catalog.taxiFare or 20) .. "</b>."), 14)
+		for i, p in ipairs(list) do
+			B(p.name .. "\n<font size=\"12\">" .. (p.desc or "") .. "</font>", Color3.fromRGB(215, 150, 10), function()
+				closePhone()
+				Action:FireServer("taxi", i)
+			end, 56).RichText = true
+		end
+	end
+	T("✈️ <b>Other cities</b> — tap to open Travel", 16)
+	for _, z in ipairs(catalog.zones) do
+		if z.id ~= state.zone then
+			local sights = {}
+			for k, p in ipairs(catalog.taxi and catalog.taxi[z.id] or {}) do
+				if k > 1 and #sights < 3 then
+					table.insert(sights, p.name)
+				end
+			end
+			B(z.emoji .. "  " .. z.name .. "\n<font size=\"12\">" .. table.concat(sights, "   ") .. "</font>", Color3.fromRGB(45, 95, 200), function()
+				openApp("travel")
+			end, 56).RichText = true
+		end
+	end
+end
+
+renderers.garage = function()
+	if not catalog then
+		return
+	end
+	local any = false
+	for _, car in ipairs(catalog.cars) do
+		if table.find(state.cars, car.id) then
+			any = true
+			B("🏎️ Spawn " .. car.name .. "  (top speed " .. car.speed .. ")", car.color:Lerp(Color3.new(0, 0, 0), 0.35), function()
+				Action:FireServer("spawnVehicle", car.id)
+				closePhone()
+			end, 50)
+		end
+	end
+	if state.jet then
+		any = true
+		B("🛩️ Spawn Private Jet (you can fly it!)", Color3.fromRGB(150, 120, 30), function()
+			Action:FireServer("spawnVehicle", "jet")
+			closePhone()
+		end, 50)
+	end
+	if not any then
+		T("You don't own any vehicles yet.\n\n🏎️ Visit the <b>SUPERCAR DEALER</b> in Sunny City to buy a car (from $2,000) or a <b>Toro Furioso</b> supercar!\n\n🛩️ Private jets are sold next to the Sunny City airport.", 16)
+	else
+		B("🧹 Put my vehicle away", Color3.fromRGB(80, 80, 95), function()
+			Action:FireServer("despawnVehicle")
+		end)
+	end
+	T("<b>Controls</b>\nW / S = gas & brake\nA / D = steer\nJet: E = fly up, Q = fly down\nSpace = jump out", 15, Color3.fromRGB(190, 190, 210))
+end
+
+renderers.house = function()
+	if state.house then
+		T("🏠 You own a house in Sunny City with a pool, a sofa and a GameStation spot!", 16)
+		B("🏠 Go Home", Color3.fromRGB(60, 170, 100), function()
+			Action:FireServer("goHome")
+			closePhone()
+		end, 50)
+	else
+		T("You don't have a house yet.\n\n🏡 Houses cost <b>$" .. fmt(catalog and catalog.prices.house or 50000) .. "</b>. Look for the <b>FOR SALE</b> signs in the east neighbourhood of Sunny City.", 16)
+	end
+end
+
+local lastVideo = nil
+renderers.tube = function()
+	if state.channel == "" then
+		T("▶️ <b>TubeStar</b>\nStart your own channel, record videos, get subscribers and earn ad money!", 16)
+		local tb = add(new("TextBox", {
+			Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = Color3.fromRGB(50, 52, 70), PlaceholderText = "Channel name...", Text = "",
+			ClearTextOnFocus = false, TextColor3 = WHITE, Font = FONT, TextSize = 17,
+		}, { corner(10) }))
+		B("Create Channel", Color3.fromRGB(235, 50, 50), function()
+			Action:FireServer("createChannel", tb.Text)
+		end)
+		return
+	end
+	local card = Card(96, Color3.fromRGB(60, 25, 30))
+	new("TextLabel", {
+		Size = UDim2.new(1, -16, 1, -8), Position = UDim2.fromOffset(8, 4), BackgroundTransparency = 1, RichText = true, TextWrapped = true,
+		Text = "<b>" .. state.channel .. "</b>\n🔴 " .. fmt(state.subs) .. " subscribers\n👁 " .. fmt(state.totalViews) .. " views • 🎬 " .. fmt(state.videos) .. " videos",
+		Font = FONT, TextSize = 17, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, Parent = card,
+	})
+	if lastVideo then
+		T("Last video: <b>" .. lastVideo.topic .. "</b> → " .. fmt(lastVideo.views) .. " views, +" .. fmt(lastVideo.subs) .. " subs, +$" .. fmt(lastVideo.cash) .. (lastVideo.reason and (" (" .. lastVideo.reason .. ")") or ""), 14, Color3.fromRGB(255, 200, 200))
+	end
+	T("🎬 Record a video about:", 16, WHITE, true)
+	local bar = Card(16, Color3.fromRGB(50, 50, 60))
+	local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(235, 50, 50), Parent = bar }, { corner(8) })
+	for _, topic in ipairs(catalog.topics) do
+		B(topic, Color3.fromRGB(150, 35, 40), function()
+			if busy then
+				return
+			end
+			busy = true
+			local tw = TweenService:Create(fill, TweenInfo.new(3.5, Enum.EasingStyle.Linear), { Size = UDim2.fromScale(1, 1) })
+			tw:Play()
+			notify("🎬 Recording \"" .. topic .. "\"...")
+			tw.Completed:Wait()
+			Action:FireServer("recordVideo", topic)
+			task.wait(0.6)
+			busy = false
+			if currentApp == "tube" and phone.Visible then
+				render()
+			end
+		end, 40)
+	end
+	T("💡 Tips: Travel videos do better abroad, Space videos on the Moon, Football videos at the Barcelona stadium, Car reviews if you own a supercar!", 13, Color3.fromRGB(180, 180, 200))
+end
+
+local feedFrame
+local function renderFeed()
+	if not (feedFrame and feedFrame.Parent) then
+		return
+	end
+	for _, c in ipairs(feedFrame:GetChildren()) do
+		if c:IsA("Frame") then
+			c:Destroy()
+		end
+	end
+	for i, p in ipairs(feed) do
+		local f = new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Color3.fromRGB(40, 45, 65), LayoutOrder = i, Parent = feedFrame }, {
+			corner(10), new("UIPadding", { PaddingTop = UDim.new(0, 6), PaddingBottom = UDim.new(0, 36), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }),
+		})
+		new("TextLabel", {
+			Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, RichText = true, TextWrapped = true,
+			Text = "<b>@" .. p.author .. "</b>  <font size=\"12\" color=\"#9aa\">📍 " .. (p.place or "") .. "</font>\n" .. p.text,
+			Font = BODY, TextSize = 15, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, Parent = f,
+		})
+		local like = new("TextButton", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, 30), Size = UDim2.fromOffset(90, 26), BackgroundColor3 = Color3.fromRGB(200, 60, 100), Text = "❤ " .. fmt(p.likes), Font = FONT, TextSize = 15, TextColor3 = WHITE, Parent = f }, { corner(13) })
+		like.Activated:Connect(function()
+			Action:FireServer("likePost", p.id)
+		end)
+	end
+end
+
+renderers.chirp = function()
+	T("🐦 <b>Chirp</b> — post to everyone in the server! More followers = more likes.", 15)
+	local tb = add(new("TextBox", {
+		Size = UDim2.new(1, 0, 0, 64), BackgroundColor3 = Color3.fromRGB(50, 52, 70), PlaceholderText = "What's happening? (140 chars)", Text = "",
+		ClearTextOnFocus = false, TextWrapped = true, MultiLine = false, TextColor3 = WHITE, Font = BODY, TextSize = 16,
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+	}, { corner(10), new("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingTop = UDim.new(0, 6) }) }))
+	B("📤 Post", Color3.fromRGB(30, 160, 240), function()
+		if #tb.Text > 0 then
+			Action:FireServer("post", tb.Text:sub(1, 140))
+			tb.Text = ""
+		end
+	end)
+	feedFrame = add(new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, {
+		new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	}))
+	renderFeed()
+end
+
+-- stop the character from walking/jumping while a mini-game is open
+local frozen = nil
+-- taxi ride cutscene: screen fades to a night road, the taxi drives, then you arrive
+local function taxiRide(info)
+	local fr = Instance.new("Frame")
+	fr.Size = UDim2.fromScale(1, 1)
+	fr.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
+	fr.BackgroundTransparency = 1
+	fr.ZIndex = 60
+	fr.Parent = gui
+	local road = Instance.new("Frame")
+	road.AnchorPoint = Vector2.new(0, 0.5)
+	road.Position = UDim2.fromScale(0, 0.62)
+	road.Size = UDim2.new(1, 0, 0, 90)
+	road.BackgroundColor3 = Color3.fromRGB(45, 47, 52)
+	road.BorderSizePixel = 0
+	road.BackgroundTransparency = 1
+	road.ZIndex = 61
+	road.Parent = fr
+	local dashes = {}
+	for i = 0, 9 do
+		local d = Instance.new("Frame")
+		d.Size = UDim2.new(0.06, 0, 0, 6)
+		d.Position = UDim2.new(i * 0.12, 0, 0.5, -3)
+		d.BackgroundColor3 = Color3.fromRGB(240, 240, 240)
+		d.BorderSizePixel = 0
+		d.BackgroundTransparency = 1
+		d.ZIndex = 62
+		d.Parent = road
+		table.insert(dashes, d)
+	end
+	local car = Instance.new("TextLabel")
+	car.AnchorPoint = Vector2.new(0.5, 1)
+	car.Position = UDim2.fromScale(0.5, 0.6)
+	car.Size = UDim2.fromOffset(160, 120)
+	car.BackgroundTransparency = 1
+	car.Text = info and info.moon and "🛻" or (info and info.plane and "🛩️" or "🚕")
+	car.TextSize = 110
+	car.TextTransparency = 1
+	car.ZIndex = 63
+	car.Parent = fr
+	local txt = Instance.new("TextLabel")
+	txt.AnchorPoint = Vector2.new(0.5, 0)
+	txt.Position = UDim2.fromScale(0.5, 0.25)
+	txt.Size = UDim2.new(0.8, 0, 0, 44)
+	txt.BackgroundTransparency = 1
+	txt.Font = FONT
+	txt.TextSize = 34
+	txt.TextColor3 = Color3.fromRGB(255, 215, 60)
+	txt.TextTransparency = 1
+	txt.Text = (info and info.moon and "🛻 Moon rover to " or (info and info.plane and "🛩️ Flying to " or "🚕 Taxi to ")) .. tostring(info and info.name or "...")
+	txt.ZIndex = 63
+	txt.Parent = fr
+	local ti = TweenInfo.new(0.5)
+	TweenService:Create(fr, ti, { BackgroundTransparency = 0.05 }):Play()
+	TweenService:Create(road, ti, { BackgroundTransparency = 0 }):Play()
+	TweenService:Create(car, ti, { TextTransparency = 0 }):Play()
+	TweenService:Create(txt, ti, { TextTransparency = 0 }):Play()
+	for _, d in ipairs(dashes) do
+		TweenService:Create(d, ti, { BackgroundTransparency = 0 }):Play()
+	end
+	local t0 = os.clock()
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - t0
+		for i, d in ipairs(dashes) do
+			local x = ((i - 1) * 0.12 - t * 0.9) % 1.2 - 0.1
+			d.Position = UDim2.new(x, 0, 0.5, -3)
+		end
+		car.Position = UDim2.new(0.5, 0, 0.6, math.sin(t * 18) * 2)
+	end)
+	task.delay(3.5, function()
+		local to = TweenInfo.new(0.6)
+		TweenService:Create(fr, to, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(road, to, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(car, to, { TextTransparency = 1 }):Play()
+		TweenService:Create(txt, to, { TextTransparency = 1 }):Play()
+		for _, d in ipairs(dashes) do
+			TweenService:Create(d, to, { BackgroundTransparency = 1 }):Play()
+		end
+		task.wait(0.7)
+		conn:Disconnect()
+		fr:Destroy()
+	end)
+end
+
+local function freeze(on)
+	if on then
+		if frozen then
+			return
+		end
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if hum then
+			frozen = { hum, hum.WalkSpeed, hum.JumpPower, hum.JumpHeight }
+			hum.WalkSpeed, hum.JumpPower, hum.JumpHeight = 0, 0, 0
+		end
+	else
+		if frozen and frozen[1].Parent then
+			frozen[1].WalkSpeed, frozen[1].JumpPower, frozen[1].JumpHeight = frozen[2], frozen[3], frozen[4]
+		end
+		frozen = nil
+	end
+end
+
+local function startFootball()
+	closePhone()
+	freeze(true)
+	Action:FireServer("footballStart")
+	Football.play(gui, function(my, ai)
+		freeze(false)
+		if my then
+			Action:FireServer("footballResult", my, ai)
+		end
+	end)
+end
+
+-- a centered mini-game window
+local function gameWindow(title, color, w, h)
+	local f = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromOffset(w, h),
+		BackgroundColor3 = Color3.fromRGB(22, 24, 38), Parent = gui,
+	}, { corner(18), stroke(color, 3) })
+	autoScale(f, w + 20, h + 20)
+	new("TextLabel", { Position = UDim2.fromOffset(0, 8), Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, Text = title, Font = FONT, TextSize = 26, TextColor3 = color, Parent = f })
+	return f
+end
+local function holdButton(btn)
+	local held = false
+	btn.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			held = true
+		end
+	end)
+	btn.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			held = false
+		end
+	end)
+	return function()
+		return held
+	end
+end
+
+------------------------------------------------------------------
+-- PILOT JOB: keep the plane inside the green flight path
+------------------------------------------------------------------
+local function pilotJob(info)
+	closePhone()
+	freeze(true)
+	local f = gameWindow("👨‍✈️ PILOT JOB → " .. info.name .. " " .. info.emoji, Color3.fromRGB(255, 210, 90), 520, 420)
+	new("TextLabel", { Position = UDim2.fromOffset(20, 44), Size = UDim2.new(1, -40, 0, 40), BackgroundTransparency = 1, TextWrapped = true, Text = "Keep the plane in the GREEN flight path! Hold W / ↑ / CLIMB to go up, let go to go down.", Font = BODY, TextSize = 15, TextColor3 = WHITE, Parent = f })
+	local sky = new("Frame", { Position = UDim2.fromOffset(20, 90), Size = UDim2.new(1, -40, 0, 240), BackgroundColor3 = Color3.fromRGB(90, 170, 255), ClipsDescendants = true, Parent = f }, { corner(12), new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(60, 120, 230), Color3.fromRGB(190, 225, 255)) }) })
+	local band = new("Frame", { Size = UDim2.new(1, 0, 0.3, 0), BackgroundColor3 = Color3.fromRGB(60, 220, 100), BackgroundTransparency = 0.55, BorderSizePixel = 0, Parent = sky })
+	local plane = new("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.25, 0, 0.5, 0), Size = UDim2.fromOffset(60, 60), BackgroundTransparency = 1, Text = "✈️", TextSize = 50, Parent = sky })
+	local status = new("TextLabel", { Position = UDim2.fromOffset(20, 336), Size = UDim2.new(1, -200, 0, 30), BackgroundTransparency = 1, Text = "", Font = FONT, TextSize = 18, TextColor3 = WHITE, TextXAlignment = Enum.TextXAlignment.Left, Parent = f })
+	local climbBtn = new("TextButton", { Position = UDim2.new(1, -170, 0, 336), Size = UDim2.fromOffset(150, 70), BackgroundColor3 = Color3.fromRGB(40, 110, 230), Text = "▲ CLIMB", Font = FONT, TextSize = 22, TextColor3 = WHITE, Parent = f }, { corner(14) })
+	local quit = new("TextButton", { Position = UDim2.fromOffset(20, 372), Size = UDim2.fromOffset(110, 34), BackgroundColor3 = Color3.fromRGB(110, 50, 60), Text = "Quit job", Font = FONT, TextSize = 16, TextColor3 = WHITE, Parent = f }, { corner(10) })
+	local climbHeld = holdButton(climbBtn)
+	local DURATION = 20
+	local t, inTime, y, vy = 0, 0, 0.5, 0
+	local phase = math.random() * 6
+	local conn
+	local function stop()
+		if conn then
+			conn:Disconnect()
+		end
+		f:Destroy()
+		freeze(false)
+	end
+	quit.Activated:Connect(function()
+		Action:FireServer("pilotCancel")
+		stop()
+	end)
+	conn = RunService.RenderStepped:Connect(function(dt)
+		dt = math.min(dt, 1 / 20)
+		t += dt
+		local center = 0.5 + 0.28 * math.sin(t * 0.55 + phase) + 0.08 * math.sin(t * 1.7)
+		band.Position = UDim2.fromScale(0, center - 0.15)
+		local climbing = UIS:IsKeyDown(Enum.KeyCode.W) or UIS:IsKeyDown(Enum.KeyCode.Up) or climbHeld() or padDown(Enum.KeyCode.ButtonA, Enum.KeyCode.ButtonR2)
+		vy += (climbing and -1.5 or 1.0) * dt + (math.random() - 0.5) * dt * 1.5
+		vy = math.clamp(vy * (1 - 0.6 * dt), -0.5, 0.5)
+		y += vy * dt
+		if y < 0.04 or y > 0.96 then
+			y = math.clamp(y, 0.04, 0.96)
+			vy = 0
+		end
+		plane.Position = UDim2.new(0.25, 0, y, 0)
+		plane.Rotation = vy * 60
+		local ok = math.abs(y - center) < 0.15
+		if ok then
+			inTime += dt
+		end
+		band.BackgroundColor3 = ok and Color3.fromRGB(60, 220, 100) or Color3.fromRGB(240, 80, 80)
+		status.Text = string.format("⏱ %d   Smooth flying: %d%%", math.max(0, math.ceil(DURATION - t)), math.floor(inTime / math.max(t, 0.01) * 100))
+		if t >= DURATION then
+			Action:FireServer("pilotResult", inTime / DURATION)
+			stop()
+		end
+	end)
+end
+
+------------------------------------------------------------------
+-- FOOTBALLER JOB: perfect-touch timing training
+------------------------------------------------------------------
+local function trainJob()
+	closePhone()
+	freeze(true)
+	local f = gameWindow("⚽ TRAINING with Coach Marco", Color3.fromRGB(120, 255, 140), 500, 340)
+	new("TextLabel", { Position = UDim2.fromOffset(20, 44), Size = UDim2.new(1, -40, 0, 40), BackgroundTransparency = 1, TextWrapped = true, Text = "Press SPACE or KICK when the ball is in the GREEN zone! 10 touches.", Font = BODY, TextSize = 15, TextColor3 = WHITE, Parent = f })
+	local bar = new("Frame", { Position = UDim2.fromOffset(30, 110), Size = UDim2.new(1, -60, 0, 50), BackgroundColor3 = Color3.fromRGB(50, 55, 70), Parent = f }, { corner(12) })
+	local zone = new("Frame", { Size = UDim2.fromScale(0.3, 1), BackgroundColor3 = Color3.fromRGB(60, 210, 100), Parent = bar }, { corner(12) })
+	local ballL = new("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(46, 46), BackgroundTransparency = 1, Text = "⚽", TextSize = 38, Position = UDim2.fromScale(0, 0.5), ZIndex = 3, Parent = bar })
+	local status = new("TextLabel", { Position = UDim2.fromOffset(20, 172), Size = UDim2.new(1, -40, 0, 30), BackgroundTransparency = 1, Text = "Touch 1/10 • Perfect: 0", Font = FONT, TextSize = 20, TextColor3 = WHITE, Parent = f })
+	local kickBtn = new("TextButton", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 210), Size = UDim2.fromOffset(180, 70), BackgroundColor3 = Color3.fromRGB(40, 160, 80), Text = "⚽ KICK", Font = FONT, TextSize = 26, TextColor3 = WHITE, Parent = f }, { corner(16) })
+	local quit = new("TextButton", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.fromOffset(110, 30), BackgroundColor3 = Color3.fromRGB(110, 50, 60), Text = "Quit job", Font = FONT, TextSize = 15, TextColor3 = WHITE, Parent = f }, { corner(10) })
+	local round, hits, pos, dir, speed = 1, 0, 0, 1, 0.7
+	local zoneW, zoneX = 0.3, 0.35
+	local cooldown = false
+	local conns = {}
+	local finished = false
+	local function stop()
+		finished = true
+		for _, c in ipairs(conns) do
+			c:Disconnect()
+		end
+		f:Destroy()
+		freeze(false)
+	end
+	local function newZone()
+		zoneW = math.max(0.1, 0.3 - round * 0.02)
+		zoneX = math.random() * (1 - zoneW)
+		zone.Position = UDim2.fromScale(zoneX, 0)
+		zone.Size = UDim2.fromScale(zoneW, 1)
+		speed = 0.7 + round * 0.09
+	end
+	newZone()
+	local function kick()
+		if cooldown or finished then
+			return
+		end
+		cooldown = true
+		local good = pos >= zoneX and pos <= zoneX + zoneW
+		if good then
+			hits += 1
+		end
+		status.Text = (good and "✅ Perfect touch!" or "❌ Miss!") .. "   (" .. hits .. "/" .. round .. ")"
+		status.TextColor3 = good and Color3.fromRGB(120, 255, 140) or Color3.fromRGB(255, 120, 120)
+		round += 1
+		if round > 10 then
+			task.wait(0.6)
+			Action:FireServer("trainResult", hits)
+			stop()
+			return
+		end
+		newZone()
+		task.wait(0.3)
+		cooldown = false
+	end
+	table.insert(conns, kickBtn.Activated:Connect(kick))
+	table.insert(conns, UIS.InputBegan:Connect(function(i)
+		if i.KeyCode == Enum.KeyCode.Space or i.KeyCode == Enum.KeyCode.ButtonA or i.KeyCode == Enum.KeyCode.ButtonR2 then
+			kick()
+		end
+	end))
+	table.insert(conns, quit.Activated:Connect(function()
+		Action:FireServer("trainCancel")
+		stop()
+	end))
+	table.insert(conns, RunService.RenderStepped:Connect(function(dt)
+		pos += dir * speed * dt
+		if pos > 1 then
+			pos, dir = 1, -1
+		elseif pos < 0 then
+			pos, dir = 0, 1
+		end
+		ballL.Position = UDim2.fromScale(pos, 0.5)
+		ballL.Rotation += dir * dt * 400
+	end))
+end
+
+------------------------------------------------------------------
+-- PENALTY SHOOTOUT UI (the shots happen in the real stadium)
+------------------------------------------------------------------
+local penFrame, penInfo, penButtons, penReady
+local function setPenButtons(on)
+	penReady = on
+	for _, b in ipairs(penButtons or {}) do
+		b.BackgroundTransparency = on and 0.25 or 0.75
+	end
+end
+local function penaltyStart(info)
+	closePhone()
+	freeze(true)
+	if penFrame then
+		penFrame:Destroy()
+	end
+	penFrame = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(420, 250),
+		BackgroundColor3 = Color3.fromRGB(20, 30, 50), BackgroundTransparency = 0.1, Parent = gui,
+	}, { corner(16), stroke(Color3.fromRGB(255, 220, 80), 3) })
+	autoScale(penFrame, 440, 600)
+	new("TextLabel", { Position = UDim2.fromOffset(0, 6), Size = UDim2.new(1, 0, 0, 28), BackgroundTransparency = 1, Text = "🥅 PENALTIES vs ⭐ " .. info.star, Font = FONT, TextSize = 22, TextColor3 = Color3.fromRGB(255, 220, 80), Parent = penFrame })
+	penInfo = new("TextLabel", { Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 24), BackgroundTransparency = 1, Text = "Shot 1/5 • Goals 0 — pick where to shoot! (score 3 to win)", Font = BODY, TextSize = 15, TextColor3 = WHITE, Parent = penFrame })
+	local goal = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 64), Size = UDim2.fromOffset(360, 130), BackgroundColor3 = Color3.fromRGB(240, 240, 240), BackgroundTransparency = 0.85, Parent = penFrame }, {
+		stroke(Color3.new(1, 1, 1), 4),
+		new("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 0.5, -6), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.LayoutOrder }),
+		new("UIPadding", { PaddingTop = UDim.new(0, 4), PaddingLeft = UDim.new(0, 4) }),
+	})
+	local labels = { "↖ Top left", "⬆ Top", "↗ Top right", "↙ Low left", "⬇ Low", "↘ Low right" }
+	penButtons = {}
+	for i, txt in ipairs(labels) do
+		local b = new("TextButton", { LayoutOrder = i, BackgroundColor3 = Color3.fromRGB(50, 180, 90), BackgroundTransparency = 0.25, Text = txt, Font = FONT, TextSize = 16, TextColor3 = WHITE, Parent = goal }, { corner(8) })
+		b.Activated:Connect(function()
+			if penReady then
+				setPenButtons(false)
+				Action:FireServer("penaltyShot", i)
+			end
+		end)
+		table.insert(penButtons, b)
+	end
+	local quit = new("TextButton", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.fromOffset(120, 32), BackgroundColor3 = Color3.fromRGB(110, 50, 60), Text = "Give up", Font = FONT, TextSize = 15, TextColor3 = WHITE, Parent = penFrame }, { corner(10) })
+	quit.Activated:Connect(function()
+		Action:FireServer("penaltyQuit")
+	end)
+	setPenButtons(true)
+end
+
+renderers.gs = function()
+	if state.gs then
+		T("🎮 <b>GameStation 5</b>\n⚽ <b>FOOTBALL 27</b> — 60 second match vs the CPU.\nWin: $250+ • Draw: $75 • Loss: $20", 16)
+		B("⚽ PLAY FOOTBALL 27", Color3.fromRGB(40, 60, 200), startFootball, 56)
+		T("Controls: W A S D / arrows to run, SPACE to shoot. On mobile: tap where to run + SHOOT button.\n🏆 Wins: " .. (state.footballWins or 0), 14, Color3.fromRGB(190, 190, 210))
+	else
+		T("You don't own a GameStation 5 yet.\n\n🛒 Buy one at <b>TECH WORLD</b> in Sunny City for <b>$" .. (catalog and catalog.prices.gs or 500) .. "</b>.", 16)
+	end
+end
+
+local selStyle, selColor = nil, "Brown"
+renderers.hair = function()
+	if not hairUnlocked then
+		T("💈 Visit <b>FRESH CUTS BARBER</b> in Sunny City and sit in the red chair to change your hairstyle!\n\n✂ You can also <b>work</b> there: cut customers' hair to earn money.", 16)
+		return
+	end
+	selStyle = selStyle or catalog.hairstyles[1]
+	T("Choose a style ($" .. catalog.prices.haircut .. "):", 16, WHITE, true)
+	local g = add(new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, {
+		new("UIGridLayout", { CellSize = UDim2.fromOffset(134, 38), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	}))
+	for i, st in ipairs(catalog.hairstyles) do
+		local b = new("TextButton", { LayoutOrder = i, BackgroundColor3 = (st == selStyle) and Color3.fromRGB(220, 80, 120) or Color3.fromRGB(55, 55, 75), Text = st, Font = FONT, TextSize = 16, TextColor3 = WHITE, Parent = g }, { corner(8) })
+		b.Activated:Connect(function()
+			selStyle = st
+			render()
+		end)
+	end
+	T("Hair colour:", 16, WHITE, true)
+	local cg = add(new("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, {
+		new("UIGridLayout", { CellSize = UDim2.fromOffset(62, 40), CellPadding = UDim2.fromOffset(6, 6), SortOrder = Enum.SortOrder.Name }),
+	}))
+	for name, col in pairs(catalog.hairColors) do
+		local b = new("TextButton", { Name = name, BackgroundColor3 = col, Text = (name == selColor) and "✔" or "", Font = FONT, TextSize = 20, TextColor3 = (col.R + col.G + col.B > 1.8) and Color3.new(0, 0, 0) or WHITE, Parent = cg }, { corner(8), stroke(name == selColor and WHITE or Color3.fromRGB(60, 60, 70), 2) })
+		b.Activated:Connect(function()
+			selColor = name
+			render()
+		end)
+	end
+	B("💈 Get " .. selStyle .. " (" .. selColor .. ") — $" .. catalog.prices.haircut, Color3.fromRGB(220, 80, 120), function()
+		Action:FireServer("buyHaircut", selStyle, selColor)
+	end, 50)
+	B("↩ Back to my original hair (free)", Color3.fromRGB(80, 80, 95), function()
+		Action:FireServer("buyHaircut", "Default", selColor)
+	end)
+end
+
+renderers.me = function()
+	local owned = {}
+	if catalog then
+		for _, c in ipairs(catalog.cars) do
+			if table.find(state.cars, c.id) then
+				table.insert(owned, "🏎️ " .. c.name)
+			end
+		end
+	end
+	if state.jet then table.insert(owned, "🛩️ Private Jet") end
+	if state.ship then table.insert(owned, "🛸 Spaceship") end
+	if state.house then table.insert(owned, "🏠 House") end
+	if state.gs then table.insert(owned, "🎮 GameStation 5") end
+	T("<b>" .. player.DisplayName .. "</b>\n" .. (state.title or "") .. "  ·  Level " .. (state.level or 1), 22, WHITE, true)
+	T("⭐ XP: " .. fmt(state.xpInto or 0) .. " / " .. fmt(state.xpNeed or 100) .. " to next level\n🔥 Daily streak: " .. (state.streak or 0) .. " days\n🏁 Best street race: " .. ((state.bestRace or 0) > 0 and string.format("%.2fs", state.bestRace) or "not raced yet") .. "  (" .. (state.races or 0) .. " races)", 16, Color3.fromRGB(150, 220, 255))
+	if state.dailyReady then
+		B("🎁 Claim your daily reward!", Color3.fromRGB(60, 170, 90), function()
+			closePhone()
+			Prog.openDaily()
+		end, 46)
+	end
+	T("💵 Cash: $" .. fmt(state.cash) .. "\n👥 Chirp followers: " .. fmt(state.followers) .. "\n🔴 TubeStar subs: " .. fmt(state.subs) .. "\n💈 Hair: " .. (state.hair or "Default") .. "\n✂ Haircuts given: " .. (state.haircutsDone or 0) .. "\n⚽ Football 27 wins: " .. (state.footballWins or 0), 16)
+	T("<b>My stuff</b>\n" .. (#owned > 0 and table.concat(owned, "\n") or "Nothing yet — go earn some money!"), 16)
+	local auto = {}
+	for _, a in ipairs(state.autographs or {}) do
+		table.insert(auto, "⭐ " .. a)
+	end
+	T("<b>Superstar autographs (" .. #auto .. "/3)</b>\n" .. (#auto > 0 and table.concat(auto, "\n") or "Meet the superstars at Barcelona Grand Stadium!"), 16, Color3.fromRGB(255, 225, 130))
+end
+
+renderers.pets = function()
+	if not catalog then
+		return
+	end
+	local any = false
+	for _, p in ipairs(catalog.pets) do
+		if table.find(state.pets or {}, p.id) then
+			any = true
+			local active = state.pet == p.id
+			B((active and "✅ " .. p.name .. " (following you — tap to send home)") or ("🐾 Bring " .. p.name), active and Color3.fromRGB(60, 160, 90) or Color3.fromRGB(200, 120, 40), function()
+				Action:FireServer("equipPet", active and "" or p.id)
+			end, 50)
+		end
+	end
+	if not any then
+		T("You don't have a pet yet! 🐾\n\nVisit <b>PAWS PET SHOP</b> in Sunny City (west side of the main road). Puppies and kitties from $1,000 — or a flying <b>Baby Dragon</b> or <b>Rainbow Unicorn</b>!", 16)
+	end
+	T("💡 Pets make your Chirp posts get 50% more likes and unlock <b>Pet Vlog</b> videos on TubeStar!", 14, Color3.fromRGB(190, 190, 210))
+end
+
+renderers.closet = function()
+	if not catalog then
+		return
+	end
+	T(closetUnlocked and "🛍 You're at <b>DRIP FASHION</b> — buy and wear new looks!" or "👕 Your wardrobe. Buy new clothes & bling at <b>DRIP FASHION</b> in Sunny City.", 15)
+	T("Outfits", 18, WHITE, true)
+	for _, o in ipairs(catalog.outfits) do
+		local owned = table.find(state.outfits or {}, o.id)
+		local col = o.shirt and o.shirt:Lerp(Color3.new(0, 0, 0), 0.3) or Color3.fromRGB(80, 80, 95)
+		if owned then
+			local wearing = state.outfit == o.id
+			B((wearing and "✅ Wearing: " or "👕 Wear ") .. o.name, col, function()
+				Action:FireServer("wearOutfit", o.id)
+			end)
+		elseif closetUnlocked then
+			B("🛒 Buy " .. o.name .. " — $" .. fmt(o.price), col, function()
+				Action:FireServer("buyOutfit", o.id)
+			end)
+		end
+	end
+	T("Bling", 18, WHITE, true)
+	for _, a in ipairs(catalog.accessories) do
+		local owned = table.find(state.accs or {}, a.id)
+		if owned then
+			local on = table.find(state.accOn or {}, a.id)
+			B((on and "✅ " .. a.name .. " (tap to take off)") or ("✨ Put on " .. a.name), on and Color3.fromRGB(170, 130, 30) or Color3.fromRGB(90, 80, 60), function()
+				Action:FireServer("toggleAcc", a.id)
+			end)
+		elseif closetUnlocked then
+			B("🛒 Buy " .. a.name .. " — $" .. fmt(a.price), Color3.fromRGB(120, 95, 30), function()
+				Action:FireServer("buyAcc", a.id)
+			end)
+		end
+	end
+end
+
+renderers.help = function()
+	if catalog and catalog.isStudio then
+		B("🧪 STUDIO TEST: +$1,000,000", Color3.fromRGB(30, 140, 80), function()
+			Action:FireServer("devMoney")
+		end)
+	end
+	T("<b>How to get rich 💰</b>\n• ✂ Barber job (Sunny City)\n• 👨‍✈️ Pilot job — desk at every airport\n• ⚽ Footballer job — Coach Marco at the Barcelona stadium\n• 🥅 Penalty shootout vs superstars (press F near a star)\n• ▶️ Record TubeStar videos\n• 🎮 Win Football 27 on your GameStation\n• 💵 Payday every minute", 15)
+	T("<b>Where is everything? 🗺</b>\n• Spawn → Sunny City plaza\n• West side of main road: Barber, Tech World, Pet Shop, Drip Fashion\n• East side: Supercar Dealer, houses\n• South: Airport + Jet Sales\n• North-west: Space Center 🚀\n• Countries: Barcelona, New York, Tokyo, Paris, Dubai, Rio, London, Cairo, Agra + the Moon", 15)
+	T("<b>Prices</b>\nFlight $100 • Moon trip $2,000\nGameStation 5 $500 • Haircut $25\nPets $1,000 – $50,000 • Clothes $300 – $25,000\nCars $2,000 – $75,000\nHouse $50,000 • Jet $100,000\nSpaceship $250,000", 15, Color3.fromRGB(190, 220, 255))
+end
+
+------------------------------------------------------------------
+-- HUD refresh
+------------------------------------------------------------------
+local function zoneName(id)
+	if catalog then
+		for _, z in ipairs(catalog.zones) do
+			if z.id == id then
+				return z.emoji .. " " .. z.name
+			end
+		end
+	end
+	return id
+end
+local function refreshHud()
+	cashL.Text = "💵 $" .. fmt(state.cash)
+	folL.Text = "👥 " .. fmt(state.followers)
+	subL.Text = "🔴 " .. fmt(state.subs)
+	zoneL.Text = "📍 " .. zoneName(state.zone)
+end
+
+------------------------------------------------------------------
+-- Travel cutscene
+------------------------------------------------------------------
+local function playTravel(info)
+	closePhone()
+	local space = info.mode == "rocket" or info.mode == "ship"
+	local f = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = space and Color3.fromRGB(5, 5, 20) or Color3.fromRGB(90, 170, 255), BackgroundTransparency = 1, ZIndex = 50, Parent = overlayGui })
+	if not space then
+		new("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(70, 140, 255), Color3.fromRGB(200, 230, 255)), Parent = f })
+		for i = 1, 6 do
+			new("TextLabel", { BackgroundTransparency = 1, Text = "☁️", TextSize = 70 + i * 6, Position = UDim2.fromScale(math.random(), 0.15 + math.random() * 0.6), ZIndex = 51, TextTransparency = 0.2, Parent = f })
+		end
+	else
+		for i = 1, 40 do
+			new("Frame", { BackgroundColor3 = WHITE, Size = UDim2.fromOffset(3, 3), Position = UDim2.fromScale(math.random(), math.random()), ZIndex = 51, Parent = f })
+		end
+	end
+	local icon = ({ plane = "✈️", jet = "🛩️", rocket = "🚀", ship = "🛸" })[info.mode] or "✈️"
+	local mover = new("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Text = icon, TextSize = 110, Position = UDim2.fromScale(-0.15, 0.55), ZIndex = 52, Parent = f })
+	local title = new("TextLabel", {
+		AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.18), Size = UDim2.new(0.9, 0, 0, 60), BackgroundTransparency = 1,
+		Text = (space and "🚀 Launching to " or (info.mode == "jet" and "🛩️ Private jet to " or "✈️ Flying to ")) .. info.name .. " " .. info.emoji,
+		TextScaled = true, Font = FONT, TextColor3 = WHITE, TextStrokeTransparency = 0.3, ZIndex = 53, Parent = f,
+	})
+	TweenService:Create(f, TweenInfo.new(0.4), { BackgroundTransparency = 0 }):Play()
+	if space then
+		mover.Position = UDim2.fromScale(0.5, 1.1)
+		TweenService:Create(mover, TweenInfo.new(3.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(0.5, -0.2) }):Play()
+	else
+		TweenService:Create(mover, TweenInfo.new(3.2, Enum.EasingStyle.Sine), { Position = UDim2.fromScale(1.15, 0.45) }):Play()
+	end
+	task.delay(3.4, function()
+		TweenService:Create(f, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(title, TweenInfo.new(0.6), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		for _, c in ipairs(f:GetDescendants()) do
+			if c:IsA("TextLabel") then
+				TweenService:Create(c, TweenInfo.new(0.6), { TextTransparency = 1 }):Play()
+			elseif c:IsA("Frame") then
+				TweenService:Create(c, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
+			end
+		end
+		task.wait(0.7)
+		f:Destroy()
+	end)
+end
+
+-- camera flash for selfies
+local function selfieFlash(starName)
+	local f = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = WHITE, BackgroundTransparency = 0, ZIndex = 60, Parent = overlayGui })
+	new("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(500, 80), BackgroundTransparency = 1, Text = "📸 Selfie with " .. starName .. "!", TextScaled = true, Font = FONT, TextColor3 = Color3.fromRGB(30, 30, 40), ZIndex = 61, Parent = f })
+	TweenService:Create(f, TweenInfo.new(1.2), { BackgroundTransparency = 1 }):Play()
+	task.delay(1.2, function()
+		f:Destroy()
+	end)
+end
+
+------------------------------------------------------------------
+-- Haircut job mini-game
+------------------------------------------------------------------
+local jobFrame
+local function haircutJob(info)
+	closePhone()
+	if jobFrame then
+		jobFrame:Destroy()
+	end
+	jobFrame = new("Frame", {
+		AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromOffset(440, 400),
+		BackgroundColor3 = Color3.fromRGB(30, 25, 40), Parent = gui,
+	}, { corner(18), stroke(Color3.fromRGB(220, 80, 120), 3) })
+	autoScale(jobFrame, 460, 420)
+	local frame = jobFrame
+	new("TextLabel", { Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 34), BackgroundTransparency = 1, Text = "✂ HAIRCUT JOB", Font = FONT, TextSize = 28, TextColor3 = Color3.fromRGB(255, 150, 190), Parent = frame })
+	local info1 = new("TextLabel", { Position = UDim2.fromOffset(20, 48), Size = UDim2.new(1, -40, 0, 50), BackgroundTransparency = 1, RichText = true, TextWrapped = true,
+		Text = info.customer .. " wants: <b><font color=\"#FFD84D\">" .. info.wanted .. "</font></b>\nStep 1: pick the right style!", Font = FONT, TextSize = 19, TextColor3 = WHITE, Parent = frame })
+	local area = new("Frame", { Position = UDim2.fromOffset(20, 108), Size = UDim2.new(1, -40, 0, 230), BackgroundTransparency = 1, Parent = frame })
+	local function finish(style)
+		Action:FireServer("finishHaircutJob", style)
+		frame:Destroy()
+	end
+	local grid = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = area }, {
+		new("UIGridLayout", { CellSize = UDim2.fromOffset(190, 46), CellPadding = UDim2.fromOffset(10, 10) }),
+	})
+	for _, st in ipairs(catalog.hairstyles) do
+		local b = new("TextButton", { BackgroundColor3 = Color3.fromRGB(70, 55, 95), Text = st, Font = FONT, TextSize = 18, TextColor3 = WHITE, Parent = grid }, { corner(10) })
+		b.Activated:Connect(function()
+			grid:Destroy()
+			info1.Text = "You chose <b>" .. st .. "</b>.\nStep 2: SNIP SNIP! Click the scissors fast!"
+			local snips, need = 0, 12
+			local bar = new("Frame", { Position = UDim2.fromOffset(0, 160), Size = UDim2.new(1, 0, 0, 20), BackgroundColor3 = Color3.fromRGB(60, 60, 70), Parent = area }, { corner(10) })
+			local fill = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(255, 120, 170), Parent = bar }, { corner(10) })
+			local snip = new("TextButton", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(150, 130), BackgroundColor3 = Color3.fromRGB(220, 80, 120), Text = "✂️", TextSize = 80, Font = FONT, TextColor3 = WHITE, Parent = area }, { corner(30) })
+			local cd = false
+			snip.Activated:Connect(function()
+				if cd then
+					return
+				end
+				cd = true
+				snips += 1
+				fill.Size = UDim2.fromScale(snips / need, 1)
+				snip.Rotation = (snips % 2 == 0) and 15 or -15
+				if snips >= need then
+					finish(st)
+					return
+				end
+				task.wait(0.22)
+				cd = false
+			end)
+		end)
+	end
+	local cancel = new("TextButton", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Size = UDim2.fromOffset(140, 36), BackgroundColor3 = Color3.fromRGB(80, 80, 95), Text = "Quit job", Font = FONT, TextSize = 16, TextColor3 = WHITE, Parent = frame }, { corner(10) })
+	cancel.Activated:Connect(function()
+		Action:FireServer("cancelHaircutJob")
+		frame:Destroy()
+	end)
+end
+
+------------------------------------------------------------------
+-- Driving / flying (client controls the vehicle it sits in)
+------------------------------------------------------------------
+local driveUI = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -20), Size = UDim2.fromOffset(330, 60), BackgroundTransparency = 1, Visible = false, Parent = gui })
+local speedL = new("TextLabel", { Size = UDim2.fromOffset(150, 60), BackgroundColor3 = Color3.fromRGB(20, 20, 30), BackgroundTransparency = 0.2, Text = "0 km/h", Font = FONT, TextSize = 24, TextColor3 = WHITE, Parent = driveUI }, { corner(14) })
+local upBtn = new("TextButton", { Position = UDim2.fromOffset(160, 0), Size = UDim2.fromOffset(80, 60), BackgroundColor3 = Color3.fromRGB(60, 140, 255), Text = "▲ E", Font = FONT, TextSize = 22, TextColor3 = WHITE, Parent = driveUI }, { corner(14) })
+local downBtn = new("TextButton", { Position = UDim2.fromOffset(250, 0), Size = UDim2.fromOffset(80, 60), BackgroundColor3 = Color3.fromRGB(60, 140, 255), Text = "▼ Q", Font = FONT, TextSize = 22, TextColor3 = WHITE, Parent = driveUI }, { corner(14) })
+local holdUp, holdDown = false, false
+local function holdable(btn, set)
+	btn.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			set(true)
+		end
+	end)
+	btn.InputEnded:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+			set(false)
+		end
+	end)
+end
+holdable(upBtn, function(v) holdUp = v end)
+holdable(downBtn, function(v) holdDown = v end)
+
+local speed = 0
+-- speedboats: stay on the water surface, bounce off land, piers and the big ships
+local waterParams = RaycastParams.new()
+waterParams.FilterType = Enum.RaycastFilterType.Include
+waterParams.FilterDescendantsInstances = { workspace.Terrain }
+waterParams.IgnoreWater = false
+local hitParams = RaycastParams.new()
+hitParams.FilterType = Enum.RaycastFilterType.Exclude
+hitParams.IgnoreWater = true
+hitParams.RespectCanCollide = true
+local shipBoxes = {} -- [model] = offset of its bounding box from its pivot, and its size
+local lastBoat = nil
+local function waterAt(pos)
+	local hit = workspace:Raycast(pos + Vector3.new(0, 25, 0), Vector3.new(0, -60, 0), waterParams)
+	if hit and hit.Material == Enum.Material.Water then
+		return hit.Position.Y
+	end
+	return nil
+end
+local function hitsShip(pos)
+	local world = workspace:FindFirstChild("World")
+	local zf = world and world:FindFirstChild(player:GetAttribute("Zone") or "")
+	local ships = zf and zf:FindFirstChild("SeaShips")
+	if not ships then
+		return false
+	end
+	for _, m in ipairs(ships:GetChildren()) do
+		if m:IsA("Model") then
+			local piv = m:GetPivot()
+			if (piv.Position - pos).Magnitude < 160 then
+				local info = shipBoxes[m]
+				if not info then
+					local bb, size = m:GetBoundingBox()
+					info = { piv:ToObjectSpace(bb), size }
+					shipBoxes[m] = info
+				end
+				local rel = (piv * info[1]):PointToObjectSpace(pos)
+				if math.abs(rel.X) < info[2].X / 2 + 3 and math.abs(rel.Z) < info[2].Z / 2 + 3 then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+local function boatEffects(model, spd)
+	local root = model.PrimaryPart
+	local engine = root and root:FindFirstChild("Engine")
+	if engine then
+		if not engine.IsPlaying then
+			engine:Play()
+		end
+		engine.PlaybackSpeed = 0.8 + math.abs(spd) / 60
+		engine.Volume = 0.2 + math.abs(spd) / 160
+	end
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("ParticleEmitter") then
+			if d.Name == "Wake" then
+				d.Rate = math.abs(spd) > 4 and math.abs(spd) * 1.2 or 0
+			elseif d.Name == "Spray" then
+				d.Rate = spd > 25 and (spd - 20) * 1.5 or 0
+			end
+		end
+	end
+end
+local function stopBoatEffects(model)
+	if not (model and model.Parent) then
+		return
+	end
+	local root = model.PrimaryPart
+	local engine = root and root:FindFirstChild("Engine")
+	if engine then
+		engine:Stop()
+	end
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("ParticleEmitter") then
+			d.Rate = 0
+		end
+	end
+end
+local shipCheckT = 0
+local shipBlocked = false
+RunService.Heartbeat:Connect(function(dt)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local seat = hum and hum.SeatPart
+	if not (seat and seat:IsA("VehicleSeat") and seat:GetAttribute("MaxSpeed")) then
+		speed = 0
+		driveUI.Visible = false
+		if lastBoat then
+			stopBoatEffects(lastBoat)
+			lastBoat = nil
+		end
+		return
+	end
+	local root = seat.Parent and seat.Parent.PrimaryPart
+	local lv = root and root:FindFirstChild("Drive")
+	local av = root and root:FindFirstChild("Turn")
+	if not (lv and av) then
+		return
+	end
+	local flying = seat:GetAttribute("Flying")
+	driveUI.Visible = true
+	upBtn.Visible, downBtn.Visible = flying, flying
+	local maxS = seat:GetAttribute("MaxSpeed")
+	local throttle, steer = seat.ThrottleFloat, seat.SteerFloat
+	local target = throttle >= 0 and throttle * maxS or throttle * maxS * 0.4
+	speed += (target - speed) * math.min(1, dt * (throttle == 0 and 1.2 or 0.9))
+	local look = root.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	flat = flat.Magnitude > 0.01 and flat.Unit or Vector3.new(0, 0, -1)
+	if seat:GetAttribute("Boat") then
+		local model = seat.Parent
+		lastBoat = model
+		local pos = root.Position
+		-- bow check: is there still water (and nothing solid) just ahead?
+		local dirSign = speed >= 0 and 1 or -1
+		local reach = 11 + math.abs(speed) * 0.2
+		local ahead = pos + flat * dirSign * reach
+		hitParams.FilterDescendantsInstances = { char, model }
+		local blocked = math.abs(speed) > 0.5 and (waterAt(ahead) == nil
+			or workspace:Raycast(pos + Vector3.new(0, 0.5, 0), flat * dirSign * reach, hitParams) ~= nil)
+		shipCheckT -= dt
+		if shipCheckT <= 0 then
+			shipCheckT = 0.2
+			shipBlocked = math.abs(speed) > 0.5 and hitsShip(ahead)
+		end
+		if blocked or shipBlocked then
+			speed = -speed * 0.3 -- bump!
+			shipBlocked = false
+		end
+		-- float on the surface with a gentle bob; lean back a little when going fast
+		local wy = waterAt(pos)
+		local vy = 0
+		if wy then
+			local bob = math.sin(os.clock() * 2.1) * 0.18 + math.clamp(math.abs(speed) / 60, 0, 1) * 0.35
+			vy = math.clamp((wy + bob - (pos.Y - 0.2)) * 6, -25, 25)
+		else
+			vy = -6
+		end
+		lv.VectorVelocity = flat * speed + Vector3.new(0, vy, 0)
+		boatEffects(model, speed)
+	elseif flying then
+		local vert = 0
+		if UIS:IsKeyDown(Enum.KeyCode.E) or holdUp or padDown(Enum.KeyCode.ButtonR1) then
+			vert = 1
+		elseif UIS:IsKeyDown(Enum.KeyCode.Q) or holdDown or padDown(Enum.KeyCode.ButtonL1) then
+			vert = -1
+		end
+		lv.VectorVelocity = flat * speed + Vector3.new(0, vert * 45, 0)
+	else
+		lv.PlaneVelocity = Vector2.new(flat.X * speed, flat.Z * speed)
+	end
+	local turnFactor = math.clamp(speed / 15, -1, 1)
+	av.AngularVelocity = Vector3.new(0, -steer * (flying and 1.1 or 1.8) * turnFactor, 0)
+	speedL.Text = math.floor(math.abs(speed) * 1.6) .. " km/h"
+end)
+
+------------------------------------------------------------------
+-- Pets follow their owners (every client animates every pet)
+------------------------------------------------------------------
+task.spawn(function()
+	local petsFolder = workspace:WaitForChild("Pets", 60)
+	if not petsFolder then
+		return
+	end
+	RunService.RenderStepped:Connect(function(dt)
+		local t = os.clock()
+		for _, pet in ipairs(petsFolder:GetChildren()) do
+			local owner = Players:GetPlayerByUserId(pet:GetAttribute("Owner") or 0)
+			local hrp = owner and owner.Character and owner.Character:FindFirstChild("HumanoidRootPart")
+			local hum = owner and owner.Character and owner.Character:FindFirstChildOfClass("Humanoid")
+			if hrp and hum and pet.PrimaryPart then
+				local float = pet:GetAttribute("Float")
+				local groundOffset = -(hum.HipHeight + hrp.Size.Y / 2)
+				local bob = float and (2.5 + math.sin(t * 2.5) * 0.6) or (hum.MoveDirection.Magnitude > 0 and math.abs(math.sin(t * 10)) * 0.4 or 0)
+				local pos = (hrp.CFrame * CFrame.new(3.5, groundOffset + bob, 3.5)).Position
+				local target = CFrame.new(pos) * hrp.CFrame.Rotation
+				local cur = pet:GetPivot()
+				if (cur.Position - pos).Magnitude > 60 then
+					pet:PivotTo(target)
+				else
+					pet:PivotTo(cur:Lerp(target, math.min(1, dt * 7)))
+				end
+			end
+		end
+	end)
+end)
+
+------------------------------------------------------------------
+-- Zone effects (low gravity + night sky on the Moon)
+------------------------------------------------------------------
+local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+-- every city has its own sky, light and air, so you can tell where you are at a glance
+local RGB = Color3.fromRGB
+local SKY = {
+	home = { clock = 14.5, density = 0.32, haze = 1.4, color = RGB(200, 210, 225), decay = RGB(110, 125, 150), tint = RGB(255, 251, 246), sat = 0.08, cover = 0.5 },
+	spain = { clock = 13.5, density = 0.27, haze = 1.1, color = RGB(205, 215, 232), decay = RGB(120, 145, 180), tint = RGB(255, 247, 232), sat = 0.15, cover = 0.25 },
+	usa = { clock = 16, density = 0.3, haze = 1.0, color = RGB(200, 210, 228), decay = RGB(100, 115, 145), tint = RGB(244, 248, 255), sat = 0.05, cover = 0.5 },
+	japan = { clock = 17.9, density = 0.36, haze = 1.8, color = RGB(235, 185, 175), decay = RGB(130, 90, 140), tint = RGB(255, 232, 236), sat = 0.12, cover = 0.4 },
+	france = { clock = 17.2, density = 0.3, haze = 1.6, color = RGB(240, 215, 190), decay = RGB(175, 130, 110), tint = RGB(255, 238, 215), sat = 0.1, cover = 0.4 },
+	dubai = { clock = 13, density = 0.38, haze = 2.6, color = RGB(236, 216, 182), decay = RGB(205, 165, 115), tint = RGB(255, 244, 225), sat = 0.05, cover = 0.1 },
+	brazil = { clock = 12.5, density = 0.24, haze = 0.8, color = RGB(190, 215, 240), decay = RGB(90, 130, 175), tint = RGB(248, 255, 250), sat = 0.22, cover = 0.45 },
+	london = { clock = 12, density = 0.42, haze = 2.3, color = RGB(188, 193, 203), decay = RGB(115, 120, 132), tint = RGB(232, 238, 250), sat = -0.12, cover = 0.9 },
+	egypt = { clock = 15.5, density = 0.42, haze = 3, color = RGB(236, 205, 160), decay = RGB(215, 150, 90), tint = RGB(255, 236, 205), sat = 0.05, cover = 0.08 },
+	madrid = { clock = 16.4, density = 0.28, haze = 1.3, color = RGB(240, 200, 175), decay = RGB(170, 110, 120), tint = RGB(255, 236, 222), sat = 0.14, cover = 0.2 },
+	india = { clock = 9.3, density = 0.4, haze = 2.4, color = RGB(242, 214, 188), decay = RGB(205, 150, 110), tint = RGB(255, 238, 222), sat = 0.12, cover = 0.3 },
+	saudi = { clock = 15.6, density = 0.4, haze = 2.8, color = RGB(242, 214, 176), decay = RGB(212, 150, 98), tint = RGB(255, 240, 220), sat = 0.06, cover = 0.05 },
+	-- the Amazon rainforest (inside the Brazil zone): humid morning mist, green light, brown river
+	amazon = { clock = 9.4, density = 0.46, haze = 2.4, color = RGB(186, 205, 186), decay = RGB(92, 120, 92), tint = RGB(238, 255, 236), sat = 0.18, cover = 0.75 },
+}
+-- the colour of the sea / river in each city: { colour, transparency, wave size }
+-- { colour, transparency, wave size, wave speed, reflectance }
+local WATER = {
+	-- reflectance kept low: very shiny water looks like polished stone, especially on lower graphics settings
+	home = { RGB(20, 120, 160), 0.6, 0.18, 9, 0.3 }, spain = { RGB(18, 110, 165), 0.6, 0.2, 9, 0.3 },
+	brazil = { RGB(22, 130, 150), 0.6, 0.2, 9, 0.3 }, dubai = { RGB(30, 150, 160), 0.65, 0.15, 8, 0.25 },
+	usa = { RGB(30, 90, 115), 0.5, 0.18, 9, 0.3 }, london = { RGB(60, 82, 74), 0.35, 0.1, 6, 0.3 },
+	egypt = { RGB(40, 105, 110), 0.45, 0.1, 6, 0.3 },
+	-- murky Amazon: dark tea-brown, gentle ripples, a little reflective
+	amazon = { RGB(112, 88, 54), 0.2, 0.1, 5, 0.45 }, -- café-au-lait, you can't see the bottom
+}
+local defaultWater = { RGB(20, 115, 150), 0.6, 0.18, 9, 0.3 }
+local function inAmazon()
+	local c = workspace:GetAttribute("AmazonCenter")
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	return player:GetAttribute("Zone") == "brazil" and typeof(c) == "Vector3" and hrp ~= nil and (hrp.Position - c).Magnitude < 800
+end
+local currentSky = SKY.home
+-- day / night: "day" uses each city's own daytime, "night" is late evening with city lights, "cycle" runs a full day in 12 minutes
+local timeMode = "day"
+local cycleClock = 12
+local function cityClock(sky)
+	if timeMode == "night" then
+		return 21.2
+	elseif timeMode == "cycle" then
+		return cycleClock
+	end
+	return sky.clock
+end
+
+local function applyZone()
+	local z = player:GetAttribute("Zone")
+	atmo = atmo or Lighting:FindFirstChildOfClass("Atmosphere")
+	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
+	local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+	if z == "space" then
+		workspace.Gravity = 35
+		Lighting.ClockTime = 0
+		Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 160)
+		Lighting.Brightness = 3
+		if atmo then atmo.Density = 0 end
+		if clouds then clouds.Enabled = false end
+	else
+		workspace.Gravity = 196.2
+		Lighting.OutdoorAmbient = Color3.fromRGB(125, 128, 138)
+		Lighting.Brightness = 3
+		local jungle = inAmazon()
+		local sky = jungle and SKY.amazon or SKY[z] or SKY.home
+		currentSky = sky
+		local terr = workspace.Terrain
+		local w = WATER[jungle and "amazon" or z] or defaultWater
+		pcall(function()
+			terr.WaterColor, terr.WaterTransparency, terr.WaterWaveSize = w[1], w[2], w[3]
+			terr.WaterWaveSpeed, terr.WaterReflectance = w[4], w[5]
+		end)
+		-- light shafts through the rainforest canopy
+		local rays = Lighting:FindFirstChildOfClass("SunRaysEffect")
+		if rays then
+			rays.Intensity = jungle and 0.22 or 0.05
+			rays.Spread = 0.6
+		end
+		Lighting.ClockTime = cityClock(sky)
+		local ti = TweenInfo.new(1.5)
+		if atmo then
+			TweenService:Create(atmo, ti, { Density = sky.density, Haze = sky.haze, Color = sky.color, Decay = sky.decay }):Play()
+		end
+		if cc then
+			TweenService:Create(cc, ti, { TintColor = sky.tint, Saturation = sky.sat }):Play()
+		end
+		if clouds then
+			clouds.Enabled = true
+			TweenService:Create(clouds, ti, { Cover = sky.cover }):Play()
+		end
+	end
+end
+player:GetAttributeChangedSignal("Zone"):Connect(applyZone)
+-- entering / leaving the Amazon changes the sky and the colour of the river
+task.spawn(function()
+	local was = false
+	while true do
+		task.wait(1.5)
+		local now = inAmazon()
+		if now ~= was then
+			was = now
+			applyZone()
+		end
+	end
+end)
+
+-- quick buttons under the music button: 📍 Places and ☀️ Day / 🌙 Night / 🔄 Auto
+local function sideButton(y, icon, caption)
+	local b = new("TextButton", {
+		AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 22, 0.5, y), Size = UDim2.fromOffset(52, 52),
+		BackgroundColor3 = Color3.fromRGB(25, 25, 35), Text = icon, TextSize = 26, Font = FONT, TextColor3 = WHITE, Parent = gui,
+	}, { corner(16) })
+	local cap = new("TextLabel", { Size = UDim2.new(1, 20, 0, 14), Position = UDim2.new(0, -10, 1, 2), BackgroundTransparency = 1, Text = caption, Font = FONT, TextSize = 12, TextColor3 = WHITE, TextStrokeTransparency = 0.3, Parent = b })
+	return b, cap
+end
+local placesBtn = sideButton(150, "📍", "Places (P)")
+placesBtn.Activated:Connect(function()
+	openApp("taxi")
+end)
+local timeBtn, timeCap = sideButton(222, "☀️", "Day (T)")
+local TIME_MODES = { day = { "☀️", "Day (T)", "night" }, night = { "🌙", "Night (T)", "cycle" }, cycle = { "🔄", "Day+Night (T)", "day" } }
+local function setTimeMode(mode)
+	timeMode = mode
+	timeBtn.Text = TIME_MODES[mode][1]
+	timeCap.Text = TIME_MODES[mode][2]
+	if mode == "cycle" then
+		cycleClock = Lighting.ClockTime
+	end
+	applyZone()
+	notify(mode == "day" and "☀️ Daytime" or (mode == "night" and "🌙 Night time — see the city lights!" or "🔄 Day and night now change by themselves"))
+end
+timeBtn.Activated:Connect(function()
+	setTimeMode(TIME_MODES[timeMode][3])
+end)
+UIS.InputBegan:Connect(function(input, gp)
+	if gp then
+		return
+	end
+	if input.KeyCode == Enum.KeyCode.T then
+		setTimeMode(TIME_MODES[timeMode][3])
+	elseif input.KeyCode == Enum.KeyCode.P then
+		if phone.Visible and currentApp == "taxi" then
+			closePhone()
+		else
+			openApp("taxi")
+		end
+	end
+end)
+RunService.Heartbeat:Connect(function(dt)
+	if timeMode == "cycle" and player:GetAttribute("Zone") ~= "space" and not AmazonTour.lightingBusy() then
+		cycleClock = (cycleClock + dt * 24 / 720) % 24
+		Lighting.ClockTime = cycleClock
+	end
+end)
+
+-- zoo animals wander around their enclosures (only animated when you are near the zoo)
+task.spawn(function()
+	local pens = {}
+	local function scan()
+		local world = workspace:FindFirstChild("World")
+		for _, pf in ipairs(world and world:GetDescendants() or {}) do
+			if pf:IsA("Folder") and pf.Name == "AnimalPen" and not pens[pf] and pf:GetAttribute("Center") then
+				local pen = { zone = pf:GetAttribute("Zone") or "home", center = pf:GetAttribute("Center"), hx = pf:GetAttribute("HX") or 20, hz = pf:GetAttribute("HZ") or 20, speed = pf:GetAttribute("Speed") or 2, animals = {} }
+				for _, a in ipairs(pf:GetChildren()) do
+					if a:IsA("Model") then
+						local cf = a:GetPivot()
+						local _, yaw = cf:ToOrientation()
+						table.insert(pen.animals, { model = a, pos = cf.Position, yaw = yaw, wait = math.random() * 4, phase = math.random() * 6 })
+					end
+				end
+				pens[pf] = pen
+			end
+		end
+	end
+	task.wait(15)
+	scan()
+	local lastScan = os.clock()
+	RunService.Heartbeat:Connect(function(dt)
+		if os.clock() - lastScan > 20 and time() < 300 then
+			lastScan = os.clock()
+			scan()
+		end
+		local cam = workspace.CurrentCamera
+		if not cam then
+			return
+		end
+		local myZone = player:GetAttribute("Zone")
+		dt = math.min(dt, 0.1)
+		for _, pen in pairs(pens) do
+			if pen.zone == myZone and (cam.CFrame.Position - pen.center).Magnitude < 450 then
+				for _, a in ipairs(pen.animals) do
+					if a.wait > 0 then
+						a.wait -= dt
+						if a.wait <= 0 then
+							a.target = pen.center + Vector3.new((math.random() * 2 - 1) * pen.hx, 0, (math.random() * 2 - 1) * pen.hz)
+						end
+					elseif a.target then
+						local d = Vector3.new(a.target.X - a.pos.X, 0, a.target.Z - a.pos.Z)
+						local dist = d.Magnitude
+						if dist < 0.5 then
+							a.target = nil
+							a.wait = 2 + math.random() * 6
+						else
+							local want = math.atan2(-d.X, -d.Z)
+							local diff = (want - a.yaw + math.pi) % (2 * math.pi) - math.pi
+							a.yaw += diff * math.min(1, dt * 2.5)
+							if math.abs(diff) < 0.6 then
+								a.pos += d.Unit * math.min(dist, pen.speed * dt)
+							end
+						end
+					end
+					a.phase += dt * pen.speed * 2.2
+					local moving = a.target ~= nil and a.wait <= 0
+					local bob = moving and math.abs(math.sin(a.phase)) * 0.12 or 0
+					local sway = moving and math.sin(a.phase) * 0.03 or math.sin(a.phase * 0.2) * 0.01
+					a.model:PivotTo(CFrame.new(a.pos + Vector3.new(0, bob, 0)) * CFrame.Angles(0, a.yaw, sway))
+				end
+			end
+		end
+	end)
+end)
+
+-- jump pads (on the Moon): step on one and you fly high in the low gravity
+task.spawn(function()
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local lastJump = 0
+	while true do
+		task.wait(0.1)
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if hrp and hum and not hum.SeatPart and os.clock() - lastJump > 1.2 then
+			params.FilterDescendantsInstances = { char }
+			local hit = workspace:Raycast(hrp.Position, Vector3.new(0, -5, 0), params)
+			if hit and hit.Instance.Name == "JumpPad" then
+				lastJump = os.clock()
+				local boost = hit.Instance:GetAttribute("Boost") or 120
+				local fwd = hrp.CFrame.LookVector * 25
+				hrp.AssemblyLinearVelocity = Vector3.new(fwd.X, boost, fwd.Z)
+				notify("🚀 WHOOSH! Low-gravity super jump!", "good")
+			end
+		end
+	end
+end)
+
+-- clearer air high up (e.g. on the Burj Sky Deck) so you can see the whole city and desert
+task.spawn(function()
+	local high = false
+	while true do
+		task.wait(1)
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+		if hrp and atmo and player:GetAttribute("Zone") ~= "space" then
+			local nowHigh = hrp.Position.Y > 150
+			if nowHigh ~= high then
+				high = nowHigh
+				TweenService:Create(atmo, TweenInfo.new(2), { Density = currentSky.density * (high and 0.55 or 1), Haze = currentSky.haze * (high and 0.4 or 1) }):Play()
+			end
+		end
+	end
+end)
+
+------------------------------------------------------------------
+-- City traffic: cars drive along the roads of the city you are in
+------------------------------------------------------------------
+task.spawn(function()
+	local trafficFolder = workspace:WaitForChild("Traffic", 120)
+	if not trafficFolder then
+		return
+	end
+	-- each car remembers how far along its road it is and how fast it goes,
+	-- so it can brake for people / cars in front and then drive on again
+	local carState = {}
+	trafficFolder.ChildRemoved:Connect(function(c)
+		carState[c] = nil
+	end)
+	local STOP_AHEAD, LANE_HALF = 24, 5.5
+	-- ground check ignores cars, people and pets
+	local groundParams = RaycastParams.new()
+	groundParams.FilterType = Enum.RaycastFilterType.Exclude
+	local function refreshFilter()
+		local list = { trafficFolder }
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr.Character then
+				table.insert(list, plr.Character)
+			end
+		end
+		local pets = workspace:FindFirstChild("Pets")
+		if pets then
+			table.insert(list, pets)
+		end
+		for _, m in ipairs(workspace:GetChildren()) do
+			if m:IsA("Model") and string.sub(m.Name, -8) == "_Vehicle" then
+				table.insert(list, m)
+			end
+		end
+		groundParams.FilterDescendantsInstances = list
+	end
+	refreshFilter()
+	task.spawn(function()
+		while true do
+			task.wait(2)
+			refreshFilter()
+		end
+	end)
+	RunService.Heartbeat:Connect(function(dt)
+		dt = math.min(dt, 0.1)
+		local zone = player:GetAttribute("Zone")
+		local t = os.clock()
+		-- things traffic must not drive through: every player + every player vehicle
+		local obstacles = {}
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local ch = plr.Character
+			local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				table.insert(obstacles, hrp.Position)
+			end
+		end
+		for _, m in ipairs(workspace:GetChildren()) do
+			if m:IsA("Model") and m.PrimaryPart and string.sub(m.Name, -8) == "_Vehicle" then
+				local cf, size = m:GetBoundingBox()
+				table.insert(obstacles, cf.Position)
+				-- also the front and back of long vehicles
+				local look = m.PrimaryPart.CFrame.LookVector
+				local half = math.min(size.Z, 30) / 2
+				table.insert(obstacles, cf.Position + look * half)
+				table.insert(obstacles, cf.Position - look * half)
+			end
+		end
+		-- group cars by lane so they keep their distance
+		local lanes = {}
+		local cars = {}
+		for _, car in ipairs(trafficFolder:GetChildren()) do
+			if car:GetAttribute("Zone") == zone and car.PrimaryPart then
+				local a, b = car:GetAttribute("A"), car:GetAttribute("B")
+				local spd, off = car:GetAttribute("Speed"), car:GetAttribute("Offset")
+				if a and b and spd then
+					local delta = b - a
+					local len = delta.Magnitude
+					local st = carState[car]
+					if not st then
+						st = { s = (t * spd + (off or 0)) % len, v = spd }
+						carState[car] = st
+					end
+					st.a, st.dir, st.len, st.spd = a, delta / len, len, spd
+					local key = tostring(a) .. "|" .. tostring(b)
+					lanes[key] = lanes[key] or {}
+					table.insert(lanes[key], st)
+					table.insert(cars, { car, st, lanes[key] })
+				end
+			end
+		end
+		for _, item in ipairs(cars) do
+			local car, st, lane = item[1], item[2], item[3]
+			local pos = st.a + st.dir * st.s
+			local blocked = false
+			for _, q in ipairs(obstacles) do
+				local rel = q - pos
+				local along = rel:Dot(st.dir)
+				if along > -2 and along < STOP_AHEAD and math.abs(rel.Y) < 12 then
+					local side = rel - st.dir * along
+					if Vector3.new(side.X, 0, side.Z).Magnitude < LANE_HALF then
+						blocked = true
+						break
+					end
+				end
+			end
+			if not blocked then
+				for _, other in ipairs(lane) do
+					if other ~= st then
+						local gap = (other.s - st.s) % st.len
+						if gap > 0 and gap < 18 then
+							blocked = true
+							break
+						end
+					end
+				end
+			end
+			local target = blocked and 0 or st.spd
+			local rate = blocked and 8 or 1.5
+			st.v += (target - st.v) * math.min(1, dt * rate)
+			if st.v < 0.3 and blocked then
+				st.v = 0
+			end
+			st.s = (st.s + st.v * dt) % st.len
+			-- put the wheels exactly on whatever is under the car (road or ground)
+			local p = st.a + st.dir * st.s
+			st.groundT = (st.groundT or 0) - dt
+			if st.groundT <= 0 or not st.groundY then
+				st.groundT = 0.3
+				local hit = workspace:Raycast(p + Vector3.new(0, 6, 0), Vector3.new(0, -14, 0), groundParams)
+				st.groundY = hit and hit.Position.Y or (p.Y + (workspace:GetAttribute("RoadTop") or 0.25))
+			end
+			p = Vector3.new(p.X, st.groundY + 0.6, p.Z)
+			car:PivotTo(CFrame.lookAt(p, p + st.dir))
+		end
+	end)
+end)
+
+------------------------------------------------------------------
+-- Server messages
+------------------------------------------------------------------
+------------------------------------------------------------------
+-- School class quiz 📚
+------------------------------------------------------------------
+local quizUI = nil
+local function closeQuiz()
+	if quizUI then
+		quizUI:Destroy()
+		quizUI = nil
+	end
+	GuiService.SelectedObject = nil
+end
+local function showQuestion(q)
+	local frame = quizUI
+	if not frame then
+		return
+	end
+	frame.Q.Text = "Question " .. q.n .. " of " .. q.total .. "\n" .. q.q
+	for _, b in ipairs(frame.Opts:GetChildren()) do
+		if b:IsA("TextButton") then
+			b:Destroy()
+		end
+	end
+	local first
+	for i, opt in ipairs(q.options) do
+		local btn = new("TextButton", { Name = "Opt" .. i, LayoutOrder = i, Size = UDim2.new(1, 0, 0, 46), BackgroundColor3 = Color3.fromRGB(60, 110, 200), Text = opt, Font = FONT, TextSize = 22, TextColor3 = WHITE, Parent = frame.Opts }, { corner(10) })
+		btn.Activated:Connect(function()
+			if frame:GetAttribute("Locked") then
+				return
+			end
+			frame:SetAttribute("Locked", true)
+			frame:SetAttribute("Picked", i)
+			btn.BackgroundColor3 = Color3.fromRGB(120, 120, 140)
+			Action:FireServer("schoolAnswer", i)
+		end)
+		first = first or btn
+	end
+	frame:SetAttribute("Locked", false)
+	if UIS.GamepadEnabled and first then
+		GuiService.SelectedObject = first
+	end
+end
+local function schoolQuiz(data)
+	closeQuiz()
+	local frame = new("Frame", { Name = "SchoolQuiz", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(460, 400), BackgroundColor3 = Color3.fromRGB(28, 52, 40), Parent = gui }, { corner(18), stroke(Color3.fromRGB(240, 220, 150), 3) })
+	new("TextLabel", { Name = "Title", Size = UDim2.new(1, -60, 0, 40), Position = UDim2.fromOffset(12, 8), BackgroundTransparency = 1, Text = "📚 " .. data.school, Font = FONT, TextScaled = true, TextColor3 = Color3.fromRGB(255, 230, 150), Parent = frame })
+	new("TextLabel", { Name = "Q", Size = UDim2.new(1, -24, 0, 84), Position = UDim2.fromOffset(12, 52), BackgroundTransparency = 1, Text = "", Font = FONT, TextScaled = true, TextWrapped = true, TextColor3 = WHITE, Parent = frame })
+	new("Frame", { Name = "Opts", Size = UDim2.new(1, -40, 0, 220), Position = UDim2.fromOffset(20, 146), BackgroundTransparency = 1, Parent = frame }, { new("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }) })
+	local quit = new("TextButton", { Name = "Quit", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = Color3.fromRGB(150, 50, 50), Text = "✕", Font = FONT, TextSize = 20, TextColor3 = WHITE, Parent = frame }, { corner(18) })
+	quit.Activated:Connect(function()
+		Action:FireServer("schoolQuit")
+		closeQuiz()
+	end)
+	quizUI = frame
+	showQuestion({ n = data.n, total = data.total, q = data.q, options = data.options })
+end
+local function schoolResult(r)
+	local frame = quizUI
+	if not frame then
+		return
+	end
+	local picked = frame:GetAttribute("Picked")
+	for _, b in ipairs(frame.Opts:GetChildren()) do
+		if b:IsA("TextButton") then
+			local i = tonumber(string.sub(b.Name, 4))
+			if i == r.right then
+				b.BackgroundColor3 = Color3.fromRGB(60, 170, 80)
+			elseif i == picked then
+				b.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+			end
+		end
+	end
+	frame.Q.Text = r.ok and "✅ Correct! Well done!" or "❌ Not quite — the green one is right."
+	task.delay(1.5, function()
+		if quizUI ~= frame then
+			return
+		end
+		if r.nextQ then
+			showQuestion(r.nextQ)
+		elseif r.done then
+			for _, b in ipairs(frame.Opts:GetChildren()) do
+				if b:IsA("TextButton") then
+					b:Destroy()
+				end
+			end
+			frame.Q.Text = (r.done.star and "⭐ STAR STUDENT! ⭐\n" or "Class finished!\n") .. r.done.score .. " / 3 correct  •  +$" .. r.done.cash
+			task.delay(3.5, function()
+				if quizUI == frame then
+					closeQuiz()
+				end
+			end)
+		end
+	end)
+end
+
+-- trampolines and the pool diving board (parts with a "Bounce" attribute)
+do
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local lastB = 0
+	RunService.Heartbeat:Connect(function()
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if not (hrp and hum) or os.clock() - lastB < 0.3 or hum.FloorMaterial == Enum.Material.Air or hum.SeatPart then
+			return
+		end
+		params.FilterDescendantsInstances = { char }
+		local hit = workspace:Raycast(hrp.Position, Vector3.new(0, -(hum.HipHeight + hrp.Size.Y / 2 + 1.5), 0), params)
+		local b = hit and hit.Instance:GetAttribute("Bounce")
+		if b then
+			lastB = os.clock()
+			local v = hrp.AssemblyLinearVelocity
+			hrp.AssemblyLinearVelocity = Vector3.new(v.X, b, v.Z)
+		end
+	end)
+end
+
+ToClient.OnClientEvent:Connect(function(kind, a, b, c)
+	if Prog.onEvent(kind, a, b, c) then
+		return
+	end
+	if kind == "init" then
+		catalog = a
+		refreshHud()
+	elseif kind == "state" then
+		state = a
+		refreshHud()
+		Prog.onState(a)
+		if phone.Visible and not busy and currentApp ~= "chirp" and not UIS:GetFocusedTextBox() then
+			render()
+		end
+	elseif kind == "notify" then
+		notify(a, b)
+	elseif kind == "openApp" then
+		if a == "hair" then
+			hairUnlocked = true
+		elseif a == "closet" then
+			closetUnlocked = true
+		end
+		openApp(a)
+	elseif kind == "pilotJob" then
+		pilotJob(a)
+	elseif kind == "trainJob" then
+		trainJob()
+	elseif kind == "penaltyStart" then
+		MatchSim.setPaused(true)
+		penaltyStart(a)
+	elseif kind == "penaltyShotResult" then
+		if penInfo then
+			local head = a.result == "goal" and "⚽ GOAL!" or (a.result == "saved" and "🧤 SAVED!" or "😬 MISSED!")
+			penInfo.Text = head .. "   Shot " .. a.shots .. "/5 • Goals " .. a.goals
+		end
+	elseif kind == "penaltyReady" then
+		if penInfo then
+			setPenButtons(true)
+		end
+	elseif kind == "penaltyEnd" then
+		if penFrame then
+			penFrame:Destroy()
+			penFrame, penInfo, penButtons = nil, nil, nil
+		end
+		freeze(false)
+		MatchSim.setPaused(false)
+	elseif kind == "travel" then
+		playTravel(a)
+	elseif kind == "taxiRide" then
+		taxiRide(a)
+	elseif kind == "amazonTour" then
+		closePhone()
+		AmazonTour.start(a)
+	elseif kind == "schoolQuiz" then
+		closePhone()
+		schoolQuiz(a)
+	elseif kind == "schoolResult" then
+		schoolResult(a)
+	elseif kind == "haircutJob" then
+		if catalog then
+			haircutJob(a)
+		end
+	elseif kind == "openFootball" then
+		startFootball()
+	elseif kind == "selfie" then
+		selfieFlash(a)
+	elseif kind == "videoResult" then
+		lastVideo = a
+		notify("▶️ Your " .. a.topic .. " video got " .. fmt(a.views) .. " views! +" .. fmt(a.subs) .. " subs, +$" .. fmt(a.cash), "good")
+	elseif kind == "feed" then
+		feed = a
+		renderFeed()
+	elseif kind == "newPost" then
+		table.insert(feed, 1, a)
+		while #feed > 30 do
+			table.remove(feed)
+		end
+		renderFeed()
+	elseif kind == "postUpdate" then
+		for _, p in ipairs(feed) do
+			if p.id == a then
+				p.likes = b
+			end
+		end
+		renderFeed()
+	end
+end)
+
+AmazonTour.init(gui, Action)
+Action:FireServer("ready")
+-- safety net: if the server was still building the world and missed our "ready", ask again
+task.spawn(function()
+	for _ = 1, 12 do
+		task.wait(5)
+		if catalog then
+			return
+		end
+		Action:FireServer("ready")
+	end
+end)
+applyZone()
+task.delay(2, function()
+	notify("👋 Welcome to DREAMLIFE! Open your 📱 Phone (press M) to get started.", "good")
+	notify("✂ Earn money at the barber shop, then buy supercars, jets, houses and fly the world!")
+end)
