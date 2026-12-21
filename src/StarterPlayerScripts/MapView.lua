@@ -230,7 +230,7 @@ end
 local function buildUI()
 	-- the minimap (top right, under the money bar)
 	miniHolder = make("Frame", {
-		Name = "MiniMap", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -14, 0, 92), Size = UDim2.fromOffset(176, 176),
+		Name = "MiniMap", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(176, 176),
 		BackgroundColor3 = C(20, 22, 30), BackgroundTransparency = 0.1,
 	}, gui)
 	corner(miniHolder, UDim.new(0.5, 0))
@@ -374,7 +374,7 @@ local function buildUI()
 			end
 		end
 	end)
-	UIS.TouchPinch:Connect(function(_, scale, _, state)
+	UIS.TouchPinch:Connect(function(_touches, scale, _velocity, state)
 		if isOpen and state == Enum.UserInputState.Change and scale > 0 then
 			dist = math.clamp(dist / (1 + (scale - 1) * 0.08), 120, 3200)
 		end

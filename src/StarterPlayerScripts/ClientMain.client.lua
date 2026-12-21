@@ -1433,14 +1433,15 @@ local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
 local RGB = Color3.fromRGB
 local SKY = {
 	home = { clock = 14.5, density = 0.32, haze = 1.4, color = RGB(200, 210, 225), decay = RGB(110, 125, 150), tint = RGB(255, 251, 246), sat = 0.08, cover = 0.5 },
-	spain = { clock = 13.5, density = 0.27, haze = 1.1, color = RGB(205, 215, 232), decay = RGB(120, 145, 180), tint = RGB(255, 247, 232), sat = 0.15, cover = 0.25 },
+	spain = { clock = 13.5, density = 0.24, haze = 0.9, color = RGB(205, 215, 232), decay = RGB(120, 145, 180), tint = RGB(255, 247, 232), sat = 0.2, cover = 0.25 },
 	usa = { clock = 16, density = 0.3, haze = 1.0, color = RGB(200, 210, 228), decay = RGB(100, 115, 145), tint = RGB(244, 248, 255), sat = 0.05, cover = 0.5 },
 	japan = { clock = 17.9, density = 0.36, haze = 1.8, color = RGB(235, 185, 175), decay = RGB(130, 90, 140), tint = RGB(255, 232, 236), sat = 0.12, cover = 0.4 },
 	france = { clock = 17.2, density = 0.3, haze = 1.6, color = RGB(240, 215, 190), decay = RGB(175, 130, 110), tint = RGB(255, 238, 215), sat = 0.1, cover = 0.4 },
 	dubai = { clock = 13, density = 0.38, haze = 2.6, color = RGB(236, 216, 182), decay = RGB(205, 165, 115), tint = RGB(255, 244, 225), sat = 0.05, cover = 0.1 },
-	brazil = { clock = 12.5, density = 0.24, haze = 0.8, color = RGB(190, 215, 240), decay = RGB(90, 130, 175), tint = RGB(248, 255, 250), sat = 0.22, cover = 0.45 },
+	brazil = { clock = 12.5, density = 0.2, haze = 0.5, color = RGB(190, 215, 240), decay = RGB(90, 130, 175), tint = RGB(248, 255, 252), sat = 0.3, cover = 0.4 },
 	london = { clock = 12, density = 0.42, haze = 2.3, color = RGB(188, 193, 203), decay = RGB(115, 120, 132), tint = RGB(232, 238, 250), sat = -0.12, cover = 0.9 },
-	egypt = { clock = 15.5, density = 0.42, haze = 3, color = RGB(236, 205, 160), decay = RGB(215, 150, 90), tint = RGB(255, 236, 205), sat = 0.05, cover = 0.08 },
+	-- clear blue sky over the desert, warm golden light on the stone
+	egypt = { clock = 15.2, density = 0.26, haze = 1.0, color = RGB(222, 214, 200), decay = RGB(205, 165, 115), tint = RGB(255, 240, 214), sat = 0.22, cover = 0.3 },
 	madrid = { clock = 16.4, density = 0.28, haze = 1.3, color = RGB(240, 200, 175), decay = RGB(170, 110, 120), tint = RGB(255, 236, 222), sat = 0.14, cover = 0.2 },
 	india = { clock = 9.3, density = 0.4, haze = 2.4, color = RGB(242, 214, 188), decay = RGB(205, 150, 110), tint = RGB(255, 238, 222), sat = 0.12, cover = 0.3 },
 	saudi = { clock = 15.6, density = 0.4, haze = 2.8, color = RGB(242, 214, 176), decay = RGB(212, 150, 98), tint = RGB(255, 240, 220), sat = 0.06, cover = 0.05 },
@@ -1593,7 +1594,12 @@ task.spawn(function()
 	local pens = {}
 	local function scan()
 		local world = workspace:FindFirstChild("World")
-		for _, pf in ipairs(world and world:GetDescendants() or {}) do
+		local all = world and world:GetDescendants() or {}
+		local stash = game:GetService("ReplicatedStorage"):FindFirstChild("HiddenPlaces") -- the cities you're not in
+		for _, d in ipairs(stash and stash:GetDescendants() or {}) do
+			table.insert(all, d)
+		end
+		for _, pf in ipairs(all) do
 			if pf:IsA("Folder") and pf.Name == "AnimalPen" and not pens[pf] and pf:GetAttribute("Center") then
 				local pen = { zone = pf:GetAttribute("Zone") or "home", center = pf:GetAttribute("Center"), hx = pf:GetAttribute("HX") or 20, hz = pf:GetAttribute("HZ") or 20, speed = pf:GetAttribute("Speed") or 2, animals = {} }
 				for _, a in ipairs(pf:GetChildren()) do
@@ -2438,6 +2444,8 @@ ToClient.OnClientEvent:Connect(function(kind, a, b, c)
 		MatchSim.setPaused(false)
 	elseif kind == "travel" then
 		playTravel(a)
+	elseif kind == "arrival" then
+		task.spawn(CityLife.arrival, a, Action)
 	elseif kind == "taxiRide" then
 		taxiRide(a)
 	elseif kind == "amazonTour" then

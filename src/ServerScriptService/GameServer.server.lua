@@ -456,6 +456,7 @@ local function getRoot(plr)
 	return c and c:FindFirstChild("HumanoidRootPart"), c and c:FindFirstChildOfClass("Humanoid")
 end
 
+local finishArrival
 local function setZone(plr, id)
 	Session[plr].zone = id
 	plr:SetAttribute("Zone", id)
@@ -709,6 +710,22 @@ end
 ------------------------------------------------------------------
 -- Travel (shared by flights and the pilot job)
 ------------------------------------------------------------------
+-- end of the arrival walk: you're standing outside the terminal, by the taxis
+finishArrival = function(plr)
+	local s = Session[plr]
+	if not (s and s.arriving) then
+		return
+	end
+	s.arriving = nil
+	local zone = WB.zones[s.zone]
+	if zone then
+		teleport(plr, zone.spawn)
+		notify(plr, zone.emoji .. " Welcome to " .. zone.name .. "!", "good")
+	end
+	s.traveling = false
+	addXP(plr, 20, "Travel")
+end
+
 local function doTravel(plr, zoneId, mode)
 	local s = Session[plr]
 	local zone = WB.zones[zoneId]
@@ -719,13 +736,30 @@ local function doTravel(plr, zoneId, mode)
 			plr:RequestStreamAroundAsync(zone.spawn.Position)
 		end)
 		task.wait(3)
-		if Data[plr] then
-			teleport(plr, zone.spawn)
-			setZone(plr, zoneId)
-			s.traveling = false
-			notify(plr, zone.emoji .. " Welcome to " .. zone.name .. "!", "good")
-			addXP(plr, 20, "Travel")
+		if not Data[plr] then
+			return
 		end
+		local arr = zone.arrival
+		if arr and (mode == "plane" or mode == "jet") then
+			-- land at gate A1: walk down the plane's stairs, through the arrivals hall and out of the terminal
+			setZone(plr, zoneId) -- first, so the player's screen shows this city (and the plane's stairs) before they land on them
+			task.wait(0.3)
+			teleport(plr, arr.start)
+			local token = {}
+			s.arriving = token
+			ClientRE:FireClient(plr, "arrival", { path = arr.path, name = zone.name, emoji = zone.emoji })
+			task.delay(30, function()
+				if Data[plr] and Session[plr] == s and s.arriving == token then
+					finishArrival(plr)
+				end
+			end)
+			return
+		end
+		teleport(plr, zone.spawn)
+		setZone(plr, zoneId)
+		s.traveling = false
+		notify(plr, zone.emoji .. " Welcome to " .. zone.name .. "!", "good")
+		addXP(plr, 20, "Travel")
 	end)
 end
 
@@ -2803,6 +2837,10 @@ actions.ready = function(plr)
 	end
 	ClientRE:FireClient(plr, "feed", feed)
 	sendState(plr)
+end
+
+actions.arrivalDone = function(plr)
+	finishArrival(plr)
 end
 
 actions.travel = function(plr, zoneId)

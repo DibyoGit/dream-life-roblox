@@ -18,7 +18,12 @@ function Scenery.init()
 		if not world then
 			return
 		end
-		for _, f in ipairs(world:GetDescendants()) do
+		local all = world:GetDescendants()
+		local stash = game:GetService("ReplicatedStorage"):FindFirstChild("HiddenPlaces") -- the cities you're not in
+		for _, d in ipairs(stash and stash:GetDescendants() or {}) do
+			table.insert(all, d)
+		end
+		for _, f in ipairs(all) do
 			if f:IsA("Folder") and not known[f] then
 				if f.Name == "SeaShips" then
 					known[f] = true

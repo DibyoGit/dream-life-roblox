@@ -1,6 +1,7 @@
 --!nocheck
 -- CityLife (ModuleScript, runs on each player's computer)
---   • 🌍🌙 the Moon and the cities can't see each other: whatever is not where you are is hidden on your screen
+--   • 🌍🌙 you only see the place you're in: the other cities and the Moon are hidden on your screen
+--   • 🛬 after a flight you walk down the plane's stairs, through arrivals and out of the terminal
 --   • 🦈🐠 sea life: sharks, fish shoals, sea turtles and jellyfish swim around you in the open sea
 --   • ✈️ airliners land and take off on the big runway of the airport in your city
 --   • 🚨 road accidents: the cars smoke and burn, then a fire truck and a police car race in and clear it up
@@ -117,6 +118,11 @@ end
 ------------------------------------------------------------------
 local stash = nil
 local hidden = {}
+-- every city is far apart, but you could still see the tall towers of the others across the sea: only show the one you're in
+local ZONE_IDS = {
+	home = true, spain = true, usa = true, japan = true, france = true, dubai = true, brazil = true,
+	london = true, egypt = true, india = true, madrid = true, saudi = true, space = true,
+}
 local function cull()
 	local world = workspace:FindFirstChild("World")
 	local zone = player:GetAttribute("Zone")
@@ -130,7 +136,7 @@ local function cull()
 	end
 	local inSpace = zone == "space"
 	for f in pairs(hidden) do
-		if f.Parent == stash and (f.Name == "space") == inSpace then
+		if f.Parent == stash and f.Name == zone then
 			f.Parent = f:GetAttribute("HomeParent") == "workspace" and workspace or world
 			hidden[f] = nil
 		end
@@ -143,7 +149,7 @@ local function cull()
 		end
 	end
 	for _, f in ipairs(world:GetChildren()) do
-		if f:IsA("Folder") and (f.Name == "space") ~= inSpace then
+		if f:IsA("Folder") and ZONE_IDS[f.Name] and f.Name ~= zone then
 			hide(f)
 		end
 	end
@@ -803,6 +809,158 @@ local function crashStep(dt)
 			emergencyPositions = {}
 		end
 	end
+end
+
+------------------------------------------------------------------
+-- 🛬 ARRIVAL: down the airstairs, through the arrivals hall, out to the taxis
+------------------------------------------------------------------
+local arriving = false
+function CL.arrival(info, Action)
+	if arriving or type(info) ~= "table" or type(info.path) ~= "table" then
+		Action:FireServer("arrivalDone")
+		return
+	end
+	arriving = true
+	local CAS = game:GetService("ContextActionService")
+	local done = false
+	local controls = nil
+	pcall(function()
+		controls = require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule")):GetControls()
+		controls:Disable()
+	end)
+	local holder = Instance.new("Frame")
+	holder.Name = "Arrival"
+	holder.Size = UDim2.fromScale(1, 1)
+	holder.BackgroundTransparency = 1
+	holder.ZIndex = 40
+	holder.Parent = gui
+	local function bar(top)
+		local b = Instance.new("Frame")
+		b.BackgroundColor3 = Color3.new(0, 0, 0)
+		b.BorderSizePixel = 0
+		b.AnchorPoint = Vector2.new(0, top and 1 or 0)
+		b.Position = UDim2.fromScale(0, top and 0 or 1)
+		b.Size = UDim2.fromScale(1, 0.11)
+		b.ZIndex = 40
+		b.Parent = holder
+		TweenService:Create(b, TweenInfo.new(0.6, Enum.EasingStyle.Quad), { AnchorPoint = Vector2.new(0, top and 0 or 1) }):Play()
+		return b
+	end
+	bar(true)
+	local bottom = bar(false)
+	local cap = Instance.new("TextLabel")
+	cap.BackgroundTransparency = 1
+	cap.Size = UDim2.new(0.7, 0, 0.55, 0)
+	cap.Position = UDim2.fromScale(0.04, 0.22)
+	cap.Font = Enum.Font.FredokaOne
+	cap.TextScaled = true
+	cap.TextXAlignment = Enum.TextXAlignment.Left
+	cap.TextColor3 = Color3.new(1, 1, 1)
+	cap.Text = "🛬 Landed in " .. tostring(info.name or "") .. " " .. tostring(info.emoji or "") .. "  •  walking to arrivals…"
+	cap.ZIndex = 41
+	cap.Parent = bottom
+	local skip = Instance.new("TextButton")
+	skip.AnchorPoint = Vector2.new(1, 0.5)
+	skip.Position = UDim2.new(1, -20, 0.5, 0)
+	skip.Size = UDim2.new(0, 150, 0.6, 0)
+	skip.BackgroundColor3 = C(250, 200, 40)
+	skip.Font = Enum.Font.FredokaOne
+	skip.TextScaled = true
+	skip.TextColor3 = C(20, 20, 25)
+	skip.Text = "Skip ⏭ (B)"
+	skip.ZIndex = 42
+	skip.Parent = bottom
+	local cr = Instance.new("UICorner")
+	cr.CornerRadius = UDim.new(0, 10)
+	cr.Parent = skip
+	local function finish()
+		if done then
+			return
+		end
+		done = true
+		CAS:UnbindAction("ArrivalSkip")
+		local fade = Instance.new("Frame")
+		fade.Size = UDim2.fromScale(1, 1)
+		fade.BackgroundColor3 = Color3.new(0, 0, 0)
+		fade.BackgroundTransparency = 1
+		fade.ZIndex = 45
+		fade.Parent = holder
+		TweenService:Create(fade, TweenInfo.new(0.5), { BackgroundTransparency = 0 }):Play()
+		task.wait(0.55)
+		local ch = player.Character
+		local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum:Move(Vector3.zero) -- stops the walk (cancels MoveTo)
+		end
+		Action:FireServer("arrivalDone")
+		task.wait(0.6)
+		pcall(function()
+			if controls then
+				controls:Enable()
+			end
+		end)
+		for _, d in ipairs(holder:GetDescendants()) do
+			if d:IsA("Frame") then
+				TweenService:Create(d, TweenInfo.new(0.6), { BackgroundTransparency = 1 }):Play()
+			elseif d:IsA("TextLabel") or d:IsA("TextButton") then
+				TweenService:Create(d, TweenInfo.new(0.6), { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
+			end
+		end
+		task.wait(0.7)
+		holder:Destroy()
+		arriving = false
+	end
+	skip.Activated:Connect(function()
+		task.spawn(finish)
+	end)
+	CAS:BindActionAtPriority("ArrivalSkip", function(_, state)
+		if state == Enum.UserInputState.Begin then
+			task.spawn(finish)
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, 3000, Enum.KeyCode.ButtonB, Enum.KeyCode.Space)
+	-- a little "ding-dong" like an airport announcement
+	local ding = Instance.new("Sound")
+	ding.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+	ding.Volume = 0.6
+	ding.Parent = holder
+	ding:Play()
+	task.spawn(function()
+		task.wait(0.9)
+		local steps = {
+			"🛬 Walking down the stairs…",
+			"🧳 Into the arrivals hall…",
+			"🧳 Into the arrivals hall…",
+			"🚕 Out to the taxis…",
+			"🚕 Out to the taxis…",
+			"🚕 Out to the taxis…",
+		}
+		for i, p in ipairs(info.path) do
+			if done then
+				return
+			end
+			local ch = player.Character
+			local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+			local root = myRoot()
+			if not (hum and root) or typeof(p) ~= "Vector3" then
+				break
+			end
+			cap.Text = steps[i] or cap.Text
+			local target = V(p.X, root.Position.Y, p.Z)
+			local flat = V(root.Position.X, 0, root.Position.Z) - V(p.X, 0, p.Z)
+			local limit = os.clock() + flat.Magnitude / math.max(hum.WalkSpeed, 8) + 2.5
+			hum:MoveTo(target)
+			while not done and os.clock() < limit do
+				local r = myRoot()
+				if not r or (V(r.Position.X, 0, r.Position.Z) - V(p.X, 0, p.Z)).Magnitude < 2.5 then
+					break
+				end
+				hum:MoveTo(target)
+				task.wait(0.25)
+			end
+		end
+		finish()
+	end)
 end
 
 ------------------------------------------------------------------

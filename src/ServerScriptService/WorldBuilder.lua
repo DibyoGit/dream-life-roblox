@@ -224,13 +224,35 @@ local function tree(parent, pos, leafColor, height)
 end
 
 local function palm(parent, pos)
-	for i = 0, 7 do
-		box(parent, V(1.3, 2.1, 1.3), CFrame.new(pos + V(i * 0.25, 1 + i * 2, 0)), C(130, 100, 65), M.Wood)
+	-- a gently curved, ringed trunk
+	local lean = rng:NextNumber(0, math.pi * 2)
+	local dir = V(math.cos(lean), 0, math.sin(lean))
+	local h = rng:NextNumber(15, 19)
+	local n = 7
+	local function at(t)
+		return pos + dir * (t * t * 3.2) + V(0, t * h, 0)
 	end
-	local top = pos + V(2, 16.5, 0)
-	for i = 0, 6 do
-		local a = math.rad(i * 51)
-		box(parent, V(1.4, 0.25, 8), CFrame.new(top) * CFrame.Angles(0, a, 0) * CFrame.new(0, -0.8, -4) * CFrame.Angles(math.rad(-22), 0, 0), C(60, 120, 50), M.LeafyGrass, { CanCollide = false })
+	for i = 0, n - 1 do
+		local a, b = at(i / n), at((i + 1) / n)
+		local d = 1.6 - 0.6 * i / n
+		local seg = box(parent, V((b - a).Magnitude + 0.25, d, d), CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.rad(90), 0), i % 2 == 0 and C(128, 98, 66) or C(112, 86, 58), M.Wood)
+		seg.Shape = Enum.PartType.Cylinder
+	end
+	local top = at(1)
+	for k = 0, 2 do
+		local a = math.rad(k * 120)
+		ball(parent, 0.95, top + V(math.cos(a) * 0.7, -0.7, math.sin(a) * 0.7), C(105, 80, 40), SMOOTH, { CanCollide = false })
+	end
+	-- fronds: each one rises a little, then arches down
+	local nc = { CanCollide = false, CastShadow = true }
+	local fronds = rng:NextInteger(8, 10)
+	for i = 0, fronds - 1 do
+		local a = math.rad(i * 360 / fronds + rng:NextNumber(-12, 12))
+		local col = rng:NextNumber() < 0.5 and C(68, 128, 48) or C(84, 144, 56)
+		local cf0 = CFrame.new(top) * CFrame.Angles(0, a, 0) * CFrame.Angles(math.rad(rng:NextNumber(8, 22)), 0, 0)
+		box(parent, V(2.3, 0.15, 5), cf0 * CFrame.new(0, 0, -2.5), col, M.LeafyGrass, nc)
+		local cf1 = cf0 * CFrame.new(0, 0, -5) * CFrame.Angles(math.rad(-rng:NextNumber(38, 55)), 0, 0)
+		box(parent, V(1.7, 0.12, 5), cf1 * CFrame.new(0, 0, -2.4), col:Lerp(C(150, 160, 70), 0.15), M.LeafyGrass, nc)
 	end
 end
 
@@ -1307,6 +1329,9 @@ function WB.spawnPeople()
 				end)
 				task.spawn(walkLoop, model, hum, spec)
 			else
+				if spec.steward then
+					attach(model, "UpperTorso", V(2.1, 1.7, 1.1), CFrame.new(), C(215, 255, 40), M.Fabric)
+				end
 				if spec.photographer then
 					local dark = C(25, 25, 28)
 					attach(model, "Head", V(0.9, 0.75, 0.8), CFrame.new(0, 0, -1.05), dark, M.Metal)
@@ -2074,34 +2099,239 @@ local function snackStand(parent, pos, facePos, menuId)
 end
 WB.snackStand = snackStand
 
+-- AIRPORT ✈️: a big glass terminal (check-in, departures and arrivals halls, shops, flight boards) with a curb and
+-- drop-off road on the city side, and an apron with airliners at the gates on the other side.
+-- When you fly in, you walk down the stairs of the plane at gate A1, into the arrivals hall and out of the terminal.
+-- Agra has a small regional airport.
 local function airportArea(z)
 	local o = z.origin
 	local f = folder("Airport", z.folder)
-	fillRect(z, -320, 124, 320, 260, M.Concrete)
-	box(f, V(400, 1, 40), CFrame.new(o + V(0, 0.5, 210)), C(48, 48, 52), M.Asphalt)
-	for x = -180, 180, 30 do
-		box(f, V(14, 1.05, 1.5), CFrame.new(o + V(x, 0.5, 210)), Color3.new(1, 1, 1), SMOOTH)
+	local small = z.id == "india"
+	local TW = small and 60 or 150 -- half width of the terminal
+	local PS = small and 1.4 or 2 -- size of the airliners at the gates
+	local Z1, Z2, H = 150, 200, small and 16 or 24 -- terminal: city-side wall, apron-side wall, height
+	local exitX = small and -30 or -60 -- arrivals exit (city side)
+	local white, glassC, steel = C(240, 240, 244), C(150, 185, 205), C(200, 204, 210)
+	local nc = { CanCollide = false }
+	fillRect(z, -320, 124, 320, 262, M.Concrete)
+	-- drop-off road and curb in front
+	box(f, V(TW * 2 + 40, 0.4, 12), CFrame.new(o + V(0, 0.05 + LIFT, 131)), C(50, 50, 55), M.Asphalt, { CanCollide = false })
+	box(f, V(TW * 2 + 40, 0.42, 0.4), CFrame.new(o + V(0, 0.06 + LIFT, 131)), C(250, 200, 40), SMOOTH, { CanCollide = false })
+	box(f, V(TW * 2 + 40, 0.8, 1), CFrame.new(o + V(0, 0.4, 137.5)), C(200, 200, 200), M.Concrete) -- curb
+	-- terminal floor (inside) and the plaza under the roof
+	box(f, V(TW * 2, 0.3, Z2 - Z1), CFrame.new(o + V(0, 0.15 + LIFT, (Z1 + Z2) / 2)), C(225, 222, 215), M.Marble)
+	box(f, V(TW * 2 + 20, 0.25, Z1 - 138), CFrame.new(o + V(0, 0.12 + LIFT, (Z1 + 138) / 2)), C(205, 200, 192), M.Pavement)
+	-- the arrival plane's position (gate A1) decides where the arrivals door is
+	local arrPX = small and -25 or -100
+	local arrPZ = small and 233 or 245
+	local doorX, doorZ, doorY = arrPX - 2.5 * PS, arrPZ - 12.5 * PS, 2.9 * PS
+	local rampL = doorY * 2
+	local arrX = doorX - 3 - rampL - 2
+	-- glass walls with real openings (so you can walk in and out)
+	local function wallAlongX(zz, gaps, h)
+		table.sort(gaps, function(a, b)
+			return a[1] < b[1]
+		end)
+		local segs = {}
+		local cur = -TW
+		for _, g in ipairs(gaps) do
+			table.insert(segs, { cur, g[1] - g[2] })
+			cur = g[1] + g[2]
+		end
+		table.insert(segs, { cur, TW })
+		for _, sg in ipairs(segs) do
+			local len = sg[2] - sg[1]
+			if len > 0.5 then
+				box(f, V(len, h, 0.5), CFrame.new(o + V((sg[1] + sg[2]) / 2, h / 2, zz)), glassC, M.Glass, { Transparency = 0.35, Reflectance = 0.25 })
+			end
+		end
+		for x = -TW, TW, 8 do
+			local inGap = false
+			for _, g in ipairs(gaps) do
+				if math.abs(x - g[1]) < g[2] + 0.5 then
+					inGap = true
+				end
+			end
+			if not inGap then
+				box(f, V(0.5, h, 0.9), CFrame.new(o + V(x, h / 2, zz)), steel, M.Metal)
+			end
+		end
+		box(f, V(TW * 2, 0.6, 1.0), CFrame.new(o + V(0, 10.5, zz)), steel, M.Metal) -- transom
+		for _, g in ipairs(gaps) do
+			box(f, V(g[2] * 2, h - 10.5, 0.5), CFrame.new(o + V(g[1], 10.5 + (h - 10.5) / 2, zz)), glassC, M.Glass, { Transparency = 0.35 })
+			box(f, V(g[2] * 2 + 1, 0.5, 2.2), CFrame.new(o + V(g[1], 10.6, zz)), C(40, 40, 45), M.Metal) -- door frame
+			-- sliding doors standing open
+			for _, sx in ipairs({ -1, 1 }) do
+				box(f, V(g[2] * 0.9, 10, 0.2), CFrame.new(o + V(g[1] + sx * (g[2] + g[2] * 0.45), 5.2, zz + (zz == Z1 and 0.5 or -0.5))), C(190, 220, 235), M.Glass, { Transparency = 0.5, CanCollide = false })
+			end
+		end
 	end
-	-- terminal building
-	box(f, V(80, 18, 22), CFrame.new(o + V(0, 9, 173)), C(150, 180, 200), M.Glass, { Transparency = 0.2, Reflectance = 0.3 })
-	for x = -36, 36, 8 do
-		box(f, V(0.6, 18, 22.4), CFrame.new(o + V(x, 9, 173)), C(200, 205, 210), M.Metal)
+	wallAlongX(Z1, { { exitX, 6 }, { 0, 7 } }, H)
+	wallAlongX(Z2, { { arrX, 5 } }, H)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(1.2, H, Z2 - Z1), CFrame.new(o + V(sx * TW, H / 2, (Z1 + Z2) / 2)), C(215, 215, 220), M.Concrete)
 	end
-	box(f, V(88, 2, 30), CFrame.new(o + V(0, 19, 173)), C(235, 235, 240), M.Metal)
-	sign(f, "✈ " .. string.upper(z.short) .. " INTERNATIONAL AIRPORT", CFrame.new(o + V(0, 22.5, 161)), V(54, 5, 1), C(20, 45, 90), Color3.new(1, 1, 1))
-	airplane(f, CFrame.new(o + V(80, 1, 210)) * CFrame.Angles(0, math.rad(90), 0), C(245, 245, 248), 1)
-	airplane(f, CFrame.new(o + V(-60, 1, 210)) * CFrame.Angles(0, math.rad(90), 0), C(245, 245, 248), 1, C(200, 30, 45), C(200, 30, 45))
-	airplane(f, CFrame.new(o + V(-150, 1, 210)) * CFrame.Angles(0, math.rad(-90), 0), C(235, 238, 245), 1, C(0, 120, 90), C(212, 175, 55))
-	-- check-in desk
-	local kiosk = box(f, V(8, 4, 3), CFrame.new(o + V(0, 2, 150)), C(30, 90, 190), M.Metal)
-	box(f, V(7, 3, 0.3), CFrame.new(o + V(0, 6, 150)), C(10, 10, 20), M.Neon)
+	-- big floating roof with an overhang over the curb, and slim columns
+	box(f, V(TW * 2 + 24, 1.6, Z2 - Z1 + 30), CFrame.new(o + V(0, H + 0.8, (Z1 + Z2) / 2 - 7)), white, M.Metal)
+	box(f, V(TW * 2 + 24, 0.3, Z2 - Z1 + 30), CFrame.new(o + V(0, H - 0.2, (Z1 + Z2) / 2 - 7)), C(225, 205, 175), M.Wood)
+	for i = -3, 3 do
+		box(f, V(TW * 2 + 24, 0.8, 2.5), CFrame.new(o + V(0, H + 1.8, (Z1 + Z2) / 2 - 7 + i * 6)), C(210, 215, 222), M.Metal) -- roof ribs
+	end
+	for x = -TW + 10, TW - 10, 30 do
+		if math.abs(x - exitX) > 9 and math.abs(x) > 9 then
+			vcyl(f, H, 1.2, o + V(x, H / 2, 141), steel, M.Metal)
+		end
+	end
+	sign(f, "✈ " .. string.upper(z.short) .. (small and " AIRPORT" or " INTERNATIONAL AIRPORT"), CFrame.new(o + V(0, H + 4, 135)), V(small and 34 or 64, small and 4 or 6, 0.6), C(20, 45, 90), white)
+	-- inside: signs, flight boards, check-in, seats, shops, baggage belt
+	local function hangSign(text, x, zz, w, bg, fg, rot)
+		local cf = CFrame.new(o + V(x, H - 6, zz)) * (rot or CFrame.new())
+		box(f, V(0.2, 4, 0.2), cf * CFrame.new(-w / 2 + 1, 3.5, 0), C(60, 60, 65), M.Metal, nc)
+		box(f, V(0.2, 4, 0.2), cf * CFrame.new(w / 2 - 1, 3.5, 0), C(60, 60, 65), M.Metal, nc)
+		local p, t = sign(f, text, cf, V(w, 2.4, 0.3), bg, fg)
+		p.CanCollide = false
+		return p, t
+	end
+	hangSign("🛫 DEPARTURES • CHECK-IN", 0, Z1 + 6, 22, C(250, 200, 40), C(20, 20, 25))
+	hangSign("🛬 ARRIVALS • EXIT ➜ TAXI", exitX, Z1 + 6, 22, C(20, 45, 90), white)
+	hangSign("🛬 ARRIVALS — BAGGAGE CLAIM", arrX + 10, Z2 - 6, 24, C(20, 45, 90), white, CFrame.Angles(0, math.pi, 0))
+	local cities = { "SUNNY CITY", "NEW YORK", "TOKYO", "PARIS", "LONDON", "DUBAI", "RIO", "CAIRO", "MADRID", "BARCELONA", "RIYADH", "AGRA" }
+	local lines = { "FLIGHT   TO              TIME   GATE  STATUS" }
+	for i = 1, 6 do
+		local dest = cities[(i * 5 + #z.id) % #cities + 1]
+		local status = ({ "BOARDING", "ON TIME", "ON TIME", "DELAYED", "GATE OPEN", "ON TIME" })[i]
+		table.insert(lines, string.format("WH %03d   %-14s  %02d:%02d   A%d    %s", 100 + i * 7 + #z.id, dest, 8 + i, (i * 17) % 60, (i % 3) + 1, status))
+	end
+	for _, bx in ipairs(small and { 20 } or { 30, 90 }) do
+		local bp, bt = sign(f, table.concat(lines, "\n"), CFrame.new(o + V(bx, 9, Z1 + 3)) * CFrame.Angles(0, math.pi, 0), V(small and 22 or 26, 8, 0.4), C(15, 15, 22), C(255, 200, 60))
+		bt.Font = Enum.Font.Code
+		bp.CanCollide = false
+		box(f, V(0.6, 5, 0.6), CFrame.new(o + V(bx, 2.5, Z1 + 3)), C(60, 60, 65), M.Metal, nc)
+	end
+	-- check-in counters
+	for x = 20, TW - 20, small and 12 or 10 do
+		box(f, V(8, 3.4, 2.4), CFrame.new(o + V(x, 1.9, Z2 - 18)), C(70, 75, 85), M.Metal, nc)
+		box(f, V(8.2, 0.3, 2.8), CFrame.new(o + V(x, 3.7, Z2 - 18)), C(235, 235, 235), M.Marble, nc)
+		box(f, V(7, 5, 0.4), CFrame.new(o + V(x, 7, Z2 - 15)), C(30, 70, 140), M.Metal, nc)
+		box(f, V(3, 0.5, 2.2), CFrame.new(o + V(x + 3, 1.6, Z2 - 20.6)), C(40, 40, 45), M.Rubber, nc) -- bag scale/belt
+	end
+	if not small then
+		-- security lanes
+		for x = 30, 100, 14 do
+			for _, sx in ipairs({ -2.2, 2.2 }) do
+				box(f, V(0.8, 7, 1.4), CFrame.new(o + V(x + sx, 3.6, Z2 - 6)), C(120, 125, 130), M.Metal, nc)
+			end
+			box(f, V(5.2, 0.8, 1.4), CFrame.new(o + V(x, 7.4, Z2 - 6)), C(120, 125, 130), M.Metal, nc)
+		end
+		sign(f, "🛂 SECURITY — GATES A1–A3", CFrame.new(o + V(65, 11, Z2 - 6)) * CFrame.Angles(0, math.pi, 0), V(30, 2.4, 0.3), C(250, 200, 40), C(20, 20, 25)).CanCollide = false
+	end
+	-- waiting seats (rows of blue chairs)
+	for _, rz in ipairs({ Z1 + 12, Z1 + 16 }) do
+		for x = 15, (small and 50 or 120), 3 do
+			box(f, V(2.6, 0.5, 2.2), CFrame.new(o + V(x, 1.8, rz)), C(30, 90, 170), SMOOTH, nc)
+			box(f, V(2.6, 2.2, 0.4), CFrame.new(o + V(x, 3, rz + 1.1)), C(30, 90, 170), SMOOTH, nc)
+		end
+	end
+	-- baggage carousel in the arrivals hall
+	local cx = small and -10 or -95
+	box(f, V(small and 14 or 22, 1.4, 6), CFrame.new(o + V(cx, 0.9, Z1 + 10)), C(70, 70, 75), M.Metal, nc)
+	box(f, V(small and 13 or 21, 0.2, 5), CFrame.new(o + V(cx, 1.7, Z1 + 10)), C(30, 30, 32), M.Rubber, nc)
+	local bagC = { C(200, 40, 50), C(40, 90, 180), C(30, 30, 30), C(240, 160, 30), C(60, 140, 80) }
+	for i = 1, small and 4 or 7 do
+		box(f, V(1.6, 1.1, 2.2), CFrame.new(o + V(cx - (small and 6 or 10) + i * 2.6, 2.4, Z1 + 10 + (i % 2 - 0.5) * 1.6)), bagC[i % #bagC + 1], M.Fabric, nc)
+	end
+	-- shops: duty free and a café (+ the city's own snack counter)
+	if not small then
+		sign(f, "🛍️ DUTY FREE", CFrame.new(o + V(-TW + 14, 9, Z2 - 10)) * CFrame.Angles(0, math.rad(-90), 0), V(16, 2.6, 0.3), C(110, 30, 90), white).CanCollide = false
+		for k = 0, 3 do
+			box(f, V(1.5, 6, 8), CFrame.new(o + V(-TW + 4, 3, Z2 - 30 + k * 9)), C(240, 240, 240), SMOOTH, nc)
+			for y = 1.5, 5, 1.5 do
+				for j = -2, 2 do
+					box(f, V(0.8, 1.1, 0.8), CFrame.new(o + V(-TW + 5, y + 0.6, Z2 - 30 + k * 9 + j * 1.5)), bagC[(j + k + 3) % #bagC + 1], SMOOTH, nc)
+				end
+			end
+		end
+	end
+	if z.id ~= "home" then
+		snackStand(f, o + V(small and 45 or 120, 0, Z2 - 5), o + V(small and 45 or 120, 0, Z1 + 20), z.id)
+	end
+	for _, p in ipairs(small and { V(-50, 0, Z1 + 4), V(50, 0, Z1 + 4) } or { V(-140, 0, Z1 + 4), V(140, 0, Z1 + 4), V(-30, 0, Z1 + 4), V(30, 0, Z1 + 4) }) do
+		box(f, V(4, 2, 4), CFrame.new(o + p + V(0, 1, 0)), C(150, 150, 150), M.Concrete, nc)
+		tree(f, o + p + V(0, 2, 0), C(80, 140, 60), 7)
+	end
+	-- flight booking (check-in desk) and the pilot job desk
+	local kiosk = box(f, V(8, 4, 3), CFrame.new(o + V(12, 2, Z1 + 22)), C(30, 90, 190), M.Metal)
+	box(f, V(7, 3, 0.3), CFrame.new(o + V(12, 6, Z1 + 23.5)), C(10, 10, 20), M.Neon)
 	label(kiosk, "✈ FLIGHTS — travel the world", 6, C(150, 210, 255), 14, 2.5)
 	prompt(kiosk, "Book a Flight ✈", "Airport", "openTravel", "airport")
-	-- pilot job desk
-	local pilot = box(f, V(6, 4, 3), CFrame.new(o + V(18, 2, 150)), C(20, 40, 90), M.Metal)
-	box(f, V(5, 1, 0.3), CFrame.new(o + V(18, 4.8, 148.4)), C(255, 200, 60), M.Neon)
+	local pilot = box(f, V(6, 4, 3), CFrame.new(o + V(-14, 2, Z1 + 22)), C(20, 40, 90), M.Metal)
+	box(f, V(5, 1, 0.3), CFrame.new(o + V(-14, 4.8, Z1 + 20.4)), C(255, 200, 60), M.Neon)
 	label(pilot, "👨‍✈️ PILOT JOB\nFly passengers, earn $$$", 6, C(255, 220, 120), 14, 3.5)
 	prompt(pilot, "Pilot Job ✈", "Earn money + free trip", "pilotJob")
+
+	-- APRON with the airliners at the gates
+	box(f, V(TW * 2 + 40, 0.3, 62), CFrame.new(o + V(0, 0.12 + LIFT, Z2 + 31)), C(170, 170, 172), M.Concrete, { CanCollide = false })
+	local looks = { { C(245, 245, 248), C(30, 70, 150) }, { C(245, 245, 248), C(200, 30, 45) }, { C(235, 238, 245), C(0, 120, 90) } }
+	local gates = small and { arrPX } or { arrPX, 0, 100 }
+	for i, px in ipairs(gates) do
+		local pz = arrPZ
+		local lk = looks[(i + #z.id) % #looks + 1]
+		airplane(f, CFrame.new(o + V(px, 0, pz)), lk[1], PS, lk[2], lk[2])
+		box(f, V(0.5, 0.34, 60), CFrame.new(o + V(px, 0.15 + LIFT, pz + 4)), C(250, 200, 40), SMOOTH, { CanCollide = false }) -- lead-in line
+		sign(f, "A" .. i, CFrame.new(o + V(px + 9, H - 3, Z2 + 0.4)) * CFrame.Angles(0, math.pi, 0), V(5, 3, 0.3), C(250, 200, 40), C(20, 20, 25))
+		if i > 1 then
+			-- jet bridge from the terminal to the front door
+			local dx, dz, dy = px - 2.5 * PS, pz - 12.5 * PS, 2.9 * PS
+			local len = dz - Z2 - 2
+			box(f, V(4.4, 5, len), CFrame.new(o + V(dx - 2.4, dy + 2.5, Z2 + len / 2)), C(195, 198, 204), M.Metal)
+			box(f, V(5.2, 5.6, 3), CFrame.new(o + V(dx - 2.4, dy + 2.6, dz - 1.6)), C(70, 72, 78), M.Metal)
+			box(f, V(1, dy, 1), CFrame.new(o + V(dx - 2.4, dy / 2, Z2 + len * 0.7)), C(90, 90, 95), M.Metal)
+			for _, wx in ipairs({ -1.2, 1.2 }) do
+				local w = box(f, V(0.8, 1.4, 1.4), CFrame.new(o + V(dx - 2.4 + wx, 0.7, Z2 + len * 0.7)), C(25, 25, 25), M.Rubber)
+				w.Shape = Enum.PartType.Cylinder
+			end
+		end
+		-- ground crew vehicles: baggage tug + carts, cones
+		box(f, V(3, 2, 4.4), CFrame.new(o + V(px + 12, 1.2, pz - 22)), C(250, 200, 40), M.Metal)
+		for k = 1, 2 do
+			box(f, V(3.2, 1.6, 5), CFrame.new(o + V(px + 12, 1.4, pz - 22 + k * 6)), C(90, 95, 100), M.Metal)
+		end
+		for _, cp in ipairs({ V(px - 4, 0, pz - 40 * PS / 2), V(px + 4, 0, pz - 40 * PS / 2) }) do
+			wedge(f, V(0.8, 1.4, 0.8), CFrame.new(o + cp + V(0, 0.7, 0)), C(255, 110, 20), SMOOTH)
+		end
+	end
+	-- the AIRSTAIRS at gate A1: a real slope you walk down, on a little stairs truck
+	local rampMid = V(doorX - 3 - rampL / 2, doorY / 2, doorZ)
+	local ramp = wedge(f, V(3.4, doorY, rampL), CFrame.lookAt(o + rampMid, o + rampMid - V(1, 0, 0)), C(200, 200, 205), M.DiamondPlate)
+	ramp.Name = "AirStairs"
+	box(f, V(3.2, 0.4, 3.4), CFrame.new(o + V(doorX - 1.5, doorY - 0.2, doorZ)), C(200, 200, 205), M.DiamondPlate) -- top platform
+	for k = 0, math.floor(rampL) - 1 do
+		local t = (k + 0.5) / rampL
+		box(f, V(0.9, 0.15, 3.3), CFrame.new(o + V(doorX - 3 - t * rampL, doorY * (1 - t) + 0.05, doorZ)), C(150, 150, 155), M.Metal, nc) -- steps
+	end
+	for _, sz in ipairs({ -1.75, 1.75 }) do
+		local a = o + V(doorX, doorY + 3, doorZ + sz)
+		local b = o + V(doorX - 3 - rampL, 3, doorZ + sz)
+		box(f, V(0.2, 0.2, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), C(230, 230, 235), M.Metal, nc) -- handrails
+		box(f, V(0.2, 0.2, 3), CFrame.new(o + V(doorX - 1.5, doorY + 3, doorZ + sz)) * CFrame.Angles(0, math.rad(90), 0), C(230, 230, 235), M.Metal, nc)
+		for k = 0, 3 do
+			local p = a:Lerp(b, k / 3)
+			box(f, V(0.15, 3, 0.15), CFrame.new(p - V(0, 1.5, 0)), C(230, 230, 235), M.Metal, nc)
+		end
+	end
+	box(f, V(5, 2.4, rampL * 0.8), CFrame.new(o + V(doorX - 3 - rampL / 2, 1.2, doorZ + 3.5)) * CFrame.Angles(0, math.rad(90), 0), C(250, 200, 40), M.Metal, nc) -- stairs truck
+	z.arrival = {
+		start = CFrame.lookAt(o + V(doorX - 1.5, doorY + 3.2, doorZ), o + V(doorX - 10, doorY + 3.2, doorZ)),
+		path = {
+			o + V(doorX - 3 - rampL - 2, 0, doorZ), o + V(arrX, 0, Z2 + 4), o + V(arrX, 0, Z2 - 6),
+			o + V(exitX, 0, Z1 + 12), o + V(exitX, 0, Z1 - 4), o + V(exitX, 0, 140),
+		},
+	}
+	-- other passengers getting off too
+	addPerson({ zone = z.id, path = { o + V(arrX, 0, Z2 + 8), o + V(arrX, 0, Z2 - 6), o + V(exitX, 0, Z1 + 12), o + V(exitX, 0, 140), o + V(exitX, 0, Z1 + 12), o + V(arrX, 0, Z2 - 6) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { o + V(-6, 0, 140), o + V(4, 0, Z1 + 14), o + V(60, 0, Z2 - 24), o + V(4, 0, Z1 + 14) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(o + V(30, 0, Z2 - 22), o + V(30, 0, Z2 - 18)) })
+
 	local WELCOME = {
 		spain = { C(170, 20, 30), C(255, 200, 0) }, usa = { C(20, 40, 100), C(255, 255, 255) }, japan = { C(255, 255, 255), C(200, 20, 40) },
 		france = { C(20, 50, 140), C(255, 255, 255) }, dubai = { C(20, 20, 24), C(212, 175, 55) }, brazil = { C(20, 140, 60), C(255, 220, 0) },
@@ -2110,15 +2340,13 @@ local function airportArea(z)
 	}
 	local wc = WELCOME[z.id]
 	if wc then
-		sign(f, "WELCOME TO " .. string.upper(z.short) .. " " .. (z.emoji or ""), CFrame.new(o + V(-62, 12, 144)), V(56, 9, 1.2), wc[1], wc[2])
-		box(f, V(1.5, 12, 1.5), CFrame.new(o + V(-84, 6, 144)), C(70, 70, 75), M.Metal)
-		box(f, V(1.5, 12, 1.5), CFrame.new(o + V(-40, 6, 144)), C(70, 70, 75), M.Metal)
-	end
-	if z.id ~= "home" then
-		snackStand(f, o + V(46, 0, 146), o + V(46, 0, 100), z.id)
+		-- you walk out of the arrivals door straight under it
+		sign(f, "WELCOME TO " .. string.upper(z.short) .. " " .. (z.emoji or ""), CFrame.new(o + V(exitX - 2, 12, 128)) * CFrame.Angles(0, math.pi, 0), V(40, 7, 1.2), wc[1], wc[2])
+		box(f, V(1.5, 12, 1.5), CFrame.new(o + V(exitX - 23, 6, 128)), C(70, 70, 75), M.Metal)
+		box(f, V(1.5, 12, 1.5), CFrame.new(o + V(exitX + 19, 6, 128)), C(70, 70, 75), M.Metal)
 	end
 	z.airport = kiosk.Position
-	z.spawn = CFrame.new(o + V(0, 4, 138))
+	z.spawn = CFrame.lookAt(o + V(exitX, 4, 138), o + V(exitX, 4, 120))
 	return f
 end
 
@@ -3875,12 +4103,12 @@ local function buildHome(z, catalog)
 	end
 
 	-- PRIVATE JET SALES (next to the airport)
-	local jetCf = CFrame.new(o + V(-110, 0, 150)) * CFrame.Angles(0, math.rad(90), 0)
+	local jetCf = CFrame.new(o + V(-215, 0, 160)) * CFrame.Angles(0, math.rad(90), 0)
 	box(f, V(50, 1, 50), jetCf * CFrame.new(0, 0.5, 0), C(90, 90, 95), M.Concrete)
 	local jet = WB.buildJet(jetCf * CFrame.new(0, 1, 0), true)
 	jet.Parent = f
-	sign(f, "LUXURY JET SALES", CFrame.new(o + V(-110, 10, 127)), V(28, 4, 1), C(20, 20, 20), C(212, 175, 55))
-	local jetKiosk = box(f, V(6, 4, 2), CFrame.new(o + V(-110, 2, 130)), C(212, 175, 55), M.Metal)
+	sign(f, "LUXURY JET SALES", CFrame.new(o + V(-215, 10, 132)), V(28, 4, 1), C(20, 20, 20), C(212, 175, 55))
+	local jetKiosk = box(f, V(6, 4, 2), CFrame.new(o + V(-215, 2, 135)), C(212, 175, 55), M.Metal)
 	label(jetKiosk, "Private Jet — $" .. catalog.fmt(catalog.JET.price) .. "\nFly anywhere for FREE!", 5, C(255, 230, 140), 16, 4)
 	prompt(jetKiosk, "Buy Private Jet 🛩", "$" .. catalog.fmt(catalog.JET.price), "buyJet", nil, 0.5)
 
@@ -4068,9 +4296,12 @@ local function stadium(z, c, opts)
 	local PW, PL = 90, 140
 	local white = Color3.new(1, 1, 1)
 	local mf = folder("Match", f)
-	for i = 0, 9 do
-		local col = (i % 2 == 0) and C(58, 130, 52) or C(66, 142, 58)
-		box(f, V(PW + 16, 0.4, PL / 10), CFrame.new(c + V(0, 0.2, -PL / 2 + PL / 20 + i * PL / 10)), col, M.Grass)
+	for i = 0, 19 do
+		local col = (i % 2 == 0) and C(56, 128, 50) or C(70, 148, 60)
+		box(f, V(PW + 16, 0.4, PL / 20), CFrame.new(c + V(0, 0.2, -PL / 2 + PL / 40 + i * PL / 20)), col, M.Grass)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(5, 0.42, PL + 30), CFrame.new(c + V(sx * 50.5, 0.21, 0)), C(130, 70, 62), M.Concrete) -- touchline track
 	end
 	box(f, V(PW + 16, 0.4, 16), CFrame.new(c + V(0, 0.2, -PL / 2 - 8)), C(58, 130, 52), M.Grass)
 	box(f, V(PW + 16, 0.4, 16), CFrame.new(c + V(0, 0.2, PL / 2 + 8)), C(58, 130, 52), M.Grass)
@@ -4194,6 +4425,11 @@ local function stadium(z, c, opts)
 	end)
 	ring(roofIn, 0.3, function(len, cf)
 		box(f, V(len, 0.8, 0.8), cf * CFrame.new(0, FH - 0.2, 0), C(255, 255, 235), M.Neon)
+		-- a row of bright floodlights along the roof edge (they sparkle in the sun like a real stadium)
+		local nL = math.max(1, math.floor(len / 5))
+		for i = 0, nL - 1 do
+			box(f, V(1.6, 1.2, 1.6), cf * CFrame.new(-len / 2 + (i + 0.5) * len / nL, FH - 1.2, 0.6), C(255, 255, 250), M.Neon, { CanCollide = false, CastShadow = false })
+		end
 	end)
 	for _, sx in ipairs({ -1, 1 }) do
 		for _, zz in ipairs({ -40, 0, 40 }) do
@@ -4229,7 +4465,7 @@ local function stadium(z, c, opts)
 				local base = cf * CFrame.new(-len / 2 + (i + 0.5) * len / n, h, 0)
 				local lp = base.Position - c
 				local vip = lp.X < -hx and math.abs(lp.Z) < 24 and k >= 2 and k <= 4
-				if not vip and rng:NextNumber() < 0.4 then
+				if not vip and rng:NextNumber() < 0.6 then
 					local skin = pick(SKINS)
 					local shirt = rng:NextNumber() < 0.65 and pick(opts.fans) or pick(SHIRTS)
 					local nc = { CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false }
@@ -4288,6 +4524,13 @@ local function stadium(z, c, opts)
 	box(f, V(0.6, 14, PL + 3), CFrame.new(c + V(PW / 2 + 1.5, 7, 0)), white, SMOOTH, bar)
 	box(f, V(PW + 3, 14, 0.6), CFrame.new(c + V(0, 7, -PL / 2 - 1.5)), white, SMOOTH, bar)
 	box(f, V(PW + 3, 14, 0.6), CFrame.new(c + V(0, 7, PL / 2 + 1.5)), white, SMOOTH, bar)
+	-- stewards in hi-vis vests along the touchlines, watching the crowd
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, zz in ipairs({ -60, -38, 38, 60 }) do
+			local pp = c + V(sx * 49, 0.4, zz)
+			addPerson({ zone = z.id, cf = CFrame.lookAt(pp, pp + V(sx, 0, 0)), steward = true })
+		end
+	end
 	-- press photographers behind the goals
 	for _, sz in ipairs({ -1, 1 }) do
 		for _, x in ipairs({ -30, -24, -18, 18, 24, 30 }) do
@@ -7673,17 +7916,96 @@ local function buildDubai(z)
 end
 
 ---------------- BRAZIL: Rio ----------------
+-- a steep jungle mountain made of real terrain (rock cliffs + rainforest), with the statue on a lookout at the top
+local function rioMountain(f, mp)
+	local H, Rb, step = 140, 100, 6
+	for y0 = 0, H - step, step do
+		local t = (y0 + step / 2) / H
+		local r = math.max(Rb * (1 - t) ^ 0.9, 13)
+		Terrain:FillCylinder(CFrame.new(mp + V(0, y0 + step / 2, 0)), step, r, M.LeafyGrass)
+		for _ = 1, 2 do
+			local a = rng:NextNumber(0, math.pi * 2)
+			Terrain:FillBall(mp + V(math.cos(a) * r * 0.9, y0 + step / 2, math.sin(a) * r * 0.9), r * 0.18 + 3, M.Rock)
+		end
+	end
+	-- rainforest on the slopes
+	for _ = 1, 55 do
+		local y = rng:NextNumber(4, H - 25)
+		local r = math.max(Rb * (1 - y / H) ^ 0.9, 13) * 0.93
+		local a = rng:NextNumber(0, math.pi * 2)
+		tree(f, mp + V(math.cos(a) * r, y - 1, math.sin(a) * r), pick({ C(60, 110, 45), C(75, 125, 50), C(50, 95, 40) }), rng:NextNumber(8, 13))
+	end
+	-- the lookout: round deck with a white balustrade
+	local top = mp + V(0, H, 0)
+	local stone, white = C(226, 222, 212), C(240, 238, 232)
+	vcyl(f, 3, 34, top + V(0, -0.5, 0), C(200, 195, 185), M.Concrete)
+	for i = 0, 23 do
+		local a = math.rad(i * 15)
+		local p = top + V(math.cos(a) * 16.4, 0, math.sin(a) * 16.4)
+		box(f, V(0.6, 3, 0.6), CFrame.new(p + V(0, 2.5, 0)), white, M.Marble)
+		box(f, V(0.7, 0.5, 4.5), CFrame.lookAt(p + V(0, 4.1, 0), top + V(0, 4.1, 0)) * CFrame.Angles(0, math.rad(90), 0), white, M.Marble)
+	end
+	-- the statue (faces the bay, +X), arms wide open
+	local b = top + V(0, 1, 0)
+	local function S(sz, x, y, zz, col)
+		return box(f, sz, CFrame.new(b + V(x, y, zz)), col or stone, M.Limestone)
+	end
+	S(V(9, 10, 9), 0, 5, 0, C(210, 205, 195)) -- pedestal
+	S(V(10.5, 1, 10.5), 0, 10.5, 0, C(215, 210, 200))
+	S(V(7.5, 2, 7.5), 0, 12, 0)
+	S(V(5.4, 4, 6.6), 0, 15, 0) -- robe hem
+	S(V(5, 14, 6), 0, 24, 0) -- robe
+	for _, zz in ipairs({ -1.8, 0, 1.8 }) do
+		S(V(0.4, 13, 0.6), 2.6, 23.5, zz, C(212, 208, 198)) -- folds
+	end
+	S(V(4.6, 9, 6.6), 0, 35.5, 0) -- chest
+	S(V(3.6, 3, 30), 0, 39, 0) -- arms
+	for _, sz in ipairs({ -1, 1 }) do
+		S(V(3.2, 5, 9), 0, 36, sz * 8) -- hanging sleeves
+		S(V(1.6, 2, 1.4), 0, 38.8, sz * 15.6, C(232, 228, 218)) -- hands
+	end
+	ball(f, 4.2, b + V(0, 42.4, 0), stone, M.Limestone) -- head
+	S(V(2.4, 3.4, 3.8), -1, 42.2, 0) -- hair
+end
+
+-- the bay: two huge rounded rock domes standing in the sea (with a cable car between them) and green slopes at their feet
+local function rioBay(z, f)
+	local o = z.origin
+	local tops = {}
+	for _, d in ipairs({ { 470, -560, 46, 150 }, { 392, -470, 30, 72 } }) do
+		local c = o + V(d[1], 0, d[2])
+		local Rb, H = d[3], d[4]
+		for y0 = -30, H - 4, 4 do
+			local t = math.max(y0 + 2, 0) / H
+			local r = Rb * math.sqrt(math.max(1 - t ^ 2.4, 0.02))
+			Terrain:FillCylinder(CFrame.new(c + V(0, y0 + 2, 0)), 4, math.max(r, 3), M.Rock)
+		end
+		-- jungle round the lower slopes on the land side
+		for _ = 1, 14 do
+			local a = math.rad(rng:NextNumber(110, 250))
+			local y = rng:NextNumber(0, H * 0.35)
+			local r = Rb * math.sqrt(math.max(1 - (y / H) ^ 2.4, 0.02))
+			Terrain:FillBall(c + V(math.cos(a) * r, y, math.sin(a) * r), rng:NextNumber(7, 12), M.LeafyGrass)
+		end
+		table.insert(tops, c + V(0, H, 0))
+		vcyl(f, 4, 12, c + V(0, H + 1, 0), C(200, 200, 200), M.Concrete) -- cable car station
+		box(f, V(10, 5, 8), CFrame.new(c + V(0, H + 5.5, 0)), C(235, 235, 235), M.Concrete)
+	end
+	local a, b = tops[1] + V(0, 8, 0), tops[2] + V(0, 8, 0)
+	for _, sz in ipairs({ -1.2, 1.2 }) do
+		local off = V(0, 0, sz)
+		box(f, V(0.25, 0.25, (b - a).Magnitude), CFrame.lookAt((a + b) / 2 + off, b + off), C(40, 40, 45), M.Metal, { CanCollide = false })
+	end
+	local g = a:Lerp(b, 0.4) - V(0, 3.2, 0)
+	box(f, V(4, 3.4, 5), CFrame.lookAt(g, g + (b - a) * V(1, 0, 1)), C(200, 40, 40), M.Metal, { CanCollide = false })
+	box(f, V(4.2, 1.2, 5.2), CFrame.lookAt(g + V(0, 0.4, 0), g + V(0, 0.4, 0) + (b - a) * V(1, 0, 1)), C(120, 200, 230), M.Glass, { CanCollide = false, Transparency = 0.3 })
+end
+
 local function buildBrazil(z)
 	baseZone(z, M.Grass)
 	local o = z.origin
 	local f = z.folder
 	local mp = o + V(0, 0, -300)
-	cone(f, mp, 200, 140, 12, C(70, 115, 60))
-	local stone = C(235, 235, 225)
-	box(f, V(6, 6, 6), CFrame.new(mp + V(0, 143, 0)), stone, M.Limestone)
-	box(f, V(6, 22, 5), CFrame.new(mp + V(0, 157, 0)), stone, M.Limestone)
-	box(f, V(30, 3.5, 3.5), CFrame.new(mp + V(0, 164, 0)), stone, M.Limestone)
-	ball(f, 5, mp + V(0, 171, 0), stone, M.Limestone)
 	-- beach football court + palms
 	local cp = o + V(284, 0, -40)
 	for _, s in ipairs({ -1, 1 }) do
@@ -7700,6 +8022,12 @@ local function buildBrazil(z)
 		reserved = { R(-125, -900, 125, -188, M.Grass), R(262, -900, 900, 124, M.Sand) },
 		water = { { 306, -1450, 1450, 1450, { "x1" } } },
 	})
+	-- after the sea is filled, so the rocks stand in it
+	local ok1, e1 = pcall(rioMountain, f, mp)
+	local ok2, e2 = pcall(rioBay, z, f)
+	if not (ok1 and ok2) then
+		warn("[WorldBuilder] Rio scenery: " .. tostring(e1) .. " / " .. tostring(e2))
+	end
 	surf(z, 306, -860, 120, 1)
 	boatDock(z, V(306, 0, -300), V(1, 0, 0))
 	seaTraffic(z, {
@@ -7782,13 +8110,154 @@ local function buildLondon(z)
 end
 
 ---------------- EGYPT ----------------
-local function pyramid(parent, pos, base, color)
-	local steps = 14
-	local lh = base * 0.62 / steps
-	for i = 0, steps - 1 do
-		local w = base * (1 - i / steps)
-		box(parent, V(w, lh, w), CFrame.new(pos + V(0, i * lh + lh / 2, 0)), color, M.Sandstone)
+local function pyramid(parent, pos, base, color, casing)
+	-- stepped courses of stone, each a slightly different shade, and (on some) the smooth white casing left at the top
+	local courses = math.max(8, math.floor(base / 5.5))
+	local lh = base * 0.64 / courses
+	for i = 0, courses - 1 do
+		local w = base * (1 - i / courses)
+		local col = color:Lerp(C(160, 125, 82), rng:NextNumber(0, 0.22))
+		local mat = M.Sandstone
+		if casing and i >= courses * 0.8 then
+			col, mat = C(226, 208, 168), M.Limestone
+		end
+		box(parent, V(w, lh, w), CFrame.new(pos + V(0, i * lh + lh / 2, 0)), col, mat)
 	end
+	if base > 60 then
+		-- the entrance on the north face, and fallen blocks round the base
+		box(parent, V(base * 0.05, base * 0.06, 2), CFrame.new(pos + V(0, base * 0.1, base * 0.5 * (1 - 0.1 / 0.64) + 0.6)), C(60, 45, 30), M.Slate)
+		for _ = 1, math.floor(base / 12) do
+			local a = rng:NextNumber(0, math.pi * 2)
+			local rr = base * 0.5 + rng:NextNumber(2, 9)
+			local sz = rng:NextNumber(2, 4.5)
+			box(parent, V(sz * 1.4, sz, sz), CFrame.new(pos + V(math.cos(a) * rr, sz / 2 - 0.3, math.sin(a) * rr)) * CFrame.Angles(0, rng:NextNumber(0, 3), rng:NextNumber(-0.2, 0.2)), color:Lerp(C(150, 120, 80), 0.3), M.Sandstone)
+		end
+	end
+end
+
+-- the great Sphinx: lion body lying down, paws stretched out, a king's head with the striped head-cloth (faces +Z)
+local function sphinx(f, sp)
+	local s1, s2, s3 = C(214, 178, 120), C(194, 158, 104), C(226, 194, 140)
+	local function B(sz, x, y, zz, col)
+		return box(f, sz, CFrame.new(sp + V(x, y, zz)), col or s1, M.Sandstone)
+	end
+	B(V(26, 1.6, 64), 0, 0.8, 0, C(190, 160, 115)) -- bedrock
+	-- back: body, rounded haunches, tucked legs, tail
+	B(V(13, 10, 22), 0, 6.6, -16)
+	for _, sx in ipairs({ -1, 1 }) do
+		ball(f, 12, sp + V(sx * 3.3, 7, -22.5), s1, M.Sandstone)
+		B(V(3.5, 4, 14), sx * 7, 3.6, -17, s2)
+		B(V(4, 2.4, 4.5), sx * 7, 2.8, -8.5, s3)
+	end
+	B(V(1.2, 1.2, 13), 6.9, 2.4, -18, s2) -- tail curled along the side
+	-- middle and chest
+	B(V(12.5, 9.5, 18), 0, 6.35, 2)
+	B(V(12, 14, 9), 0, 8.6, 13, s3)
+	-- front legs and big paws
+	for _, sx in ipairs({ -1, 1 }) do
+		B(V(4, 4.2, 19), sx * 4.6, 3.7, 22)
+		B(V(4.6, 3.2, 4), sx * 4.6, 3.2, 31.5, s3)
+		for t = -1, 1, 2 do
+			B(V(0.25, 2.4, 0.4), sx * 4.6 + t * 1.1, 3.4, 33.4, C(150, 118, 78))
+		end
+	end
+	-- neck, head and face
+	B(V(8, 6, 6), 0, 17, 14)
+	B(V(7.5, 8, 7), 0, 22, 15.5, s3)
+	B(V(1.4, 2.4, 1.4), 0, 21.2, 19.4, s1) -- nose
+	for _, sx in ipairs({ -1, 1 }) do
+		B(V(1.6, 0.6, 0.4), sx * 1.8, 23.1, 19.1, C(110, 85, 55)) -- eyes
+		B(V(2.2, 0.5, 0.7), sx * 1.8, 24, 19.2, s2) -- brows
+		B(V(0.8, 2.2, 1.4), sx * 4.0, 22.3, 15.6, s1) -- ears
+	end
+	B(V(2.6, 0.4, 0.3), 0, 19.4, 19.1, C(150, 115, 75)) -- mouth
+	B(V(2.6, 1.8, 1.4), 0, 17.6, 18.4, s2) -- chin
+	-- the striped royal head-cloth
+	B(V(9, 2.4, 8.5), 0, 27, 15, s2)
+	B(V(8.2, 1, 0.6), 0, 25.7, 19.1, s2)
+	B(V(3.2, 3.4, 4), 0, 24, 10.5, s2)
+	for _, sx in ipairs({ -1, 1 }) do
+		B(V(2.2, 8, 6), sx * 4.9, 21.5, 14.6, s2)
+		B(V(3, 6, 6.5), sx * 5.6, 15.5, 13.5, s2)
+		for y = 17, 25, 2 do
+			B(V(0.2, 0.6, 6.1), sx * 6.05, y, 14.6, C(165, 130, 85))
+		end
+	end
+	-- weathered blocks lying around
+	for _ = 1, 8 do
+		local sz = rng:NextNumber(1.5, 3.5)
+		box(f, V(sz * 1.3, sz, sz), CFrame.new(sp + V(rng:NextNumber(-16, 16), sz / 2 + 1.4, rng:NextNumber(-30, 30))) * CFrame.Angles(0, rng:NextNumber(0, 3), 0), s2, M.Sandstone)
+	end
+end
+
+-- palms, green bushes, clay pots and old stone blocks round the pyramids, like an oasis on the edge of the desert
+local function egyptOasis(z, f)
+	local o = z.origin
+	local blocked = {
+		{ -52, -95, -8, -14 }, -- sphinx
+		{ 55, -205, 135, -140 }, -- camels
+		{ -80, -360, 80, -200 }, { -240, -290, -120, -170 }, { 122, -378, 218, -282 }, -- pyramids
+		{ 85, -240, 145, -210 }, -- small pyramids
+		{ 12, -200, 28, -122 }, -- the path
+	}
+	local function free(x, zz)
+		for _, b in ipairs(blocked) do
+			if x > b[1] and x < b[3] and zz > b[2] and zz < b[4] then
+				return false
+			end
+		end
+		return true
+	end
+	local nc = { CanCollide = false }
+	local function spot()
+		for _ = 1, 20 do
+			local x, zz = rng:NextNumber(-250, 250), rng:NextNumber(-400, -126)
+			if free(x, zz) then
+				local gy = groundY(o + V(x, 0, zz))
+				return V(o.X + x, gy, o.Z + zz)
+			end
+		end
+	end
+	for _ = 1, 22 do
+		local p = spot()
+		if p then
+			palm(f, p)
+			if rng:NextNumber() < 0.6 then
+				palm(f, p + V(rng:NextNumber(-6, 6), 0, rng:NextNumber(-6, 6)))
+			end
+		end
+	end
+	for _ = 1, 45 do
+		local p = spot()
+		if p then
+			local g = pick({ C(90, 135, 55), C(110, 150, 60), C(75, 120, 50) })
+			ball(f, rng:NextNumber(2.5, 4.5), p + V(0, 0.8, 0), g, M.LeafyGrass, nc)
+			ball(f, rng:NextNumber(2, 3.5), p + V(rng:NextNumber(-2, 2), 0.6, rng:NextNumber(-2, 2)), g:Lerp(C(160, 170, 80), 0.3), M.LeafyGrass, nc)
+		end
+	end
+	for _ = 1, 14 do
+		local p = spot()
+		if p then
+			for k = 1, rng:NextInteger(2, 4) do
+				local q = p + V(k * 2.4 - 4, 0, rng:NextNumber(-1, 1))
+				local d = rng:NextNumber(1.8, 2.6)
+				local col = pick({ C(170, 95, 55), C(150, 85, 50), C(120, 110, 100), C(185, 120, 70) })
+				ball(f, d, q + V(0, d / 2, 0), col, M.Slate)
+				vcyl(f, 0.7, d * 0.5, q + V(0, d + 0.2, 0), col:Lerp(C(0, 0, 0), 0.15), M.Slate)
+			end
+		end
+	end
+	for _ = 1, 12 do
+		local p = spot()
+		if p then
+			for k = 1, rng:NextInteger(2, 4) do
+				local sz = V(rng:NextNumber(3, 5), rng:NextNumber(2, 3), rng:NextNumber(3, 4))
+				box(f, sz, CFrame.new(p + V(rng:NextNumber(-3, 3), sz.Y / 2 + (k > 2 and 2.5 or 0), rng:NextNumber(-3, 3))) * CFrame.Angles(0, rng:NextNumber(0, 3), 0), pick({ C(205, 170, 115), C(190, 150, 100) }), M.Sandstone)
+			end
+		end
+	end
+	-- a stone path from the town to the pyramids
+	box(f, V(12, 0.3, 80), CFrame.new(o + V(20, 0.15 + LIFT, -162)), C(196, 168, 120), M.Sandstone, { CanCollide = false })
 end
 
 local function buildEgypt(z)
@@ -7799,19 +8268,15 @@ local function buildEgypt(z)
 	fillRect(z, -1450, -800, -800, 1450, M.Sand)
 	fillRect(z, 800, -800, 1450, 1450, M.Sand)
 	fillRect(z, -800, 800, 800, 1450, M.Sand)
-	local sand = C(210, 178, 125)
+	local sand = C(214, 180, 124)
 	pyramid(f, o + V(0, 0, -280), 150, sand)
-	pyramid(f, o + V(-180, 0, -230), 110, C(200, 168, 115))
-	pyramid(f, o + V(170, 0, -330), 85, C(215, 182, 130))
-	-- sphinx
-	local sp = o + V(-30, 0, -60)
-	box(f, V(14, 10, 40), CFrame.new(sp + V(0, 5, 0)), sand, M.Sandstone)
-	box(f, V(4, 3, 14), CFrame.new(sp + V(-4.5, 1.5, 25)), sand, M.Sandstone)
-	box(f, V(4, 3, 14), CFrame.new(sp + V(4.5, 1.5, 25)), sand, M.Sandstone)
-	box(f, V(11, 13, 11), CFrame.new(sp + V(0, 15, 17)), sand, M.Sandstone)
-	for i = 0, 3 do
-		box(f, V(15, 1.2, 9), CFrame.new(sp + V(0, 11 + i * 3, 15)), i % 2 == 0 and C(60, 80, 140) or C(200, 170, 80), M.Sandstone)
+	pyramid(f, o + V(-180, 0, -230), 110, C(206, 170, 116), true)
+	pyramid(f, o + V(170, 0, -330), 85, C(218, 184, 132))
+	for _, x in ipairs({ 100, 128 }) do
+		pyramid(f, o + V(x, 0, -225), 22, C(200, 166, 112)) -- the little queens' pyramids
 	end
+	sphinx(f, o + V(-30, 0, -60))
+	pcall(egyptOasis, z, folder("Oasis", f))
 	for zz = -330, 100, 36 do
 		palm(f, o + V(272, 0, zz))
 	end
@@ -9155,7 +9620,7 @@ local function airportFree(z, W)
 	local o = z.origin
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	params.FilterDescendantsInstances = { Terrain, TrafficFolder }
+	params.FilterDescendantsInstances = { Terrain, TrafficFolder, z.folder:FindFirstChild("Airport") }
 	params.MaxParts = 1
 	local cf = CFrame.new(o + V(0, 40, 360))
 	if #workspace:GetPartBoundsInBox(cf, V(W * 2 + 10, 76, 200), params) > 0 then
@@ -9220,23 +9685,11 @@ local function airportExtras(z)
 		taxi(V(sx * (W - 40), 0, 350), V(sx * (W - 40), 0, 376), 18)
 		taxi(V(sx * 170, 0, 232), V(sx * 170, 0, 350), 16)
 	end
-	-- GATES CONCOURSE with jet bridges and parked airliners
-	box(f, V(300, 1, 30), CFrame.new(o + V(0, 0.5, 279)), C(200, 200, 205), M.Concrete)
-	box(f, V(310, 0.8, 50), CFrame.new(o + V(0, 0.4, 319)), C(150, 150, 155), M.Concrete) -- apron
-	box(f, V(300, 14, 24), CFrame.new(o + V(0, 7.5, 279)), C(150, 185, 205), M.Glass, { Transparency = 0.25, Reflectance = 0.3 })
-	for x = -150, 150, 10 do
-		box(f, V(0.6, 14, 24.4), CFrame.new(o + V(x, 7.5, 279)), C(210, 212, 218), M.Metal)
-	end
-	box(f, V(306, 1.6, 30), CFrame.new(o + V(0, 15.2, 279)), C(235, 235, 240), M.Metal)
-	sign(f, "GATES A1 – A5   ✈", CFrame.new(o + V(0, 18.4, 266)), V(40, 4, 0.8), C(20, 45, 90), white)
+	-- REMOTE STANDS: more airliners parked behind the terminal gates
+	box(f, V(340, 0.3, 83), CFrame.new(o + V(0, 0.12 + LIFT, 303.5)), C(160, 160, 164), M.Concrete, { CanCollide = false }) -- apron
 	for i, x in ipairs({ -120, -60, 0, 60, 120 }) do
 		local look = AIRLINE_LOOKS[(i + #(z.id)) % #AIRLINE_LOOKS + 1]
-		airplane(f, CFrame.new(o + V(x, 0.8, 318)), look[1], 1, look[2], look[3])
-		-- jet bridge from the concourse to the front door
-		box(f, V(3.6, 3.6, 13), CFrame.new(o + V(x - 4.6, 6.2, 297.5)), C(190, 192, 198), M.Metal)
-		box(f, V(4.2, 4.2, 2.4), CFrame.new(o + V(x - 4.6, 6.2, 304.5)), C(70, 72, 78), M.Metal)
-		box(f, V(0.8, 4.4, 0.8), CFrame.new(o + V(x - 4.6, 2.2, 301)), C(90, 90, 95), M.Metal)
-		sign(f, "A" .. i, CFrame.new(o + V(x - 4.6, 10.4, 296)) * CFrame.Angles(0, math.pi, 0), V(3.6, 2, 0.4), C(250, 200, 40), C(20, 20, 20))
+		airplane(f, CFrame.new(o + V(x, 0.3, 318)), look[1], 1, look[2], look[3])
 		-- baggage cart and a little tug
 		box(f, V(3, 1.6, 5), CFrame.new(o + V(x + 8, 1.8, 312)), C(90, 95, 100), M.Metal)
 		box(f, V(2.6, 1.8, 3.2), CFrame.new(o + V(x + 8, 1.9, 306)), C(250, 200, 40), M.Metal)
@@ -9298,9 +9751,9 @@ local function airportExtras(z)
 	end
 	WB.jetHire[z.id] = hire
 	-- people: travellers walking along the concourse, pilots by the jets
-	addPerson({ zone = z.id, path = { o + V(-140, 0, 262), o + V(140, 0, 262) }, minY = o.Y - 20 })
-	addPerson({ zone = z.id, path = { o + V(120, 0, 260), o + V(-130, 0, 260) }, minY = o.Y - 20 })
-	addPerson({ zone = z.id, path = { o + V(-40, 0, 258), o + V(60, 0, 258) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { o + V(-140, 0, 293), o + V(140, 0, 293) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { o + V(120, 0, 294), o + V(-130, 0, 294) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { o + V(-40, 0, 292), o + V(60, 0, 292) }, minY = o.Y - 20 })
 	addPerson({ zone = z.id, cf = CFrame.lookAt(kioskPos + V(4, 0, -4), kioskPos + V(4, 0, -20)), wave = true })
 	addPerson({ zone = z.id, cf = CFrame.lookAt(o + V(-W + 55, 0, 318), o + V(-W + 30, 0, 318)) })
 	-- runway info for the client (planes landing and taking off)
@@ -9885,7 +10338,7 @@ function WB.build(catalog)
 	end
 	-- BIG AIRPORTS: runway, gates, tower, hangar and private jet hire behind every city's terminal (where there is room)
 	for _, z in ipairs(WB.ZONE_LIST) do
-		if z.id ~= "space" and z.folder then
+		if z.id ~= "space" and z.id ~= "india" and z.folder then
 			local ok, res = pcall(airportExtras, z)
 			if not ok then
 				warn("[WorldBuilder] big airport in " .. z.id .. " failed: " .. tostring(res))
