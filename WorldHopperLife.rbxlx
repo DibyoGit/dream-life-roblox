@@ -26946,7 +26946,7 @@ local phone = new("Frame", {
 	AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 96, 0.5, 0), Size = UDim2.fromOffset(330, 590),
 	BackgroundColor3 = Color3.fromRGB(12, 12, 16), Visible = false, Parent = gui,
 }, { corner(30), stroke(Color3.fromRGB(70, 70, 85), 4) })
-autoScale(phone, 340, 600)
+local phoneScale = autoScale(phone, 340, 600)
 
 local screen = new("Frame", { Position = UDim2.fromOffset(10, 38), Size = UDim2.new(1, -20, 1, -96), BackgroundColor3 = DARK, Parent = phone }, { corner(18) })
 local appTitle = new("TextLabel", { Position = UDim2.fromOffset(20, 6), Size = UDim2.new(1, -40, 0, 28), BackgroundTransparency = 1, Font = FONT, TextSize = 18, TextColor3 = WHITE, Text = "📱 WorldPhone", TextXAlignment = Enum.TextXAlignment.Left, Parent = phone })
@@ -27050,6 +27050,96 @@ local function closePhone()
 	hairUnlocked = false
 	closetUnlocked = false
 end
+-- PS5 / Xbox controller scrolling in the phone:
+-- * the list always scrolls so the highlighted button stays in view
+-- * HOLD the D-pad up/down to keep moving fast through a long list
+-- * R2 / L2 jump 5 places down / up
+do
+	local function phoneButtons()
+		local list = {}
+		for _, d in ipairs(content:GetDescendants()) do
+			if d:IsA("GuiButton") and d.Visible and d.Selectable then
+				table.insert(list, d)
+			end
+		end
+		table.sort(list, function(a, b)
+			if math.abs(a.AbsolutePosition.Y - b.AbsolutePosition.Y) > 2 then
+				return a.AbsolutePosition.Y < b.AbsolutePosition.Y
+			end
+			return a.AbsolutePosition.X < b.AbsolutePosition.X
+		end)
+		return list
+	end
+	local function keepInView(obj)
+		if not (obj and phone.Visible and obj:IsDescendantOf(content)) then
+			return
+		end
+		local sc = phoneScale.Scale
+		if sc <= 0 then
+			return
+		end
+		local top = (obj.AbsolutePosition.Y - content.AbsolutePosition.Y) / sc
+		local bottom = top + obj.AbsoluteSize.Y / sc
+		local view = content.AbsoluteWindowSize.Y / sc
+		local margin = 50
+		local y = content.CanvasPosition.Y
+		if top < margin then
+			y += top - margin
+		elseif bottom > view - margin then
+			y += bottom - (view - margin)
+		else
+			return
+		end
+		local maxY = math.max(0, content.AbsoluteCanvasSize.Y / sc - view)
+		content.CanvasPosition = Vector2.new(0, math.clamp(y, 0, maxY))
+	end
+	GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(function()
+		keepInView(GuiService.SelectedObject)
+	end)
+	local function stepSelection(n)
+		local list = phoneButtons()
+		if #list == 0 then
+			return
+		end
+		local cur = table.find(list, GuiService.SelectedObject)
+		local i = cur and math.clamp(cur + n, 1, #list) or (n > 0 and 1 or #list)
+		GuiService.SelectedObject = list[i]
+	end
+	local holdDir, holdStart = 0, 0
+	UIS.InputBegan:Connect(function(input)
+		if not phone.Visible then
+			return
+		end
+		local k = input.KeyCode
+		if k == Enum.KeyCode.DPadDown then
+			holdDir, holdStart = 1, os.clock()
+		elseif k == Enum.KeyCode.DPadUp then
+			holdDir, holdStart = -1, os.clock()
+		elseif k == Enum.KeyCode.ButtonR2 then
+			stepSelection(5)
+		elseif k == Enum.KeyCode.ButtonL2 then
+			stepSelection(-5)
+		end
+	end)
+	UIS.InputEnded:Connect(function(input)
+		if input.KeyCode == Enum.KeyCode.DPadDown or input.KeyCode == Enum.KeyCode.DPadUp then
+			holdDir = 0
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(0.1)
+			if holdDir ~= 0 and phone.Visible and os.clock() - holdStart > 0.45 then
+				stepSelection(holdDir)
+			end
+		end
+	end)
+	-- keep the D-pad inside the list (it used to jump out of the phone at the top or bottom)
+	content.SelectionGroup = true
+	content.SelectionBehaviorUp = Enum.SelectionBehavior.Stop
+	content.SelectionBehaviorDown = Enum.SelectionBehavior.Stop
+end
+
 phoneBtn.Activated:Connect(function()
 	if phone.Visible then
 		closePhone()
@@ -27203,6 +27293,9 @@ renderers.taxi = function()
 		end
 	end
 	T("📍 <b>Places to visit</b> in " .. zoneName, 18)
+	if usingPad() then
+		T("🎮 Hold ⬇ / ⬆ to scroll fast · R2 / L2 jump 5 places", 13, Color3.fromRGB(170, 200, 255))
+	end
 	local list = catalog.taxi and catalog.taxi[state.zone]
 	if list then
 		T(state.zone == "space" and "🛻 The moon rover is FREE — tap a place to go there." or ("🚕 A taxi takes you there for <b>$" .. (catalog.taxiFare or 20) .. "</b>."), 14)
