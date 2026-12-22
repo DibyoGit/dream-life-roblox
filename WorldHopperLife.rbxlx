@@ -3597,6 +3597,48 @@ actions.trekDone = function(plr)
 	createPost(plr, "Survived the Amazon Jungle Trek 🐆🐍🐒 — jaguar, snake AND monkeys!")
 end
 
+-- Beijing rides: the Great Wall toboggan and the dragon boats on Kunming Lake (they play on the player's screen: BeijingFX)
+promptHandlers.bjRide = function(plr, arg)
+	local s = Session[plr]
+	local R = type(arg) == "string" and WB.bjRides and WB.bjRides[arg]
+	if not (s and R) or s.zone ~= R.zone or s.lift or s.traveling or s.tour or s.bjRide then
+		return
+	end
+	local ride = { id = arg }
+	s.bjRide = ride
+	s.lift = true
+	ClientRE:FireClient(plr, "bjRide", { id = arg, kind = R.kind, pts = R.pts, arrive = R.arrive })
+	task.delay(240, function()
+		if s.bjRide == ride then
+			s.bjRide = nil
+			s.lift = false
+			if Data[plr] then
+				teleport(plr, R.arrive)
+			end
+		end
+	end)
+end
+
+actions.bjRideDone = function(plr)
+	local s = Session[plr]
+	local ride = s and s.bjRide
+	if not ride then
+		return
+	end
+	s.bjRide = nil
+	task.delay(0.5, function()
+		s.lift = false
+	end)
+	local R = WB.bjRides[ride.id]
+	notify(plr, R.msg, "good")
+	s.bjXP = s.bjXP or {}
+	if not s.bjXP[ride.id] then
+		s.bjXP[ride.id] = true
+		addXP(plr, R.xp or 40, R.name)
+		createPost(plr, R.post)
+	end
+end
+
 actions.cableDone = function(plr)
 	local s = Session[plr]
 	local ride = s and s.cableRide
@@ -10939,6 +10981,7 @@ WB.bcnCable = function(f, spec)
 	local data = {
 		kind = spec.kind, name = spec.name, hang = spec.hang, cab = spec.cab, vmax = spec.vmax, vmin = spec.vmin,
 		acc = spec.acc, count = spec.count, dwell = spec.dwell, tips = spec.tips, slow = spec.slow, spots = spec.spots,
+		zone = spec.zone or "spain",
 		st = enc({ pts[1], pts[#pts] }), pyl = enc(spec.pylons or {}),
 	}
 	if spec.kind == "gondola" then
@@ -23591,45 +23634,1458 @@ function Lands.yellowRiver(z, f)
 	})
 end
 
+---------------- BEIJING upgrade: the Forbidden City, Tiananmen, the parks, the temples, the Summer Palace ----------------
+Lands.MARBLE = C(238, 235, 228)
+Lands.TEAL = C(30, 110, 120)
+
+-- a white marble terrace with a carved balustrade (posts + rails) round its edge, and steps in the middle of the front
+function Lands.bjTerrace(f, cf, w, d, h, steps)
+	local m = Lands.MARBLE
+	box(f, V(w, h, d), cf * CFrame.new(0, h / 2, 0), m, M.Marble)
+	local nc = { CanCollide = false }
+	for _, e in ipairs({ { w, 0, -d / 2, 0 }, { w, 0, d / 2, 0 }, { d, -w / 2, 0, 90 }, { d, w / 2, 0, 90 } }) do
+		local len = e[1]
+		local ecf = cf * CFrame.new(e[2], h, e[3]) * CFrame.Angles(0, math.rad(e[4]), 0)
+		local gap = (e[3] < 0 and steps) and 14 or 0 -- (front edge is -Z: opening for the stairs)
+		for _, side in ipairs(gap > 0 and { -1, 1 } or { 0 }) do
+			local segL = gap > 0 and (len - gap) / 2 or len
+			local off = gap > 0 and side * (gap / 2 + segL / 2) or 0
+			box(f, V(segL, 0.4, 0.5), ecf * CFrame.new(off, 1.6, 0), m, M.Marble, nc)
+			box(f, V(segL, 0.4, 0.4), ecf * CFrame.new(off, 0.5, 0), m, M.Marble, nc)
+			local n = math.max(1, math.floor(segL / 3.2))
+			for k = 0, n do
+				local x = off - segL / 2 + k * segL / n
+				box(f, V(0.6, 2.4, 0.6), ecf * CFrame.new(x, 1.2, 0), m, M.Marble, nc)
+				ball(f, 0.6, (ecf * CFrame.new(x, 2.5, 0)).Position, m, M.Marble, nc)
+			end
+		end
+	end
+	if steps then
+		local n = math.ceil(h / 0.6)
+		for k = 1, n do
+			box(f, V(12, h - (k - 1) * 0.6, 0.9), cf * CFrame.new(0, (h - (k - 1) * 0.6) / 2, -d / 2 - (k - 0.5) * 0.9), m, M.Marble)
+		end
+		-- the carved "dragon way" slab in the middle of the stairs
+		local sl = math.sqrt((n * 0.9) ^ 2 + h * h)
+		box(f, V(4, 0.3, sl), cf * CFrame.new(0, h / 2 + 0.25, -d / 2 - n * 0.45) * CFrame.Angles(math.atan2(h, n * 0.9), 0, 0), C(225, 218, 200), M.Marble, nc)
+		for k = 0, 2 do
+			ball(f, 1.2, (cf * CFrame.new(-1 + k, h / 2 + 0.6 - k * h / 3 + h / 3, -d / 2 - n * 0.45 - 1 + k * 0.9)).Position, C(230, 200, 120), M.Marble, nc)
+		end
+	end
+	return cf * CFrame.new(0, h, 0)
+end
+
+-- a walk-in palace hall: red columns, golden lattice doors (the middle three open), a painted ceiling,
+-- and a double (or single) golden hip roof with little guardian figures on the ridges.
+-- cf: on the floor, front (doors) facing -Z
+function Lands.bjHall(f, cf, w, d, h, roofCol, double, inside)
+	local RED, GOLD = Lands.RED, Lands.GOLD
+	local nc = { CanCollide = false }
+	box(f, V(w, 0.4, d), cf * CFrame.new(0, 0.2, 0), C(110, 100, 90), M.Slate) -- floor of dark "golden bricks"
+	-- back and side walls
+	box(f, V(w, h, 1), cf * CFrame.new(0, h / 2, d / 2 - 0.5), RED, M.Plaster)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(1, h, d), cf * CFrame.new(sx * (w / 2 - 0.5), h / 2, 0), RED, M.Plaster)
+	end
+	-- front: lattice door panels between the columns, the middle bays open
+	local bays = math.max(3, math.floor(w / 6))
+	if bays % 2 == 0 then
+		bays += 1
+	end
+	local bw = w / bays
+	for i = 0, bays - 1 do
+		local x = -w / 2 + (i + 0.5) * bw
+		local open = math.abs(i - (bays - 1) / 2) <= 1
+		if not open then
+			box(f, V(bw - 0.4, h - 3, 0.4), cf * CFrame.new(x, (h - 3) / 2 + 0.4, -d / 2 + 1), RED, M.Wood)
+			for k = 0, 3 do
+				box(f, V(bw - 1.4, 0.2, 0.5), cf * CFrame.new(x, 2.5 + k * (h - 6) / 4, -d / 2 + 0.9), GOLD, M.Metal, nc)
+			end
+			for k = -1, 1 do
+				box(f, V(0.2, h - 5, 0.5), cf * CFrame.new(x + k * (bw - 1.4) / 3, (h - 3) / 2 + 0.4, -d / 2 + 0.9), GOLD, M.Metal, nc)
+			end
+		end
+		box(f, V(bw - 0.4, 3, 0.4), cf * CFrame.new(x, h - 1.5, -d / 2 + 1), RED, M.Wood) -- transom
+	end
+	-- the column porch with painted beams
+	for i = 0, bays do
+		local x = -w / 2 + i * bw
+		vcyl(f, h, 1.6, (cf * CFrame.new(x, h / 2, -d / 2 - 1.5)).Position, C(185, 28, 28), M.Wood)
+		box(f, V(2.2, 0.6, 2.2), cf * CFrame.new(x, 0.7, -d / 2 - 1.5), Lands.MARBLE, M.Marble)
+	end
+	box(f, V(w + 2, 1.6, 0.8), cf * CFrame.new(0, h - 0.4, -d / 2 - 1.5), Lands.TEAL, M.Wood)
+	box(f, V(w + 2, 0.5, 0.9), cf * CFrame.new(0, h - 1.4, -d / 2 - 1.5), GOLD, M.Metal, nc)
+	for i = 0, bays - 1 do
+		box(f, V(bw * 0.5, 1.1, 0.9), cf * CFrame.new(-w / 2 + (i + 0.5) * bw, h - 0.4, -d / 2 - 1.55), C(60, 80, 160), M.Wood, nc)
+	end
+	-- the ceiling: painted coffers
+	box(f, V(w, 0.6, d), cf * CFrame.new(0, h + 0.3, 0), Lands.TEAL, M.Wood)
+	for x = -w / 2 + 3, w / 2 - 3, 4 do
+		box(f, V(0.4, 0.3, d - 2), cf * CFrame.new(x, h - 0.1, 0), GOLD, M.Metal, nc)
+	end
+	-- inside: rows of big red-and-gold columns
+	if inside ~= false then
+		for x = -w / 2 + bw, w / 2 - bw + 0.1, bw do
+			for _, zz in ipairs({ -d / 4, d / 4 }) do
+				vcyl(f, h, 1.8, (cf * CFrame.new(x, h / 2, zz)).Position, C(170, 30, 25), M.Wood)
+				vcyl(f, 1.2, 2.1, (cf * CFrame.new(x, h - 2, zz)).Position, GOLD, M.Metal, nc)
+			end
+		end
+	end
+	-- the roof: hip roof (four slopes) with upturned corners, a second roof above for the great halls
+	local function hip(y, rw, rd, rise, eave)
+		local base = cf * CFrame.new(0, y, 0)
+		Lands.cnRoof(f, base, rw, rd, rise, roofCol)
+		for _, sx in ipairs({ -1, 1 }) do
+			local ang = math.atan2(rise, rw / 2)
+			box(f, V(math.sqrt(rise * rise + (rw / 2) ^ 2) * 0.55, 0.8, rd * 0.85), base * CFrame.new(sx * (rw / 2 - rw * 0.12), rise * 0.25, 0) * CFrame.Angles(0, 0, -sx * ang), roofCol, M.Slate)
+			-- the little row of guardian beasts on the ridge ends
+			for k = 0, 4 do
+				ball(f, 0.6, (base * CFrame.new(sx * (rw / 2 + 1.2 - k * 1.3), rise * (k + 1) / 7 + 0.4, -rd / 2 - 0.2 + k * 0.9)).Position, C(70, 60, 50), M.Slate, nc)
+			end
+		end
+		box(f, V(rw + 4, 0.6, rd + 4), base * CFrame.new(0, -0.1, 0), roofCol:Lerp(C(0, 0, 0), 0.35), M.Slate, nc) -- eave edge
+	end
+	local rise = math.max(6, d * 0.35)
+	hip(h + 0.6, w + 4, d + 6, rise)
+	if double then
+		local bh = 4
+		box(f, V(w * 0.8, bh, d * 0.7), cf * CFrame.new(0, h + 0.6 + rise * 0.5 + bh / 2, 0), Lands.RED, M.Wood)
+		box(f, V(w * 0.8 + 0.2, 1, d * 0.7 + 0.2), cf * CFrame.new(0, h + 0.6 + rise * 0.5 + bh - 0.5, 0), Lands.TEAL, M.Wood)
+		hip(h + 0.6 + rise * 0.5 + bh, w * 0.85, d * 0.8, rise * 0.9)
+	end
+end
+
+-- a round hall with three blue roofs one above the other (the Hall of Prayer for Good Harvests)
+function Lands.bjRoundHall(f, base, r, tiers)
+	local blue, RED, GOLD = C(30, 60, 140), Lands.RED, Lands.GOLD
+	local nc = { CanCollide = false }
+	local y = 0
+	local h0 = 10
+	vcyl(f, h0, r * 2, base + V(0, h0 / 2, 0), RED, M.Wood)
+	for i = 0, 15 do
+		local a = i / 16 * math.pi * 2
+		vcyl(f, h0, 1.4, base + V(math.cos(a) * (r + 1.6), h0 / 2, math.sin(a) * (r + 1.6)), C(185, 28, 28), M.Wood)
+		box(f, V(0.3, h0 - 3, r * 0.3), CFrame.new(base + V(math.cos(a) * (r + 0.1), h0 / 2, math.sin(a) * (r + 0.1))) * CFrame.Angles(0, -a, 0), GOLD, M.Metal, nc)
+	end
+	y = h0
+	for t = 1, tiers do
+		local rr = r * (1 - (t - 1) * 0.22)
+		vcyl(f, 1.6, rr * 2 + 2, base + V(0, y + 0.8, 0), Lands.TEAL, M.Wood) -- painted band
+		vcyl(f, 0.5, rr * 2 + 2.2, base + V(0, y + 1.4, 0), GOLD, M.Metal, nc)
+		-- the cone of blue glazed tiles: stacked, getting smaller, with a dark eave
+		local roofR = rr + 6
+		local rh = 5 + t
+		vcyl(f, 0.8, roofR * 2 + 1, base + V(0, y + 1.9, 0), C(20, 40, 90), M.Slate)
+		local n = 5
+		for k = 0, n - 1 do
+			local u = k / n
+			vcyl(f, rh / n + 0.05, (roofR * (1 - u) + (rr * 0.55) * u) * 2, base + V(0, y + 2.2 + (k + 0.5) * rh / n, 0), blue:Lerp(C(60, 100, 190), u * 0.6), M.Slate)
+		end
+		y = y + 2.2 + rh
+		if t < tiers then
+			local dh = 4
+			vcyl(f, dh, rr * 1.5, base + V(0, y + dh / 2, 0), RED, M.Wood)
+			y = y + dh
+		end
+	end
+	ball(f, 4, base + V(0, y + 1.6, 0), GOLD, M.Metal)
+	vcyl(f, 4, 0.8, base + V(0, y + 4.5, 0), GOLD, M.Metal)
+	ball(f, 1.6, base + V(0, y + 6.8, 0), GOLD, M.Metal)
+	return y
+end
+
+-- a cypress (dark green flame shape) and a traditional ornamental archway (paifang)
+function Lands.bjCypress(f, p, h)
+	h = h or rng:NextNumber(12, 18)
+	vcyl(f, h * 0.3, 1, p + V(0, h * 0.15, 0), C(90, 70, 55), M.Wood)
+	Lands.blob(f, V(h * 0.32, h * 0.8, h * 0.32), CFrame.new(p + V(0, h * 0.58, 0)), C(38, 78, 48):Lerp(C(55, 95, 55), rng:NextNumber()), M.LeafyGrass)
+end
+function Lands.bjArch(f, cf, w, h, text)
+	local nc = { CanCollide = false }
+	for _, x in ipairs({ -w / 2, -w / 6, w / 6, w / 2 }) do
+		vcyl(f, h, 1.4, (cf * CFrame.new(x, h / 2, 0)).Position, Lands.RED, M.Wood)
+		box(f, V(2.4, 2, 2.4), cf * CFrame.new(x, 1, 0), C(120, 115, 110), M.Marble)
+	end
+	box(f, V(w + 2, 2.4, 1), cf * CFrame.new(0, h - 1.5, 0), Lands.TEAL, M.Wood)
+	box(f, V(w + 2, 0.6, 1.1), cf * CFrame.new(0, h - 3, 0), Lands.GOLD, M.Metal, nc)
+	for _, part in ipairs({ { 0, w / 3 + 1, 4 }, { -w / 3, w / 3 - 2, 2.5 }, { w / 3, w / 3 - 2, 2.5 } }) do
+		Lands.cnRoof(f, cf * CFrame.new(part[1], h + 0.3 + (part[1] == 0 and 1.5 or 0), 0), part[2], 4, part[3], C(40, 110, 80))
+	end
+	if text then
+		local s = sign(f, text, cf * CFrame.new(0, h - 1.5, -0.6) * CFrame.Angles(0, math.pi, 0), V(math.min(w * 0.4, 14), 2, 0.2), C(30, 50, 110), C(255, 220, 120))
+		s.CanCollide = false
+	end
+end
+
+-- a thick gate wall you can walk through: piers between the doorways and a lintel over each.
+-- cf: centre of the wall on the ground; doors = { {x, width, height}, ... } sorted by x
+function Lands.bjGateWall(f, cf, w, d, h, doors, col)
+	local x0 = -w / 2
+	for _, dr in ipairs(doors) do
+		local a = dr[1] - dr[2] / 2
+		if a > x0 then
+			box(f, V(a - x0, h, d), cf * CFrame.new((x0 + a) / 2, h / 2, 0), col, M.Plaster)
+		end
+		box(f, V(dr[2], h - dr[3], d), cf * CFrame.new(dr[1], dr[3] + (h - dr[3]) / 2, 0), col, M.Plaster)
+		-- the arch: a darker band round the opening, and the open door leaves with gold studs
+		for _, sx in ipairs({ -1, 1 }) do
+			local leaf = box(f, V(0.4, dr[3] - 0.4, dr[2] / 2), cf * CFrame.new(dr[1] + sx * (dr[2] / 2 - 0.2), dr[3] / 2, -d / 2 + dr[2] / 4 + 0.2), C(150, 25, 20), M.Wood, { CanCollide = false })
+			for k = 1, 3 do
+				ball(f, 0.35, (leaf.CFrame * CFrame.new(-sx * 0.25, -dr[3] / 4 + k * dr[3] / 6, 0)).Position, Lands.GOLD, M.Metal, { CanCollide = false })
+			end
+		end
+		x0 = dr[1] + dr[2] / 2
+	end
+	if x0 < w / 2 then
+		box(f, V(w / 2 - x0, h, d), cf * CFrame.new((x0 + w / 2) / 2, h / 2, 0), col, M.Plaster)
+	end
+	box(f, V(w + 0.4, 1, d + 0.4), cf * CFrame.new(0, 0.5, 0), C(120, 115, 110), M.Granite)
+end
+
+-- 🇨🇳 a big red flag with five yellow stars that waves in the wind (tag WaveFlag, like Barcelona's)
+function Lands.bjFlag(f, base, poleH, w, out)
+	local nc = { CanCollide = false, CanQuery = false, CastShadow = false }
+	vcyl(f, poleH, 0.8, base + V(0, poleH / 2, 0), C(230, 230, 235), M.Metal)
+	ball(f, 1.2, base + V(0, poleH + 0.4, 0), C(230, 190, 60), M.Metal, nc)
+	local m = Instance.new("Model")
+	m.Name = "Flag"
+	local h = w * 2 / 3
+	local n = 12
+	out = V(out.X, 0, out.Z).Unit
+	local top = base + V(0, poleH - 0.5, 0)
+	local cf0 = CFrame.fromMatrix(top, out, Vector3.yAxis)
+	local cw = w / n
+	for k = 1, n do
+		local x = 0.4 + (k - 0.5) * cw
+		local p = box(m, V(cw + 0.05, h, 0.16), cf0 * CFrame.new(x, -h / 2, 0), C(222, 41, 16), M.Fabric, nc)
+		p:SetAttribute("U", x / w)
+	end
+	-- the stars: one big, four small in an arc (made of two crossed diamonds each)
+	local yel = C(255, 222, 0)
+	local function star(x, y, s)
+		for _, a in ipairs({ 0, 36, 72, 108, 144 }) do
+			local p = box(m, V(s * 0.28, s, 0.2), cf0 * CFrame.new(x, y, 0) * CFrame.Angles(0, 0, math.rad(a)), yel, M.Fabric, nc)
+			p:SetAttribute("U", x / w)
+		end
+	end
+	star(0.4 + w * 0.17, -h * 0.25, h * 0.3)
+	for i, q in ipairs({ { 0.33, 0.1 }, { 0.4, 0.2 }, { 0.4, 0.35 }, { 0.33, 0.45 } }) do
+		star(0.4 + w * q[1], -h * q[2], h * 0.1)
+	end
+	m:SetAttribute("Center", top)
+	CollectionService:AddTag(m, "WaveFlag")
+	m.Parent = f
+	return m
+end
+
+-- 🏯 THE FORBIDDEN CITY: Tiananmen Gate, the Meridian Gate, the Golden Water River with its five marble
+-- bridges, the Gate and Hall of Supreme Harmony on a three-tier marble terrace (walk in to see the Dragon
+-- Throne), the halls behind, the Imperial Garden, the corner towers and the moat
+function Lands.bjForbidden(z, f)
+	local o = z.origin
+	local RED, GOLD = Lands.RED, Lands.GOLD
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local S = CFrame.Angles(0, math.pi, 0) -- buildings face south (+Z), towards the city
+	local WX, WN, WS, WH = 80, -304, -92, 16
+	box(f, V(156, 0.4, 208), CFrame.new(P(0, LIFT, -198)), C(200, 190, 172), M.Cobblestone, nc)
+	box(f, V(192, 0.4, 66), CFrame.new(P(0, LIFT, -59)), C(200, 190, 172), M.Cobblestone, nc)
+	-- the moat round three sides (the south side is the outer court)
+	for _, mt in ipairs({ { 0, -310, 184, 8 }, { -88, -203, 8, 222 }, { 88, -203, 8, 222 } }) do
+		Terrain:FillBlock(CFrame.new(P(mt[1], -4, mt[2])), V(mt[3], 8, mt[4]), M.Air)
+		Terrain:FillBlock(CFrame.new(P(mt[1], -3, mt[2])), V(mt[3], 6, mt[4]), M.Water)
+	end
+	-- the palace wall: tall red wall with a yellow-tiled top
+	local function wall(a, b)
+		local mid, len = (a + b) / 2, (b - a).Magnitude
+		local cf = CFrame.lookAt(mid, b)
+		box(f, V(4, WH, len), cf * CFrame.new(0, WH / 2, 0), RED, M.Plaster)
+		box(f, V(5.6, 1.6, len + 1), cf * CFrame.new(0, WH + 0.5, 0), GOLD, M.Slate)
+		box(f, V(1.2, 1, len + 1), cf * CFrame.new(0, WH + 1.6, 0), GOLD:Lerp(C(0, 0, 0), 0.2), M.Slate)
+		box(f, V(4.4, 1.2, len), cf * CFrame.new(0, 0.6, 0), C(120, 115, 110), M.Granite)
+	end
+	wall(P(-WX, 0, WN), P(WX, 0, WN))
+	wall(P(-WX, 0, WN), P(-WX, 0, WS))
+	wall(P(WX, 0, WN), P(WX, 0, WS))
+	wall(P(-WX, 0, WS), P(-36, 0, WS))
+	wall(P(36, 0, WS), P(WX, 0, WS))
+	-- the four corner towers: a little palace of crossing golden roofs on each corner of the wall
+	for _, q in ipairs({ { -WX, WN }, { WX, WN }, { -WX, WS }, { WX, WS } }) do
+		local c = P(q[1], WH + 1.3, q[2])
+		box(f, V(13, 7, 13), CFrame.new(c + V(0, 3.5, 0)), RED, M.Wood)
+		box(f, V(13.4, 1, 13.4), CFrame.new(c + V(0, 6.6, 0)), Lands.TEAL, M.Wood)
+		Lands.cnRoof(f, CFrame.new(c + V(0, 7, 0)), 13, 17, 5, GOLD)
+		Lands.cnRoof(f, CFrame.new(c + V(0, 7, 0)) * CFrame.Angles(0, math.rad(90), 0), 13, 17, 5, GOLD)
+		Lands.cnRoof(f, CFrame.new(c + V(0, 11, 0)), 7, 8, 4, GOLD)
+		ball(f, 1.4, c + V(0, 16, 0), GOLD, M.Metal)
+	end
+	-- THE MERIDIAN GATE: a huge U of red walls with five doorways, a great hall on top and pavilions on its arms
+	local mg = P(0, 0, WS)
+	Lands.bjGateWall(f, CFrame.new(mg), 72, 12, 14, { { -18, 5, 7 }, { -9, 5, 7 }, { 0, 7, 9 }, { 9, 5, 7 }, { 18, 5, 7 } }, RED)
+	box(f, V(73, 1, 13), CFrame.new(mg + V(0, 14.3, 0)), C(140, 135, 128), M.Granite)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(10, 14, 20), CFrame.new(mg + V(sx * 31, 7, 16)), RED, M.Plaster)
+		box(f, V(11, 1, 21), CFrame.new(mg + V(sx * 31, 14.3, 16)), C(140, 135, 128), M.Granite)
+		Lands.bjHall(f, CFrame.new(mg + V(sx * 31, 14.8, 21)) * S, 8, 8, 6, GOLD, false, false)
+		box(f, V(6, 4, 8), CFrame.new(mg + V(sx * 31, 16.8, 11)), RED, M.Wood)
+		Lands.cnRoof(f, CFrame.new(mg + V(sx * 31, 18.8, 11)) * CFrame.Angles(0, math.rad(90), 0), 8, 7, 3, GOLD)
+	end
+	Lands.bjHall(f, CFrame.new(mg + V(0, 14.8, 0)) * S, 46, 10, 9, GOLD, true, false)
+	-- TIANANMEN, the Gate of Heavenly Peace, at the front by the avenue: red base with five arches,
+	-- a great double-roofed hall on top, carved marble columns and stone lions in front
+	local tg = P(0, 0, -48)
+	Lands.bjGateWall(f, CFrame.new(tg), 100, 16, 14, { { -24, 6, 8 }, { -12, 6, 9 }, { 0, 8, 11 }, { 12, 6, 9 }, { 24, 6, 8 } }, RED)
+	box(f, V(102, 1.2, 17), CFrame.new(tg + V(0, 14.6, 0)), C(140, 135, 128), M.Granite)
+	for x = -49, 49, 3.5 do
+		box(f, V(0.8, 2.4, 0.8), CFrame.new(tg + V(x, 16.4, 8)), Lands.MARBLE, M.Marble, nc)
+	end
+	box(f, V(100, 0.5, 0.7), CFrame.new(tg + V(0, 17.4, 8)), Lands.MARBLE, M.Marble, nc)
+	Lands.bjHall(f, CFrame.new(tg + V(0, 15.2, -1)) * S, 54, 12, 10, GOLD, true, false)
+	for _, x in ipairs({ -14, 14 }) do
+		local hb = tg + V(x, 0, 11)
+		box(f, V(3, 1.6, 3), CFrame.new(hb + V(0, 0.8, 0)), Lands.MARBLE, M.Marble)
+		vcyl(f, 18, 1.6, hb + V(0, 10, 0), Lands.MARBLE, M.Marble)
+		box(f, V(6, 0.6, 1.2), CFrame.new(hb + V(0, 16, 0)), Lands.MARBLE, M.Marble, nc) -- the cloud board of the column
+		Lands.blob(f, V(1.6, 2, 1.6), CFrame.new(hb + V(0, 19.4, 0)), Lands.MARBLE, M.Marble)
+		local lp = tg + V(x > 0 and 21 or -21, 0, 11)
+		box(f, V(3, 2.4, 3.6), CFrame.new(lp + V(0, 1.2, 0)), C(120, 115, 110), M.Marble)
+		Lands.blob(f, V(2.4, 3, 3), CFrame.new(lp + V(0, 3.8, 0)), C(150, 145, 135), M.Marble)
+		Lands.blob(f, V(2, 2, 1.8), CFrame.new(lp + V(0, 5.6, 0.8)), C(150, 145, 135), M.Marble)
+	end
+	-- five little marble bridges over the stream in front of Tiananmen
+	box(f, V(110, 0.4, 6), CFrame.new(tg + V(0, 0.32, 17)), C(60, 100, 110), M.Glass, { Transparency = 0.15, CanCollide = false })
+	for _, x in ipairs({ -24, -12, 0, 12, 24 }) do
+		for k = -2, 2 do
+			box(f, V(6, 0.6, 2), CFrame.new(tg + V(x, 0.7 + (2 - math.abs(k)) * 0.35, 17 + k * 1.8)), Lands.MARBLE, M.Marble)
+		end
+	end
+	-- the outer court: cypresses beside the Meridian Gate's arms, lanterns along the way in
+	for _, zz in ipairs({ -80, -66 }) do
+		for _, sx in ipairs({ -1, 1 }) do
+			Lands.bjCypress(f, P(sx * 46, 0, zz), 14)
+			Lands.bjCypress(f, P(sx * 62, 0, zz + 4), 12)
+		end
+	end
+	for _, zz in ipairs({ -60, -70, -80 }) do
+		for _, sx in ipairs({ -1, 1 }) do
+			vcyl(f, 7, 0.4, P(sx * 9, 3.5, zz), C(60, 40, 30), M.Wood)
+			Lands.cnLantern(f, P(sx * 9, 7.6, zz))
+		end
+	end
+	-- THE GOLDEN WATER RIVER: a bow-shaped stream in a marble channel, crossed by five marble bridges
+	local function wz(x)
+		return -116 - 8 * math.cos(x / 64 * math.pi / 2)
+	end
+	for x = -64, 60, 4 do
+		local a, b = P(x, 0, wz(x)), P(x + 4, 0, wz(x + 4))
+		local cf = CFrame.lookAt((a + b) / 2, b)
+		box(f, V(8, 0.6, 4.3), cf * CFrame.new(0, 0.3, 0), C(50, 110, 120), M.Glass, { Transparency = 0.15, CanCollide = false })
+		for _, sz in ipairs({ -1, 1 }) do
+			box(f, V(0.6, 1.4, 4.3), cf * CFrame.new(sz * 4.3, 0.7, 0), Lands.MARBLE, M.Marble, nc)
+		end
+	end
+	for _, x in ipairs({ -24, -12, 0, 12, 24 }) do
+		local c = P(x, 0, wz(x))
+		local bw = x == 0 and 6 or 4.5
+		for k = -3, 3 do
+			box(f, V(bw, 0.5, 1.6), CFrame.new(c + V(0, 0.6 + (3 - math.abs(k)) * 0.4, k * 1.5)), Lands.MARBLE, M.Marble)
+		end
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(0.5, 1.2, 10), CFrame.new(c + V(sx * (bw / 2 + 0.2), 2.2, 0)), Lands.MARBLE, M.Marble, nc)
+		end
+	end
+	-- the GATE OF SUPREME HARMONY with its bronze lions
+	Lands.bjTerrace(f, CFrame.new(P(0, 0, -148)) * S, 60, 22, 3, true)
+	Lands.bjHall(f, CFrame.new(P(0, 3, -149)) * S, 46, 12, 11, GOLD, true, false)
+	for _, sx in ipairs({ -1, 1 }) do
+		local lp = P(sx * 34, 0, -134)
+		box(f, V(4, 3, 5), CFrame.new(lp + V(0, 1.5, 0)), C(120, 110, 100), M.Marble)
+		Lands.blob(f, V(3, 3.8, 4), CFrame.new(lp + V(0, 4.8, 0)), C(110, 85, 45), M.Metal)
+		Lands.blob(f, V(2.8, 2.8, 2.6), CFrame.new(lp + V(0, 7.4, 1)), C(110, 85, 45), M.Metal)
+		ball(f, 1.4, lp + V(-sx, 4, 2.2), C(110, 85, 45), M.Metal) -- the ball (or the cub) under its paw
+	end
+	-- side galleries round the great courtyard
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, zz in ipairs({ -280, -248, -216, -184 }) do
+			local cf = CFrame.new(P(sx * 70, 0, zz)) * CFrame.Angles(0, math.pi / 2, 0)
+			box(f, V(30, 8, 10), cf * CFrame.new(0, 4, 0), RED, M.Plaster)
+			box(f, V(30.4, 1, 10.4), cf * CFrame.new(0, 7.6, 0), Lands.TEAL, M.Wood)
+			Lands.cnRoof(f, cf * CFrame.new(0, 8, 0), 30, 12, 4, GOLD)
+		end
+	end
+	-- THE HALL OF SUPREME HARMONY on its three-tier marble terrace
+	local top = Lands.bjTerrace(f, CFrame.new(P(0, 0, -216)) * S, 120, 96, 2.6, true)
+	top = Lands.bjTerrace(f, top, 110, 88, 2.6, true)
+	top = Lands.bjTerrace(f, top, 100, 80, 2.6, true)
+	local hall = top * CFrame.new(0, 0, 4) -- (local +Z points north)
+	Lands.bjHall(f, hall, 64, 28, 17, GOLD, true, true)
+	-- inside: the golden DRAGON THRONE on its stepped platform, the screen, cranes and incense burners
+	local th = hall * CFrame.new(0, 0, 7)
+	for k = 0, 2 do
+		box(f, V(16 - k * 3, 0.8, 9 - k * 2), th * CFrame.new(0, 0.6 + k * 0.8, 0), k == 2 and C(180, 50, 40) or C(150, 120, 80), M.Wood)
+	end
+	local tc = th * CFrame.new(0, 2.8, 0.5)
+	box(f, V(5, 1.4, 3), tc * CFrame.new(0, 0.7, 0), GOLD, M.Metal)
+	box(f, V(5.4, 4.4, 0.8), tc * CFrame.new(0, 3, 1.4), GOLD, M.Metal)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.8, 2.2, 3), tc * CFrame.new(sx * 2.6, 1.8, 0), GOLD, M.Metal)
+		Lands.blob(f, V(1, 1, 1.6), tc * CFrame.new(sx * 2.6, 3.4, -1.2), GOLD, M.Metal) -- dragon heads on the arms
+		local cp = th * CFrame.new(sx * 7, 0.4, -3) -- tall bronze cranes
+		vcyl(f, 3, 0.4, (cp * CFrame.new(0, 1.5, 0)).Position, C(170, 130, 60), M.Metal)
+		Lands.blob(f, V(1.4, 1.4, 2.4), cp * CFrame.new(0, 3.6, 0), C(170, 130, 60), M.Metal)
+		box(f, V(0.3, 2.4, 0.3), cp * CFrame.new(0, 5, 0.9) * CFrame.Angles(math.rad(20), 0, 0), C(170, 130, 60), M.Metal)
+		local ep = th * CFrame.new(sx * 5, 0.4, -5.5) -- the elephant incense burners
+		Lands.blob(f, V(1.6, 1.4, 2.4), ep * CFrame.new(0, 1.6, 0), C(120, 150, 160), M.Metal)
+		vcyl(f, 1.2, 1.2, (ep * CFrame.new(0, 3, 0)).Position, GOLD, M.Metal)
+	end
+	box(f, V(16, 9, 0.8), th * CFrame.new(0, 7.2, 4.8), GOLD, M.Metal) -- the golden screen behind the throne
+	for k = -2, 2 do
+		box(f, V(2.6, 7, 0.2), th * CFrame.new(k * 3.1, 7.2, 4.3), C(200, 150, 50), M.Metal, nc)
+	end
+	ball(f, 2, (hall * CFrame.new(0, 15.2, 7)).Position, C(240, 230, 200), M.Glass, nc) -- the pearl in the dragon ceiling
+	vcyl(f, 0.4, 10, (hall * CFrame.new(0, 16.8, 7)).Position, GOLD, M.Metal, nc)
+	local tl = Instance.new("PointLight")
+	tl.Range, tl.Brightness, tl.Color = 24, 1.2, C(255, 220, 160)
+	tl.Parent = box(f, V(0.4, 0.4, 0.4), th * CFrame.new(0, 12, -2), GOLD, M.Metal, nc)
+	local ts = sign(f, "🐉 THE DRAGON THRONE · Hall of Supreme Harmony", th * CFrame.new(0, 1, -5.6), V(14, 1.4, 0.2), C(120, 20, 20), C(255, 220, 120))
+	ts.CanCollide = false
+	-- on the terrace: the bronze tortoises, a sundial, and great bronze water vats
+	local tt = top * CFrame.new(0, 0, -10)
+	for _, sx in ipairs({ -1, 1 }) do
+		Lands.blob(f, V(3, 1.6, 4), tt * CFrame.new(sx * 24, 1.4, 0), C(90, 75, 45), M.Metal)
+		Lands.blob(f, V(1.2, 1.2, 1.6), tt * CFrame.new(sx * 24, 2.8, -2.2), C(90, 75, 45), M.Metal)
+		vcyl(f, 3, 4, (tt * CFrame.new(sx * 44, 1.5, 6)).Position, C(110, 85, 45), M.Metal)
+	end
+	local sd = (tt * CFrame.new(-34, 0, -2)).Position
+	box(f, V(2, 3, 2), CFrame.new(sd + V(0, 1.5, 0)), Lands.MARBLE, M.Marble)
+	vcyl(f, 0.4, 4, sd + V(0, 3.6, 0), Lands.MARBLE, M.Marble)
+	box(f, V(0.2, 2, 0.2), CFrame.new(sd + V(0, 4, 0)) * CFrame.Angles(math.rad(50), 0, 0), C(60, 60, 60), M.Metal, nc)
+	-- the Hall of Central Harmony (square, a pointed roof) and the Hall of Preserving Harmony
+	Lands.bjHall(f, top * CFrame.new(0, 0, 30), 22, 20, 10, GOLD, false, false)
+	ball(f, 2, (top * CFrame.new(0, 19, 30)).Position, GOLD, M.Metal)
+	Lands.bjTerrace(f, CFrame.new(P(0, 0, -276)) * S, 58, 20, 3, false)
+	Lands.bjHall(f, CFrame.new(P(0, 3, -276)) * S, 50, 14, 12, GOLD, true, false)
+	-- THE IMPERIAL GARDEN: rockery hill with a little pavilion, old cypresses, flower beds
+	local gc = P(0, 0, -294)
+	for _ = 1, 12 do
+		ball(f, rng:NextNumber(3, 6), gc + V(rng:NextNumber(-10, 10) - 40, rng:NextNumber(1, 5), rng:NextNumber(-4, 4)), C(150, 145, 130):Lerp(C(110, 105, 95), rng:NextNumber()), M.Rock)
+	end
+	Lands.bjHall(f, CFrame.new(gc + V(-40, 7, 0)) * S, 7, 7, 5, Lands.TEAL, false, false)
+	for _, x in ipairs({ -62, -22, 22, 40, 62 }) do
+		Lands.bjCypress(f, gc + V(x, 0, rng:NextNumber(-4, 4)), rng:NextNumber(12, 16))
+	end
+	for _, x in ipairs({ 10, 30, 50 }) do
+		box(f, V(10, 1, 4), CFrame.new(gc + V(x, 0.5, 4)), C(140, 135, 128), M.Granite)
+		for k = -2, 2 do
+			ball(f, 1.4, gc + V(x + k * 1.8, 1.6, 4), pick({ C(240, 80, 120), C(250, 200, 40), C(230, 60, 60), C(250, 250, 250) }), M.Grass, nc)
+		end
+	end
+	-- the north gate (Gate of Divine Might) on top of the wall
+	Lands.bjHall(f, CFrame.new(P(0, WH + 1.4, WN)) * S, 30, 8, 7, GOLD, true, false)
+	-- night floodlights on the great hall and on Tiananmen
+	for _, sx in ipairs({ -1, 1 }) do
+		WB.bcnNight(f, (top * CFrame.new(sx * 30, 0.6, -16)).Position, 60, 3, C(255, 200, 120), (hall * CFrame.new(0, 14, 0)).Position)
+	end
+	WB.bcnNight(f, tg + V(0, 2, 34), 60, 3, C(255, 200, 130), tg + V(0, 20, 0))
+	-- visitors along the central axis and on the terrace
+	addPerson({ zone = z.id, path = { P(-1.5, 0.4, -36), P(-1.5, 0.4, -100), P(-1.5, 0.4, -128), P(-30, 0.4, -128) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { P(30, 0.4, -160), P(30, 0.4, -112), P(-40, 0.4, -112) }, minY = o.Y - 20 })
+	for k = 1, 5 do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(P(-8 + k * 3, 8.2, -186), P(0, 8.2, -220)), wave = k == 2 })
+	end
+	WB.bj = WB.bj or {}
+	WB.bj.throne = CFrame.lookAt((hall * CFrame.new(0, 3, -8)).Position, (hall * CFrame.new(0, 3, 6)).Position)
+end
+
+-- 🇨🇳 TIANANMEN SQUARE: the great open square with the flag, the monument, lamp posts, a giant flower
+-- basket and kites; the Great Hall on the west side and the National Museum on the east
+function Lands.bjSquare(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	box(f, V(196, 0.4, 86), CFrame.new(P(0, LIFT, 55)), C(196, 192, 184), M.Granite, nc)
+	for x = -84, 84, 14 do
+		box(f, V(0.3, 0.42, 86), CFrame.new(P(x, LIFT + 0.02, 55)), C(170, 165, 158), M.Granite, nc)
+	end
+	for zz = 20, 90, 14 do
+		box(f, V(196, 0.42, 0.3), CFrame.new(P(0, LIFT + 0.02, zz)), C(170, 165, 158), M.Granite, nc)
+	end
+	-- the flag in its little marble enclosure with a golden fence
+	local fb = P(0, 0.4, 22)
+	box(f, V(12, 1, 12), CFrame.new(fb + V(0, 0.5, 0)), Lands.MARBLE, M.Marble)
+	for k = -5, 5 do
+		for _, e in ipairs({ { k, -6 }, { k, 6 }, { -6, k }, { 6, k } }) do
+			box(f, V(0.3, 2.4, 0.3), CFrame.new(fb + V(e[1], 2.2, e[2])), Lands.GOLD, M.Metal, nc)
+		end
+	end
+	Lands.bjFlag(f, fb + V(0, 1, 0), 36, 12, V(1, 0, 0.2))
+	-- a giant basket of flowers
+	local fl = P(0, 0.4, 40)
+	vcyl(f, 3, 14, fl + V(0, 1.5, 0), C(150, 100, 60), M.WoodPlanks)
+	vcyl(f, 3, 11, fl + V(0, 4.5, 0), C(150, 100, 60), M.WoodPlanks)
+	for i = 0, 40 do
+		local a, r = i * 2.4, math.sqrt(i / 40) * 5.4
+		ball(f, 1.8, fl + V(math.cos(a) * r, 6.8 + (5.4 - r) * 0.8, math.sin(a) * r), pick({ C(230, 40, 50), C(250, 200, 40), C(240, 110, 160), C(250, 140, 40) }), M.Grass, nc)
+	end
+	for _, a in ipairs({ 0, 120, 240 }) do
+		local r = math.rad(a)
+		box(f, V(0.6, 8, 0.6), CFrame.new(fl + V(math.cos(r) * 5, 9, math.sin(r) * 5)) * CFrame.Angles(0, 0, math.rad(10)), C(120, 80, 40), M.Wood, nc)
+	end
+	-- the Monument to the People's Heroes: two marble terraces and a tall granite obelisk
+	local mp = P(0, 0.4, 66)
+	Lands.bjTerrace(f, CFrame.new(mp) * CFrame.Angles(0, math.pi, 0), 30, 22, 1.6, true)
+	Lands.bjTerrace(f, CFrame.new(mp + V(0, 1.6, 0)) * CFrame.Angles(0, math.pi, 0), 22, 16, 1.6, true)
+	box(f, V(9, 4, 6), CFrame.new(mp + V(0, 5.2, 0)), C(210, 200, 190), M.Granite)
+	box(f, V(5, 30, 2.6), CFrame.new(mp + V(0, 22, 0)), C(205, 195, 185), M.Granite)
+	box(f, V(3.4, 24, 0.2), CFrame.new(mp + V(0, 22, 1.35)), C(225, 190, 90), M.Granite, nc)
+	Lands.cnRoof(f, CFrame.new(mp + V(0, 37, 0)), 5, 3, 1.6, C(205, 195, 185))
+	-- the lamp posts: a pole with a cluster of white globes
+	for _, x in ipairs({ -80, -40, 40, 80 }) do
+		for zz = 22, 92, 23 do
+			local lp = P(x, 0.4, zz)
+			vcyl(f, 12, 0.6, lp + V(0, 6, 0), C(220, 220, 225), M.Metal)
+			for k = 0, 4 do
+				local a = k / 5 * math.pi * 2
+				ball(f, 1.1, lp + V(math.cos(a) * 1.4, 11, math.sin(a) * 1.4), C(255, 250, 235), M.Neon, nc)
+			end
+			ball(f, 1.3, lp + V(0, 12.3, 0), C(255, 250, 235), M.Neon, nc)
+		end
+	end
+	-- kites flown by people on the square (the players' screens make them dance in the wind: tag BjKite)
+	local KCOL = { { C(230, 40, 50), C(250, 200, 40) }, { C(40, 120, 220), C(250, 250, 250) }, { C(250, 140, 40), C(60, 160, 80) }, { C(160, 60, 180), C(250, 220, 90) }, { C(240, 90, 150), C(80, 200, 220) } }
+	for i, kp in ipairs({ { -60, 30 }, { 52, 34 }, { -30, 84 }, { 64, 80 }, { 22, 90 } }) do
+		local hand = P(kp[1], 0.4, kp[2])
+		addPerson({ zone = z.id, cf = CFrame.lookAt(hand, hand + V(1, 0, -1)), wave = i % 2 == 0 })
+		local m = Instance.new("Model")
+		m.Name = "Kite"
+		local col = KCOL[i]
+		local kcf = CFrame.new(hand + V(16, 34 + i * 3, -16))
+		local body = box(m, V(4, 4, 0.2), kcf * CFrame.Angles(0, 0, math.rad(45)), col[1], M.Fabric, nc)
+		body.Name = "Body"
+		box(m, V(2.8, 2.8, 0.22), kcf * CFrame.Angles(0, 0, math.rad(45)), col[2], M.Fabric, nc)
+		for k = 1, 5 do
+			local tp = box(m, V(0.5, 0.5, 0.1), kcf * CFrame.new(0, -2.8 - k * 1.1, 0) * CFrame.Angles(0, 0, math.rad(45)), k % 2 == 0 and col[1] or col[2], M.Fabric, nc)
+			tp.Name = "Tail" .. k
+		end
+		m:SetAttribute("Hand", hand + V(0.6, 3.6, 0))
+		m:SetAttribute("Phase", i * 1.7)
+		CollectionService:AddTag(m, "BjKite")
+		m.Parent = f
+	end
+	-- people strolling across the square
+	for k = 1, 4 do
+		local x = -70 + k * 28
+		addPerson({ zone = z.id, path = { P(x, 0.4, 18), P(x + 10, 0.4, 92), P(x - 8, 0.4, 56) }, minY = o.Y - 20 })
+	end
+	-- THE GREAT HALL (west) and THE NATIONAL MUSEUM (east): long stone buildings with tall colonnades
+	for _, sx in ipairs({ -1, 1 }) do
+		local cx = sx * 170
+		local face = sx * -1 -- the colonnade faces the square
+		local body = sx > 0 and C(214, 200, 176) or C(222, 210, 186)
+		box(f, V(70, 26, 82), CFrame.new(P(cx, 13, 55)), body, M.Concrete)
+		box(f, V(74, 3, 86), CFrame.new(P(cx, 27.5, 55)), C(190, 180, 160), M.Concrete)
+		box(f, V(68, 2, 80), CFrame.new(P(cx, 30, 55)), C(80, 140, 120), M.Slate) -- the green-tiled roof edge
+		box(f, V(30, 8, 40), CFrame.new(P(cx - face * 10, 33, 55)), body, M.Concrete)
+		-- the colonnade
+		local fx = cx + face * 38
+		box(f, V(10, 2, 60), CFrame.new(P(fx, 1, 55)), C(200, 190, 175), M.Granite)
+		for k = 1, 3 do
+			local sh = 2 - k * 0.66
+			box(f, V(1.4, sh, 50), CFrame.new(P(fx + face * (5 + (k - 0.5) * 1.4), sh / 2, 55)), C(200, 190, 175), M.Granite)
+		end
+		for zz = 30, 80, 5 do
+			vcyl(f, 22, 2, P(fx + face * 2, 13, zz), C(235, 228, 210), M.Concrete)
+		end
+		box(f, V(8, 3, 56), CFrame.new(P(fx, 25.5, 55)), C(225, 215, 195), M.Concrete)
+		box(f, V(8.4, 1, 56.4), CFrame.new(P(fx, 27.4, 55)), C(80, 140, 120), M.Slate)
+		box(f, V(0.4, 16, 40), CFrame.new(P(fx - face * 3.6, 10, 55)), C(120, 150, 170), M.Glass, { Transparency = 0.2 })
+		local s = sign(f, sx < 0 and "THE GREAT HALL" or "NATIONAL MUSEUM", CFrame.lookAt(P(fx + face * 4.2, 25.5, 55), P(fx + face * 10, 25.5, 55)), V(26, 2.2, 0.2), C(225, 215, 195), C(170, 30, 30))
+		s.CanCollide = false
+		for k = 0, 3 do
+			Lands.cnLantern(f, P(fx + face * 4.5, 22, 34 + k * 14))
+		end
+	end
+	WB.bj = WB.bj or {}
+	WB.bj.square = CFrame.lookAt(P(0, 3, 96), P(0, 3, 10))
+end
+
+
+-- ⛰️ JINGSHAN PARK: the hill right behind the palace, with stone stairs up to the Wanchun Pavilion at the top
+-- (the best view over the golden roofs of the Forbidden City)
+function Lands.bjJingshan(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local c = P(0, 0, -402)
+	WB.bcnHill(c, 12, 54, 42, M.Grass, 2)
+	local ty = (groundY(c + V(0, 300, 0)))
+	-- the stairs up the south side
+	for zz = -347, -392, -1.6 do
+		local gy = (groundY(P(0, 300, zz)))
+		box(f, V(6, 1.6, 1.8), CFrame.new(P(0, 0, zz) + V(0, gy - o.Y - 0.5, 0)), C(170, 165, 155), M.Cobblestone)
+	end
+	-- the Wanchun (Everlasting Spring) Pavilion: an open pavilion of red columns with three golden roofs
+	local pv = V(c.X, ty, c.Z)
+	box(f, V(18, 1.2, 18), CFrame.new(pv + V(0, 0.4, 0)), Lands.MARBLE, M.Marble)
+	for _, x in ipairs({ -7, -2.4, 2.4, 7 }) do
+		for _, zz in ipairs({ -7, 7 }) do
+			vcyl(f, 8, 1, pv + V(x, 5, zz), C(185, 28, 28), M.Wood)
+			vcyl(f, 8, 1, pv + V(zz, 5, x), C(185, 28, 28), M.Wood)
+		end
+	end
+	box(f, V(15, 1.2, 15), CFrame.new(pv + V(0, 9.4, 0)), Lands.TEAL, M.Wood)
+	for i, s in ipairs({ { 15, 0 }, { 11, 5 }, { 7, 9.5 } }) do
+		local y = 10 + s[2]
+		if i > 1 then
+			box(f, V(s[1] - 3, 4, s[1] - 3), CFrame.new(pv + V(0, y - 2, 0)), Lands.RED, M.Wood)
+		end
+		Lands.cnRoof(f, CFrame.new(pv + V(0, y, 0)), s[1], s[1] + 4, 3.4, Lands.GOLD)
+		Lands.cnRoof(f, CFrame.new(pv + V(0, y, 0)) * CFrame.Angles(0, math.rad(90), 0), s[1], s[1] + 4, 3.4, Lands.GOLD)
+	end
+	ball(f, 1.6, pv + V(0, 23.5, 0), Lands.GOLD, M.Metal)
+	-- old pines on the slopes
+	for i = 0, 15 do
+		local a = i / 16 * math.pi * 2 + 0.2
+		if math.abs(math.sin(a) - 1) > 0.15 then -- (not on the stairs)
+			local r = rng:NextNumber(24, 46)
+			local p = c + V(math.cos(a) * r, 0, math.sin(a) * r)
+			tree(f, V(p.X, (groundY(p + V(0, 300, 0))), p.Z), C(40, 90, 55), rng:NextNumber(9, 13))
+		end
+	end
+	addPerson({ zone = z.id, cf = CFrame.lookAt(pv + V(3, 1, 7.5), pv + V(3, 1, 40)), wave = true })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(pv + V(-4, 1, 7.5), pv + V(-6, 1, 40)) })
+	WB.bj = WB.bj or {}
+	WB.bj.jingshan = CFrame.lookAt(pv + V(0, 4, 11), P(0, ty - o.Y - 12, -200))
+end
+
+-- 🏝️ BEIHAI PARK: a lake with a round island, the White Dagoba on top, an arched marble bridge,
+-- willows, lotus leaves and little rowing boats
+function Lands.bjBeihai(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local LX1, LZ1, LX2, LZ2 = -312, -454, -128, -350
+	local lc = P((LX1 + LX2) / 2, 0, (LZ1 + LZ2) / 2)
+	Terrain:FillBlock(CFrame.new(lc + V(0, -5, 0)), V(LX2 - LX1, 10, LZ2 - LZ1), M.Air)
+	Terrain:FillBlock(CFrame.new(lc + V(0, -4, 0)), V(LX2 - LX1, 8, LZ2 - LZ1), M.Water)
+	Terrain:FillBlock(CFrame.new(lc + V(0, -11, 0)), V(LX2 - LX1, 4, LZ2 - LZ1), M.Mud)
+	-- marble rim round the lake
+	for _, e in ipairs({ { (LX1 + LX2) / 2, LZ1, LX2 - LX1 + 2, 1 }, { (LX1 + LX2) / 2, LZ2, LX2 - LX1 + 2, 1 }, { LX1, (LZ1 + LZ2) / 2, 1, LZ2 - LZ1 }, { LX2, (LZ1 + LZ2) / 2, 1, LZ2 - LZ1 } }) do
+		box(f, V(e[3], 1.2, e[4]), CFrame.new(P(e[1], 0.4, e[2])), Lands.MARBLE, M.Marble)
+	end
+	-- the island
+	local ic = P(-220, 0, -406)
+	WB.bcnHill(ic, 8, 28, 16, M.Grass, 8)
+	local ty = (groundY(ic + V(0, 300, 0)))
+	-- THE WHITE DAGOBA: a big white bottle-shaped stupa with a golden top
+	local d = V(ic.X, ty, ic.Z)
+	local white = C(245, 245, 240)
+	box(f, V(16, 3, 16), CFrame.new(d + V(0, 1.5, 0)), white, M.Plaster)
+	box(f, V(13, 2, 13), CFrame.new(d + V(0, 4, 0)), white, M.Plaster)
+	box(f, V(10, 1.6, 10), CFrame.new(d + V(0, 5.8, 0)), white, M.Plaster)
+	vcyl(f, 2, 12, d + V(0, 7.4, 0), white, M.Plaster)
+	ball(f, 14, d + V(0, 13.6, 0), white, M.Plaster)
+	box(f, V(3.4, 4.6, 0.6), CFrame.new(d + V(0, 12.6, 6.6)), C(170, 40, 35), M.Wood, nc) -- the niche on the front
+	box(f, V(2.2, 2.6, 0.7), CFrame.new(d + V(0, 12.6, 6.7)), Lands.GOLD, M.Metal, nc)
+	vcyl(f, 2, 6, d + V(0, 20.6, 0), white, M.Plaster)
+	for k = 0, 12 do
+		vcyl(f, 0.85, 4.8 - k * 0.26, d + V(0, 22 + k * 0.85, 0), k % 2 == 0 and white or C(225, 225, 220), M.Plaster)
+	end
+	vcyl(f, 0.6, 7, d + V(0, 33.4, 0), Lands.GOLD, M.Metal)
+	for k = 0, 7 do
+		local a = k / 8 * math.pi * 2
+		box(f, V(0.3, 1.6, 0.3), CFrame.new(d + V(math.cos(a) * 3.4, 32.6, math.sin(a) * 3.4)), Lands.GOLD, M.Metal, nc) -- little bells
+	end
+	vcyl(f, 1.4, 2.4, d + V(0, 34.4, 0), Lands.GOLD, M.Metal)
+	ball(f, 2, d + V(0, 36, 0), Lands.GOLD, M.Metal)
+	WB.bcnNight(f, d + V(0, 1, 18), 50, 2.5, C(255, 235, 200), d + V(0, 18, 0))
+	-- the arched marble bridge from the south shore to the island
+	local n = 18
+	for k = 0, n do
+		local u = k / n
+		local zz = LZ2 + 2 - u * 30
+		local y = 0.6 + math.sin(u * math.pi) * 2.4
+		box(f, V(7, 0.8, 1.9), CFrame.new(P(-220, y, zz)), Lands.MARBLE, M.Marble)
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(0.4, 1.4, 1.9), CFrame.new(P(-220 + sx * 3.3, y + 1, zz)), Lands.MARBLE, M.Marble, nc)
+		end
+	end
+	Lands.bjArch(f, CFrame.new(P(-220, 0, LZ2 + 8)), 16, 11, "北海 BEIHAI PARK")
+	-- willows round the shore, lotus leaves and rowing boats on the water
+	for i = 0, 13 do
+		local u = i / 14
+		local p = i < 7 and P(LX1 + 10 + u * 2 * (LX2 - LX1 - 20), 0, LZ2 + 5) or P(LX1 + 10 + (u - 0.5) * 2 * (LX2 - LX1 - 20), 0, LZ1 - 5)
+		if math.abs(p.X - o.X + 220) > 14 then
+			tree(f, p, C(130, 175, 80), rng:NextNumber(9, 12))
+		end
+	end
+	for _ = 1, 24 do
+		local p = P(rng:NextNumber(LX1 + 6, LX1 + 50), 0.12, rng:NextNumber(LZ1 + 6, LZ2 - 6))
+		vcyl(f, 0.1, rng:NextNumber(1.8, 3.2), p, C(70, 140, 70), M.Grass, nc)
+		if rng:NextNumber() < 0.35 then
+			ball(f, 0.9, p + V(0.4, 0.5, 0), C(250, 160, 190), M.SmoothPlastic, nc)
+		end
+	end
+	for i, bp in ipairs({ { -170, -372 }, { -150, -430 }, { -275, -440 }, { -290, -380 } }) do
+		local cf = CFrame.new(P(bp[1], 0.4, bp[2])) * CFrame.Angles(0, i * 1.3, 0)
+		local col = ({ C(220, 60, 50), C(60, 120, 200), C(240, 190, 50), C(60, 160, 110) })[i]
+		box(f, V(3, 0.8, 7), cf, col, M.Wood)
+		box(f, V(2.4, 0.3, 1), cf * CFrame.new(0, 0.5, 1), C(240, 240, 240), M.Wood, nc)
+		box(f, V(2.4, 0.3, 1), cf * CFrame.new(0, 0.5, -1.5), C(240, 240, 240), M.Wood, nc)
+		addPerson({ zone = z.id, cf = cf * CFrame.new(0, 0.6, 1) })
+	end
+	addPerson({ zone = z.id, path = { P(LX1 + 8, 0.4, LZ2 + 8), P(LX2 - 8, 0.4, LZ2 + 8) }, minY = o.Y - 20 })
+	WB.bj = WB.bj or {}
+	WB.bj.beihai = CFrame.lookAt(P(-220, 3, LZ2 + 14), d + V(0, 10, 0))
+end
+
+-- a round white marble terrace with a ring of balustrade posts and steps on the south side
+function Lands.bjRoundTerrace(f, c, r, h, col)
+	col = col or Lands.MARBLE
+	local nc = { CanCollide = false }
+	vcyl(f, h, r * 2, c + V(0, h / 2, 0), col, M.Marble)
+	local n = math.max(16, math.floor(r * 1.4))
+	for k = 0, n - 1 do
+		local a = k / n * math.pi * 2
+		if math.abs(math.cos(a)) > 0.12 or math.sin(a) < 0 then -- (gap at the south: sin(a) > 0 is +Z)
+			local p = c + V(math.cos(a) * (r - 0.4), h + 1.1, math.sin(a) * (r - 0.4))
+			box(f, V(0.5, 2.2, 0.5), CFrame.new(p), col, M.Marble, nc)
+			local a2 = (k + 1) / n * math.pi * 2
+			local q = c + V(math.cos(a2) * (r - 0.4), h + 1.6, math.sin(a2) * (r - 0.4))
+			local m = (p + V(0, 0.5, 0) + q) / 2
+			box(f, V(0.35, 0.35, (q - p - V(0, 0.5, 0)).Magnitude), CFrame.lookAt(m, q), col, M.Marble, nc)
+		end
+	end
+	local ns = math.ceil(h / 0.55)
+	for k = 1, ns do
+		local sh = h - (k - 1) * h / ns
+		box(f, V(8, sh, 1), CFrame.new(c + V(0, sh / 2, r - 0.2 + k * 0.9)), col, M.Marble)
+	end
+end
+
+-- 🌅 THE TEMPLE OF HEAVEN: a big cypress park with the round Hall of Prayer for Good Harvests (three blue
+-- roofs on three marble terraces), the Danbi bridge, the Imperial Vault inside the Echo Wall and the
+-- Circular Mound Altar; in the morning the park is full of people doing tai chi, dancing and flying kites
+function Lands.bjTempleHeaven(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local AX = 330
+	Terrain:FillBlock(CFrame.new(P(AX, -2, -221)), V(196, 4, 194), M.Grass)
+	box(f, V(9, 0.5, 176), CFrame.new(P(AX, 0.25, -212)), C(180, 172, 160), M.Cobblestone, nc)
+	-- low red walls with blue-tiled tops round the park
+	for _, e in ipairs({ { AX, -122, 196, 0 }, { AX, -320, 196, 0 }, { AX - 98, -221, 198, 90 }, { AX + 98, -221, 198, 90 } }) do
+		local cf = CFrame.new(P(e[1], 0, e[2])) * CFrame.Angles(0, math.rad(e[4]), 0)
+		if e[2] == -122 then
+			for _, sx in ipairs({ -1, 1 }) do
+				box(f, V(90, 6, 2), cf * CFrame.new(sx * 53, 3, 0), Lands.RED, M.Plaster)
+				box(f, V(90, 1, 3), cf * CFrame.new(sx * 53, 6.3, 0), C(40, 70, 150), M.Slate)
+			end
+		else
+			box(f, V(e[3], 6, 2), cf * CFrame.new(0, 3, 0), Lands.RED, M.Plaster)
+			box(f, V(e[3], 1, 3), cf * CFrame.new(0, 6.3, 0), C(40, 70, 150), M.Slate)
+		end
+	end
+	-- the white marble "lattice star" gates at the entrance
+	for _, x in ipairs({ -8, 0, 8 }) do
+		local g = P(AX + x, 0, -128)
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(1.2, 10, 1.2), CFrame.new(g + V(sx * 2.8, 5, 0)), Lands.MARBLE, M.Marble)
+			box(f, V(1.6, 1, 1.6), CFrame.new(g + V(sx * 2.8, 10.4, 0)), Lands.MARBLE, M.Marble)
+		end
+		box(f, V(6.8, 1, 1), CFrame.new(g + V(0, 8.6, 0)), Lands.MARBLE, M.Marble, nc)
+		box(f, V(4, 1.6, 0.4), CFrame.new(g + V(0, 7.2, 0)), C(190, 60, 40), M.Wood, nc)
+	end
+	-- THE CIRCULAR MOUND ALTAR: three round open terraces, a ring of posts on each, the Heart of Heaven stone
+	local al = P(AX, 0, -152)
+	Lands.bjRoundTerrace(f, al, 18, 1.6)
+	Lands.bjRoundTerrace(f, al + V(0, 1.6, 0), 14, 1.6)
+	Lands.bjRoundTerrace(f, al + V(0, 3.2, 0), 10, 1.6)
+	vcyl(f, 0.1, 3, al + V(0, 4.85, 0), C(250, 250, 245), M.Marble, nc)
+	-- THE IMPERIAL VAULT OF HEAVEN inside the round ECHO WALL (whisper at the wall... someone far away hears you!)
+	local iv = P(AX, 0, -200)
+	for k = 0, 35 do
+		local a = (k + 0.5) / 36 * math.pi * 2
+		if math.abs(a - math.pi / 2) > 0.3 then
+			local p = iv + V(math.cos(a) * 22, 0, math.sin(a) * 22)
+			local cf = CFrame.new(p) * CFrame.Angles(0, -a, 0)
+			box(f, V(1.4, 7, 4), cf * CFrame.new(0, 3.5, 0), C(130, 70, 60), M.Brick)
+			box(f, V(2.2, 1, 4.1), cf * CFrame.new(0, 7.3, 0), C(40, 70, 150), M.Slate)
+		end
+	end
+	Lands.bjRoundTerrace(f, iv, 8, 1.4)
+	vcyl(f, 7, 9, iv + V(0, 4.9, 0), Lands.RED, M.Wood)
+	for k = 0, 7 do
+		local a = k / 8 * math.pi * 2
+		vcyl(f, 7, 0.8, iv + V(math.cos(a) * 5, 4.9, math.sin(a) * 5), C(185, 28, 28), M.Wood)
+	end
+	vcyl(f, 1.4, 11, iv + V(0, 9.1, 0), Lands.TEAL, M.Wood)
+	for k = 0, 4 do
+		vcyl(f, 1.1, 14 - k * 2.4, iv + V(0, 10.3 + k * 1.1, 0), C(30, 60, 140):Lerp(C(60, 100, 190), k / 5), M.Slate)
+	end
+	ball(f, 2, iv + V(0, 16.6, 0), Lands.GOLD, M.Metal)
+	local ew = box(f, V(3, 1.2, 0.2), CFrame.new(iv + V(0, 2, 23.5)), C(80, 50, 40), M.Wood, nc)
+	WB.label(ew, "🗣️ THE ECHO WALL\nWhisper against the wall and a friend on the other side can hear you!", 2.5, C(255, 240, 200), 20, 3.5)
+	-- THE DANBI BRIDGE: the raised stone walkway up to the great hall
+	box(f, V(14, 2, 22), CFrame.new(P(AX, 1, -233)), C(190, 182, 170), M.Granite)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.6, 1.2, 22), CFrame.new(P(AX + sx * 6.7, 2.6, -233)), Lands.MARBLE, M.Marble, nc)
+	end
+	for k = 1, 3 do
+		box(f, V(14, 2 - k * 0.6, 1), CFrame.new(P(AX, (2 - k * 0.6) / 2, -221.5 + k)), C(190, 182, 170), M.Granite)
+	end
+	-- THE HALL OF PRAYER FOR GOOD HARVESTS on its three round marble terraces
+	local hp = P(AX, 0, -272)
+	Lands.bjRoundTerrace(f, hp, 30, 2)
+	Lands.bjRoundTerrace(f, hp + V(0, 2, 0), 25, 2)
+	Lands.bjRoundTerrace(f, hp + V(0, 4, 0), 20, 2)
+	local hTop = Lands.bjRoundHall(f, hp + V(0, 6, 0), 10, 3)
+	for _, a in ipairs({ 30, 150, 210, 330 }) do
+		local r = math.rad(a)
+		WB.bcnNight(f, hp + V(math.cos(r) * 34, 1, math.sin(r) * 34), 70, 3, C(255, 220, 160), hp + V(0, 6 + hTop * 0.6, 0))
+	end
+	-- the cypress groves
+	for _ = 1, 36 do
+		local side = rng:NextNumber() < 0.5 and -1 or 1
+		local p = P(AX + side * rng:NextNumber(40, 92), 0, rng:NextNumber(-314, -130))
+		Lands.bjCypress(f, p, rng:NextNumber(11, 17))
+	end
+	-- 🌅 the morning park: a tai chi group, dancers, kite fliers and people out for a walk
+	for row = 0, 1 do
+		for k = 0, 3 do
+			local p = P(AX - 30 + k * 4, 0.4, -178 + row * 4)
+			addPerson({ zone = z.id, cf = CFrame.lookAt(p, p + V(0, 0, -1)), wave = (k + row) % 2 == 0 })
+		end
+	end
+	local tc = box(f, V(2, 0.4, 2), CFrame.new(P(AX - 24, 0.2, -170)), C(120, 100, 80), M.Wood, nc)
+	WB.label(tc, "☯️ Morning tai chi in the park — slow and calm...", 4, C(220, 255, 220), 16, 2.5)
+	for k = 0, 5 do
+		local a = k / 6 * math.pi * 2
+		local p = P(AX + 30 + math.cos(a) * 5, 0.4, -250 + math.sin(a) * 5)
+		addPerson({ zone = z.id, cf = CFrame.lookAt(p, P(AX + 30, 0.4, -250)), wave = true })
+	end
+	for i, kp in ipairs({ { AX + 26, -140 }, { AX - 40, -300 } }) do
+		local hand = P(kp[1], 0.4, kp[2])
+		addPerson({ zone = z.id, cf = CFrame.lookAt(hand, hand + V(1, 0, 1)) })
+		local m = Instance.new("Model")
+		m.Name = "Kite"
+		local kcf = CFrame.new(hand + V(14, 30, 14))
+		local col = i == 1 and C(230, 40, 50) or C(250, 200, 40)
+		local body = box(m, V(5, 3, 0.2), kcf, col, M.Fabric, nc) -- a swallow kite
+		body.Name = "Body"
+		wedge(m, V(0.2, 2, 3), kcf * CFrame.new(-2.5, -1.8, 0) * CFrame.Angles(0, math.rad(90), 0), C(30, 30, 40), M.Fabric).CanCollide = false
+		wedge(m, V(0.2, 2, 3), kcf * CFrame.new(2.5, -1.8, 0) * CFrame.Angles(0, math.rad(-90), 0), C(30, 30, 40), M.Fabric).CanCollide = false
+		for k = 1, 4 do
+			local tp = box(m, V(0.5, 0.5, 0.1), kcf * CFrame.new(0, -2 - k * 1.1, 0), C(30, 30, 40), M.Fabric, nc)
+			tp.Name = "Tail" .. k
+		end
+		m:SetAttribute("Hand", hand + V(0.6, 3.6, 0))
+		m:SetAttribute("Phase", i * 2.3)
+		CollectionService:AddTag(m, "BjKite")
+		m.Parent = f
+	end
+	addPerson({ zone = z.id, path = { P(AX - 3, 0.4, -130), P(AX - 3, 0.4, -170), P(AX - 3, 0.4, -230) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { P(AX + 40, 0.4, -140), P(AX + 40, 0.4, -300), P(AX - 40, 0.4, -300), P(AX - 40, 0.4, -140) }, minY = o.Y - 20 })
+	WB.bj = WB.bj or {}
+	WB.bj.heaven = CFrame.lookAt(P(AX, 5, -226), hp + V(0, 30, 0))
+end
+
+-- 🏮 THE HUTONGS: narrow grey alleys of old courtyard houses with red doors and lanterns, the Drum Tower and
+-- the Bell Tower, street food, and a rickshaw
+function Lands.bjHutong(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local grey, roofG = C(118, 118, 122), C(78, 80, 86)
+	box(f, V(86, 0.4, 86), CFrame.new(P(-275, LIFT, -55)), C(150, 145, 140), M.Brick, nc)
+	-- courtyard houses along both sides, their red doors facing the lanes
+	for _, side in ipairs({ -1, 1 }) do
+		local hx = -275 + side * 35
+		for k = 0, 5 do
+			local zz = -90 + k * 14
+			local cf = CFrame.lookAt(P(hx, 0, zz), P(-275, 0, zz))
+			box(f, V(12, 6, 11), cf * CFrame.new(0, 3, 0), grey, M.Brick)
+			box(f, V(12.4, 0.6, 11.4), cf * CFrame.new(0, 6.2, 0), C(95, 95, 100), M.Brick)
+			Lands.cnRoof(f, cf * CFrame.new(0, 6.4, 1), 10, 8, 2.6, roofG)
+			box(f, V(3, 4.6, 0.4), cf * CFrame.new(0, 2.3, -5.6), C(170, 30, 30), M.Wood)
+			box(f, V(3.8, 0.6, 1.4), cf * CFrame.new(0, 4.9, -6), roofG, M.Slate, nc)
+			for _, sx in ipairs({ -1, 1 }) do
+				ball(f, 0.35, (cf * CFrame.new(sx * 0.5, 2.6, -5.85)).Position, Lands.GOLD, M.Metal, nc)
+				box(f, V(1, 1, 1.4), cf * CFrame.new(sx * 2.2, 0.5, -6.2), C(140, 135, 128), M.Granite) -- stone door drums
+				Lands.cnLantern(f, (cf * CFrame.new(sx * 2.6, 4.3, -6.6)).Position)
+			end
+			box(f, V(2, 1.4, 0.3), cf * CFrame.new(-4, 3.6, -5.6), C(60, 90, 120), M.Glass, nc)
+			if k % 2 == 0 then
+				tree(f, (cf * CFrame.new(0, 0, 4)).Position, C(110, 160, 80), 10) -- a courtyard tree peeping over
+			end
+		end
+	end
+	-- THE BELL TOWER (north): a tall grey stone tower
+	local bt = P(-275, 0, -84)
+	box(f, V(18, 14, 18), CFrame.new(bt + V(0, 7, 0)), C(140, 135, 128), M.Brick)
+	box(f, V(6, 8, 18.4), CFrame.new(bt + V(0, 4, 0)), C(50, 45, 40), M.Wood, nc)
+	for _, cx in ipairs({ -5, 5 }) do
+		for _, cz in ipairs({ -5, 5 }) do
+			box(f, V(4, 9, 4), CFrame.new(bt + V(cx, 18.5, cz)), C(130, 125, 118), M.Brick)
+		end
+	end
+	box(f, V(14, 1.4, 14), CFrame.new(bt + V(0, 22.3, 0)), C(120, 115, 108), M.Brick)
+	for _, e in ipairs({ { 0, 6.6, 14, 0.8 }, { 0, -6.6, 14, 0.8 }, { 6.6, 0, 0.8, 14 }, { -6.6, 0, 0.8, 14 } }) do
+		box(f, V(e[3], 1.2, e[4]), CFrame.new(bt + V(e[1], 14.6, e[2])), C(120, 115, 108), M.Brick, nc)
+	end
+	Lands.cnRoof(f, CFrame.new(bt + V(0, 23, 0)), 14, 18, 5, C(60, 90, 70))
+	Lands.cnRoof(f, CFrame.new(bt + V(0, 23, 0)) * CFrame.Angles(0, math.rad(90), 0), 14, 18, 5, C(60, 90, 70))
+	ball(f, 1.6, bt + V(0, 29, 0), Lands.GOLD, M.Metal)
+	-- the great bronze bell hangs inside (you can see it through the arches)
+	vcyl(f, 4, 4.4, bt + V(0, 18, 0), C(90, 70, 45), M.Metal, nc)
+	ball(f, 2, bt + V(0, 20.4, 0), C(90, 70, 45), M.Metal, nc)
+	-- THE DRUM TOWER (south): grey base with arches and a red double-roofed hall with the great drums
+	local dt = P(-275, 0, -32)
+	Lands.bjGateWall(f, CFrame.new(dt), 28, 16, 12, { { -7, 4, 7 }, { 0, 5, 8 }, { 7, 4, 7 } }, C(140, 135, 128))
+	box(f, V(29, 1, 17), CFrame.new(dt + V(0, 12.5, 0)), C(120, 115, 110), M.Granite)
+	Lands.bjHall(f, CFrame.new(dt + V(0, 13, 1)) * CFrame.Angles(0, math.pi, 0), 24, 11, 9, C(60, 90, 70), true, false)
+	for _, x in ipairs({ -6, 0, 6 }) do
+		local dr = box(f, V(1.8, 4, 4), CFrame.new(dt + V(x, 16.2, 7.6)) * CFrame.Angles(0, math.rad(90), 0), C(180, 40, 35), M.Wood, nc)
+		dr.Shape = Enum.PartType.Cylinder
+		vcyl(f, 0.1, 3.6, dt + V(x, 16.2, 8.55), C(240, 225, 190), M.Fabric, nc).CFrame = CFrame.new(dt + V(x, 16.2, 8.55)) * CFrame.Angles(0, math.rad(90), 0)
+	end
+	local ds = box(f, V(1, 1, 1), CFrame.new(dt + V(0, 1, 9)), C(60, 60, 60), M.Metal, { Transparency = 1, CanCollide = false })
+	WB.label(ds, "🥁 DRUM TOWER & 🔔 BELL TOWER\nLong ago their drums and bells told the whole city the time!", 4, C(255, 230, 200), 20, 3.5)
+	-- street food in the little square between the towers, a rickshaw and lanterns over the lanes
+	snackStand(f, P(-262, 0, -58), P(-275, 0, -58), "china")
+	snackStand(f, P(-288, 0, -64), P(-275, 0, -64), "china")
+	local rk = CFrame.new(P(-270, 0, -46)) * CFrame.Angles(0, math.rad(20), 0)
+	for _, sx in ipairs({ -1, 1 }) do
+		local w = box(f, V(0.4, 3.2, 3.2), rk * CFrame.new(sx * 1.8, 1.6, 0), C(30, 30, 30), M.Rubber)
+		w.Shape = Enum.PartType.Cylinder
+		box(f, V(0.2, 0.2, 5), rk * CFrame.new(sx * 1.2, 1.6, -3), C(60, 40, 30), M.Wood)
+	end
+	box(f, V(3.4, 0.6, 2), rk * CFrame.new(0, 2.4, 0), C(170, 30, 30), M.Fabric)
+	box(f, V(3.4, 2, 0.5), rk * CFrame.new(0, 3.4, 1), C(170, 30, 30), M.Fabric)
+	box(f, V(3.6, 0.3, 2.4), rk * CFrame.new(0, 5, 0.3), C(30, 30, 35), M.Fabric)
+	for zz = -84, -20, 16 do
+		box(f, V(70, 0.15, 0.15), CFrame.new(P(-275, 9, zz)), C(60, 40, 30), M.Fabric, nc)
+		for x = -30, 30, 10 do
+			if math.abs(x) > 12 then
+				Lands.cnLantern(f, P(-275 + x, 7.6, zz))
+			end
+		end
+	end
+	addPerson({ zone = z.id, path = { P(-292, 0.4, -94), P(-292, 0.4, -16), P(-258, 0.4, -16), P(-258, 0.4, -94) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(P(-266, 0.4, -58), P(-262, 0.4, -58)) })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(P(-284, 0.4, -64), P(-288, 0.4, -64)), wave = true })
+	WB.bj = WB.bj or {}
+	WB.bj.hutong = CFrame.lookAt(P(-275, 3, -52), P(-275, 10, -84))
+end
+
+-- 🙏 THE LAMA TEMPLE: a painted archway, golden-roofed halls one behind the other, rows of spinning prayer
+-- wheels, a bronze incense burner and the tall three-storey pavilion at the back
+function Lands.bjLama(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local S = CFrame.Angles(0, math.pi, 0)
+	local AX = 275
+	box(f, V(86, 0.4, 86), CFrame.new(P(AX, LIFT, 55)), C(190, 182, 168), M.Cobblestone, nc)
+	Lands.bjArch(f, CFrame.new(P(AX, 0, 92)), 22, 13, "雍和宫 LAMA TEMPLE")
+	-- the halls
+	Lands.bjTerrace(f, CFrame.new(P(AX, 0, 66)) * S, 36, 18, 2, true)
+	Lands.bjHall(f, CFrame.new(P(AX, 2, 66)) * S, 28, 11, 9, Lands.GOLD, false, false)
+	Lands.bjTerrace(f, CFrame.new(P(AX, 0, 42)) * S, 40, 20, 2.4, true)
+	Lands.bjHall(f, CFrame.new(P(AX, 2.4, 42)) * S, 32, 13, 10, Lands.GOLD, true, false)
+	-- the Wanfu Pavilion: three storeys with three golden roofs
+	local wp = P(AX, 0, 20)
+	Lands.bjTerrace(f, CFrame.new(wp) * S, 30, 20, 2, true)
+	local y = 2
+	for i, s in ipairs({ { 24, 15, 9 }, { 20, 12, 7 }, { 15, 9, 6 } }) do
+		box(f, V(s[1], s[3], s[2]), CFrame.new(wp + V(0, y + s[3] / 2, 0)), Lands.RED, M.Wood)
+		for x = -s[1] / 2 + 1, s[1] / 2 - 0.9, 3.5 do
+			box(f, V(2.2, s[3] - 2.4, 0.3), CFrame.new(wp + V(x + 0.9, y + s[3] / 2, s[2] / 2 + 0.1)), Lands.GOLD, M.Metal, nc)
+		end
+		box(f, V(s[1] + 0.4, 1.2, s[2] + 0.4), CFrame.new(wp + V(0, y + s[3] - 0.6, 0)), Lands.TEAL, M.Wood)
+		Lands.cnRoof(f, CFrame.new(wp + V(0, y + s[3], 0)), s[1] + 2, s[2] + 4, 4, Lands.GOLD)
+		y = y + s[3] + (i < 3 and 2.6 or 0)
+	end
+	ball(f, 2, wp + V(0, y + 5, 0), Lands.GOLD, M.Metal)
+	-- the bronze incense burner, smoking
+	local ib = P(AX, 0, 80)
+	box(f, V(4, 1.6, 4), CFrame.new(ib + V(0, 0.8, 0)), Lands.MARBLE, M.Marble)
+	vcyl(f, 3, 4, ib + V(0, 3, 0), C(110, 85, 45), M.Metal)
+	for k = 0, 2 do
+		Lands.cnRoof(f, CFrame.new(ib + V(0, 4.6 + k * 2.4, 0)), 3.6 - k, 3.6 - k, 1.2, C(110, 85, 45))
+	end
+	local sm = Instance.new("Smoke")
+	sm.Size, sm.RiseVelocity, sm.Opacity, sm.Color = 1.2, 3, 0.15, C(230, 230, 230)
+	sm.Parent = box(f, V(0.5, 0.5, 0.5), CFrame.new(ib + V(0, 4.8, 0)), C(110, 85, 45), M.Metal, nc)
+	-- rows of prayer wheels in red frames (the players' screens spin them: tag BjWheel)
+	for _, sx in ipairs({ -1, 1 }) do
+		local fx = AX + sx * 34
+		box(f, V(3, 0.6, 44), CFrame.new(P(fx, 0.3, 58)), Lands.RED, M.Wood)
+		box(f, V(3, 0.6, 44), CFrame.new(P(fx, 6, 58)), Lands.RED, M.Wood)
+		Lands.cnRoof(f, CFrame.new(P(fx, 6.3, 58)) * CFrame.Angles(0, math.rad(90), 0), 44, 4, 1.6, Lands.GOLD)
+		for k = 0, 8 do
+			local c = P(fx, 3.2, 40 + k * 4.5)
+			local m = Instance.new("Model")
+			m.Name = "PrayerWheel"
+			vcyl(m, 4.4, 2.2, c, Lands.GOLD, M.Metal, nc)
+			vcyl(m, 0.6, 2.3, c + V(0, 1.2, 0), C(170, 30, 30), M.Metal, nc)
+			vcyl(m, 0.6, 2.3, c + V(0, -1.2, 0), C(170, 30, 30), M.Metal, nc)
+			box(m, V(0.3, 3, 0.25), CFrame.new(c + V(1.1, 0, 0)), C(40, 80, 160), M.Metal, nc) -- painted letters
+			box(m, V(0.25, 3, 0.3), CFrame.new(c + V(0, 0, 1.1)), C(40, 140, 80), M.Metal, nc)
+			m:SetAttribute("Center", c)
+			CollectionService:AddTag(m, "BjWheel")
+			m.Parent = f
+		end
+	end
+	for k = 0, 3 do
+		local p = P(AX - 4 + k * 2.6, 0.4, 74)
+		addPerson({ zone = z.id, cf = CFrame.lookAt(p, P(AX, 0.4, 66)) })
+	end
+	addPerson({ zone = z.id, path = { P(AX + 30, 0.4, 36), P(AX + 30, 0.4, 84) }, minY = o.Y - 20 })
+	WB.bj = WB.bj or {}
+	WB.bj.lama = CFrame.lookAt(P(AX, 3, 86), P(AX, 12, 42))
+end
+
+
+-- 🛶 THE SUMMER PALACE (outside the city, west): Kunming Lake, Longevity Hill with the Tower of Buddhist
+-- Incense, the Long Corridor along the shore, the Seventeen-Arch Bridge to South Lake Island, the bronze ox,
+-- the Marble Boat, and dragon boats you can ride round the lake
+function Lands.bjSummerPalace(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local S = CFrame.Angles(0, math.pi, 0)
+	local LC, LR = P(-850, 0, -250), 118
+	-- Longevity Hill first, then the lake is dug out of its foot
+	WB.bcnHill(P(-850, 0, -500), 30, 120, 60, M.Grass, 0)
+	Terrain:FillCylinder(CFrame.new(LC), 24, LR, M.Air)
+	Terrain:FillCylinder(CFrame.new(LC + V(0, -4, 0)), 8, LR, M.Water)
+	Terrain:FillCylinder(CFrame.new(LC + V(0, -10, 0)), 4, LR, M.Mud)
+	-- the stone path from the city and the East Palace Gate
+	box(f, V(184, 0.4, 7), CFrame.new(P(-651, LIFT + 0.05, -190)), C(175, 168, 156), M.Cobblestone, nc)
+	Lands.bjArch(f, CFrame.new(P(-600, 0, -190)) * CFrame.Angles(0, math.pi / 2, 0), 18, 12, "颐和园 SUMMER PALACE")
+	for x = -700, -570, 26 do
+		tree(f, P(x, 0, -198), C(130, 175, 80), 10)
+		tree(f, P(x + 13, 0, -182), C(130, 175, 80), 10)
+	end
+	-- SOUTH LAKE ISLAND with a little green-roofed temple
+	local ic = P(-850, 0, -190)
+	WB.bcnHill(ic, 8, 16, 5, M.Grass, 8)
+	local ity = (groundY(ic))
+	Lands.bjHall(f, CFrame.new(V(ic.X, ity, ic.Z - 2)) * S, 12, 8, 6, C(40, 110, 80), false, false)
+	-- THE SEVENTEEN-ARCH BRIDGE: a long white marble bridge with a gentle hump and stone lions on the posts
+	local X0, X1, BZ = -834, -742, -190
+	local function by(u)
+		return 1.2 + math.sin(u * math.pi) * 4.5
+	end
+	local N = 30
+	for k = 0, N - 1 do
+		local a, b = P(X0 + (X1 - X0) * k / N, by(k / N), BZ), P(X0 + (X1 - X0) * (k + 1) / N, by((k + 1) / N), BZ)
+		local cf = CFrame.lookAt((a + b) / 2, b)
+		local len = (b - a).Magnitude
+		box(f, V(7, 0.8, len + 0.2), cf, Lands.MARBLE, M.Marble)
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(0.4, 0.4, len + 0.1), cf * CFrame.new(sx * 3.3, 1.5, 0), Lands.MARBLE, M.Marble, nc)
+			if k % 2 == 0 then
+				box(f, V(0.6, 1.8, 0.6), CFrame.new(a + V(0, 1.1, sx * 3.3)), Lands.MARBLE, M.Marble, nc)
+				ball(f, 0.7, a + V(0, 2.3, sx * 3.3), C(225, 220, 210), M.Marble, nc) -- a little stone lion
+			end
+		end
+	end
+	for k = 0, 17 do
+		local u = k / 17
+		local x = X0 + (X1 - X0) * u
+		local top = by(u) - 0.4
+		box(f, V(2.2, top + 3, 7), CFrame.new(P(x, (top - 3) / 2, BZ)), Lands.MARBLE, M.Marble)
+	end
+	-- the bronze ox watching the lake
+	local ox = P(-734, 0, -200)
+	box(f, V(4, 2, 6), CFrame.new(ox + V(0, 1, 0)), Lands.MARBLE, M.Marble)
+	Lands.blob(f, V(3, 2.6, 5), CFrame.new(ox + V(0, 3.4, 0)), C(120, 95, 50), M.Metal)
+	Lands.blob(f, V(1.8, 1.8, 2), CFrame.new(ox + V(-0.4, 3.8, -2.8)), C(120, 95, 50), M.Metal)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.3, 0.3, 1.4), CFrame.new(ox + V(sx * 0.9 - 0.4, 4.8, -3.2)) * CFrame.Angles(0, sx * 0.6, 0), C(120, 95, 50), M.Metal, nc)
+	end
+	-- THE LONG CORRIDOR: a covered, painted walkway curving along the north shore
+	local CR = LR + 6
+	local A0, A1, STEP = math.rad(205), math.rad(335), math.rad(5)
+	local a = A0
+	while a < A1 - 0.001 do
+		local p1 = LC + V(math.cos(a) * CR, 0, math.sin(a) * CR)
+		local p2 = LC + V(math.cos(a + STEP) * CR, 0, math.sin(a + STEP) * CR)
+		local gy = math.max((groundY(p1)), (groundY(p2)), o.Y)
+		local m = V((p1.X + p2.X) / 2, gy, (p1.Z + p2.Z) / 2)
+		local len = V(p2.X - p1.X, 0, p2.Z - p1.Z).Magnitude
+		local cf = CFrame.lookAt(m, m + V(p2.X - p1.X, 0, p2.Z - p1.Z))
+		box(f, V(6, 0.6, len + 0.2), cf * CFrame.new(0, 0.3, 0), C(150, 140, 130), M.Brick)
+		for _, sx in ipairs({ -1, 1 }) do
+			vcyl(f, 6, 0.6, (cf * CFrame.new(sx * 2.7, 3.3, -len / 2)).Position, C(185, 28, 28), M.Wood)
+			box(f, V(0.4, 0.9, len), cf * CFrame.new(sx * 2.7, 5.8, 0), Lands.TEAL, M.Wood, nc)
+			box(f, V(0.5, 0.3, len), cf * CFrame.new(sx * 2.7, 5.2, 0), C(60, 80, 160), M.Wood, nc)
+			box(f, V(4.4, 0.4, len + 0.4), cf * CFrame.new(sx * 1.9, 7.1, 0) * CFrame.Angles(0, 0, sx * -0.45), C(50, 105, 80), M.Slate)
+		end
+		box(f, V(0.8, 0.6, len + 0.4), cf * CFrame.new(0, 8.1, 0), C(40, 80, 60), M.Slate, nc)
+		a = a + STEP
+	end
+	-- the archway and the Hall of Dispelling Clouds at the foot of Longevity Hill
+	Lands.bjArch(f, CFrame.new(P(-850, 0, -386)), 22, 13, "万寿山 LONGEVITY HILL")
+	local hT = math.max(3, (groundY(P(-850, 0, -414))) - o.Y + 1)
+	Lands.bjTerrace(f, CFrame.new(P(-850, 0, -404)) * S, 36, 22, hT, true)
+	Lands.bjHall(f, CFrame.new(P(-850, hT, -406)) * S, 28, 12, 10, Lands.GOLD, true, false)
+	-- the stairs up the hill
+	for zz = -416, -472, -1.6 do
+		local gy = (groundY(P(-850, 0, zz)))
+		if gy > o.Y + hT - 0.5 then
+			box(f, V(7, 1.6, 1.8), CFrame.new(V(o.X - 850, gy - 0.5, o.Z + zz)), C(170, 165, 155), M.Cobblestone)
+		end
+	end
+	-- THE TOWER OF BUDDHIST INCENSE on top of the hill: a great stone platform and three red-and-gold storeys
+	local tp = P(-850, 0, -494)
+	local ty = (groundY(tp))
+	local tb = V(tp.X, ty, tp.Z)
+	box(f, V(34, 8, 34), CFrame.new(tb + V(0, 2, 0)), C(150, 140, 125), M.Brick)
+	for k = 1, 5 do
+		box(f, V(12, 6 - (k - 1) * 1.2, 1.4), CFrame.new(tb + V(0, (6 - (k - 1) * 1.2) / 2, 17 + k * 1.3)), C(150, 140, 125), M.Brick)
+	end
+	local y = 6
+	for i, s in ipairs({ { 18, 10 }, { 15, 8 }, { 12, 7 } }) do
+		for _, r in ipairs({ 0, 45 }) do
+			box(f, V(s[1] * 0.83, s[2], s[1] * 0.83), CFrame.new(tb + V(0, y + s[2] / 2, 0)) * CFrame.Angles(0, math.rad(r), 0), Lands.RED, M.Wood)
+		end
+		for k = 0, 7 do
+			local an = (k + 0.5) / 8 * math.pi * 2
+			box(f, V(2.6, s[2] - 3, 0.3), CFrame.new(tb + V(math.cos(an) * s[1] * 0.46, y + s[2] / 2, math.sin(an) * s[1] * 0.46)) * CFrame.Angles(0, -an + math.pi / 2, 0), Lands.GOLD, M.Metal, nc)
+		end
+		box(f, V(s[1] * 0.86, 1, s[1] * 0.86), CFrame.new(tb + V(0, y + s[2] - 0.5, 0)), Lands.TEAL, M.Wood)
+		Lands.cnRoof(f, CFrame.new(tb + V(0, y + s[2], 0)), s[1], s[1] + 4, 4, Lands.GOLD)
+		Lands.cnRoof(f, CFrame.new(tb + V(0, y + s[2], 0)) * CFrame.Angles(0, math.rad(90), 0), s[1], s[1] + 4, 4, Lands.GOLD)
+		y = y + s[2] + 3
+	end
+	ball(f, 2.4, tb + V(0, y + 2.6, 0), Lands.GOLD, M.Metal)
+	vcyl(f, 3, 0.6, tb + V(0, y + 4.4, 0), Lands.GOLD, M.Metal)
+	WB.bcnNight(f, tb + V(0, 6.6, 26), 80, 3, C(255, 215, 150), tb + V(0, 30, 0))
+	for _ = 1, 18 do
+		local an, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(36, 100)
+		local p = P(-850 + math.cos(an) * r, 0, -500 + math.sin(an) * r)
+		if math.abs(p.X - (o.X - 850)) > 10 then
+			tree(f, V(p.X, (groundY(p)), p.Z), C(45, 95, 55), rng:NextNumber(9, 13))
+		end
+	end
+	-- THE MARBLE BOAT, moored by the west shore
+	local mb = CFrame.new(P(-950, 0, -220))
+	box(f, V(10, 3, 26), mb * CFrame.new(0, 1, 0), Lands.MARBLE, M.Marble)
+	for _, sz in ipairs({ -1, 1 }) do
+		wedge(f, V(10, 3, 5), mb * CFrame.new(0, 1, sz * 15.5) * CFrame.Angles(0, sz > 0 and math.pi or 0, 0), Lands.MARBLE, M.Marble)
+	end
+	box(f, V(8, 5, 20), mb * CFrame.new(0, 5, 0), C(245, 242, 235), M.Marble)
+	for k = -3, 3 do
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(0.2, 2.4, 1.8), mb * CFrame.new(sx * 4.05, 5.4, k * 2.6), C(90, 140, 170), M.Glass, nc)
+		end
+	end
+	Lands.cnRoof(f, mb * CFrame.new(0, 7.5, 0) * CFrame.Angles(0, math.rad(90), 0), 20, 8, 2, C(90, 95, 100))
+	box(f, V(7, 4, 12), mb * CFrame.new(0, 10.2, 0), C(245, 242, 235), M.Marble)
+	Lands.cnRoof(f, mb * CFrame.new(0, 12.2, 0) * CFrame.Angles(0, math.rad(90), 0), 12, 7, 2, C(90, 95, 100))
+	box(f, V(12, 0.6, 3), mb * CFrame.new(-11, 1.2, 0), C(150, 120, 90), M.WoodPlanks)
+	-- the dragon-boat dock (west shore) and a moored dragon boat
+	local dock = P(-952, 0, -280)
+	box(f, V(26, 0.6, 5), CFrame.new(dock + V(0, 0.6, 0)), C(150, 115, 80), M.WoodPlanks)
+	for x = -12, 12, 6 do
+		for _, sz in ipairs({ -2.2, 2.2 }) do
+			vcyl(f, 4, 0.5, dock + V(x, -0.8, sz), C(110, 80, 55), M.Wood)
+		end
+	end
+	local mo = CFrame.new(dock + V(2, 0.3, 5)) * CFrame.Angles(0, math.pi / 2, 0)
+	box(f, V(2.6, 0.8, 14), mo, C(190, 30, 30), M.Wood)
+	box(f, V(2.7, 0.3, 14.2), mo * CFrame.new(0, 0.5, 0), Lands.GOLD, M.Metal, nc)
+	Lands.blob(f, V(1.4, 2.2, 2), mo * CFrame.new(0, 1.4, -7.4), C(220, 170, 40), M.Metal, nc)
+	box(f, V(0.6, 0.6, 1.4), mo * CFrame.new(0, 2.2, -8.4), C(200, 40, 30), M.Metal, nc)
+	local pb = box(f, V(1.6, 4, 1.6), CFrame.new(dock + V(-10, 2.9, 0)), C(190, 30, 30), M.Wood)
+	prompt(pb, "Ride a dragon boat 🐉", "Round Kunming Lake", "bjRide", "dragon")
+	WB.label(pb, "🐉 DRAGON BOAT RIDE", 4, C(255, 220, 160), 12, 2)
+	-- the ride: out from the dock, once round the lake (anticlockwise), and back
+	local RC, RR = P(-870, 0.3, -280), 55
+	local pts = { dock + V(10, 0.3, 0), RC + V(-RR, 0, 0) }
+	for k = 1, 36 do
+		local an = math.pi + k / 36 * math.pi * 2
+		table.insert(pts, RC + V(math.cos(an) * RR, 0, -math.sin(an) * RR))
+	end
+	table.insert(pts, dock + V(10, 0.3, 0))
+	local dockCf = CFrame.lookAt(dock + V(-8, 3.6, 0), dock + V(20, 3.6, 0))
+	WB.bjRides = WB.bjRides or {}
+	WB.bjRides.dragon = {
+		zone = z.id, kind = "boat", name = "Dragon Boat", pts = pts, arrive = dockCf, xp = 40,
+		msg = "🐉 Back at the dock — what a ride round Kunming Lake!",
+		post = "Rowed a dragon boat round Kunming Lake at the Summer Palace 🐉🛶",
+	}
+	-- visitors
+	addPerson({ zone = z.id, path = { P(-742, 0.4, -186), P(-788, 5.6, -186), P(-830, 1.6, -186) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { LC + V(math.cos(A0) * CR, 0.8, math.sin(A0) * CR), LC + V(0, 0.8, -CR), LC + V(math.cos(A1) * CR, 0.8, math.sin(A1) * CR) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(ox + V(3, 0, 4), ox), wave = true })
+	WB.bj = WB.bj or {}
+	WB.bj.summer = CFrame.lookAt(P(-736, 3, -190), P(-850, 8, -190))
+	WB.bj.incense = CFrame.lookAt(tb + V(0, 9, 24), LC)
+	WB.bj.dragon = dockCf
+end
+
+-- 🧱 MUTIANYU: a gondola up to a watchtower on the Great Wall, and a toboggan that whizzes back down
+function Lands.bjMutianyu(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local T = P(250, 90, -720) -- the top of the watchtower on the wall (east arm, tower 5)
+	local L, U = P(205, 0, -598), P(245.5, 0, -700.8)
+	local dir = V(U.X - L.X, 0, U.Z - L.Z).Unit
+	local G = 7
+	local gL = (groundY(L))
+	local floorL, floorU = gL + 0.6, T.Y
+	local gU = (groundY(U))
+	local cabH = 9.6
+	local cL, cU = floorL + cabH, floorU + cabH
+	local S0b, S0 = V(L.X, cL, L.Z) - dir * 6, V(L.X, cL, L.Z) + dir * 12
+	local S1, S1b = V(U.X, cU, U.Z) - dir * 12, V(U.X, cU, U.Z) + dir * 6
+	local pyl = {}
+	for _, u in ipairs({ 0.4, 0.74 }) do
+		local p = S0:Lerp(S1, u)
+		local gy = (groundY(p))
+		local top = V(p.X, math.max(gy + 24, p.Y + 3), p.Z)
+		table.insert(pyl, top)
+		WB.bcnPylon(f, top, gy - 2, dir, G, C(205, 205, 210))
+	end
+	WB.bcnCable(f, {
+		id = "mutianyu", zone = z.id, kind = "gondola", name = "MUTIANYU CABLE CAR", pts = { S0b, S0, pyl[1], pyl[2], S1, S1b }, gauge = G, sag = 0.012,
+		hang = 6.2, cab = { w = 4.6, l = 4.6, h = 6.4, arm = 3, color = { 230, 170, 30 }, roof = { 190, 30, 30 } },
+		vmax = 9, vmin = 1.6, count = 8, pylons = pyl,
+		tips = {
+			"🧱 The Great Wall at Mutianyu has 22 watchtowers along its ridge",
+			"⛰️ Look how the wall climbs up and down the mountain tops!",
+			"🌲 In autumn these hills turn red, orange and gold",
+			"🏯 Up ahead: a watchtower where soldiers once kept watch",
+			"🛷 Coming down? You can take the toboggan instead!",
+		},
+	})
+	local cfL, rightL = WB.bcnStation(f, S0b, dir, G, floorL, gL, "MUTIANYU CABLE CAR", C(190, 30, 30), true)
+	WB.bcnStation(f, S1b, -dir, G, floorU, gU - 10, "MUTIANYU · GREAT WALL", C(190, 30, 30), true)
+	local pL = V(S0b.X, floorL, S0b.Z) + dir * 3 + rightL * (G / 2 + 3.5)
+	local bL = box(f, V(1.6, 4, 1.6), CFrame.new(pL + V(0, 2, 0)), C(190, 30, 30), M.Metal)
+	prompt(bL, "Ride the cable car up 🚡", "Mutianyu · to the Great Wall", "cableCar", "mutianyu:1")
+	WB.label(bL, "🚡 Cable car to the GREAT WALL", 4, C(255, 220, 200), 12, 2)
+	-- a stone path from the city to the bottom station
+	box(f, V(7, 0.4, 44), CFrame.new(P(200, LIFT + 0.05, -572)), C(175, 168, 156), M.Cobblestone, nc)
+	-- on the watchtower: the way back down (cable car or toboggan)
+	local bU = box(f, V(1.4, 3.6, 1.4), CFrame.new(T + V(-3, 1.8, 5)), C(190, 30, 30), M.Metal)
+	prompt(bU, "Ride the cable car down 🚡", "Mutianyu · back to the bottom", "cableCar", "mutianyu:2")
+	local bT = box(f, V(1.4, 3.6, 1.4), CFrame.new(T + V(3, 1.8, 5)), C(40, 140, 220), M.Metal)
+	prompt(bT, "Slide down on the toboggan 🛷", "Great Wall toboggan", "bjRide", "toboggan")
+	WB.label(bT, "🛷 TOBOGGAN · 🚡 CABLE CAR down", 3.5, C(220, 240, 255), 14, 2)
+	local topCf = CFrame.lookAt(T + V(-2, 3.5, -1), T + V(-2, 3.5, -1) + V(70, 0, -38))
+	WB.cableRides = WB.cableRides or {}
+	WB.cableRides.mutianyu = {
+		zone = z.id, name = "Mutianyu Cable Car",
+		arrive = { [1] = topCf, [2] = CFrame.lookAt(pL + V(0, 3.5, 0) - dir * 14, pL + V(0, 3.5, 0) - dir * 30) },
+		msg = { [1] = "🧱 Welcome to the Great Wall! Walk along the top — or take the toboggan down", [2] = "🚡 Back at the bottom of Mutianyu" },
+		post = "Took the cable car up to the Great Wall at Mutianyu 🚡🧱 — the wall goes on for ever!",
+	}
+	-- 🛷 THE TOBOGGAN: a metal track snaking down the mountain beside the cable car
+	local wp = { V(266, 0, -700), V(292, 0, -682), V(264, 0, -664), V(294, 0, -646), V(260, 0, -628), V(288, 0, -610), V(262, 0, -594), V(236, 0, -584) }
+	for _ = 1, 3 do -- round the corners (Chaikin)
+		local nw = { wp[1] }
+		for i = 1, #wp - 1 do
+			table.insert(nw, wp[i]:Lerp(wp[i + 1], 0.25))
+			table.insert(nw, wp[i]:Lerp(wp[i + 1], 0.75))
+		end
+		table.insert(nw, wp[#wp])
+		wp = nw
+	end
+	local track = {}
+	for i = 1, #wp - 1 do
+		local a, b = wp[i], wp[i + 1]
+		local n = math.max(1, math.floor((b - a).Magnitude / 3))
+		for k = 0, n - 1 do
+			table.insert(track, a:Lerp(b, k / n))
+		end
+	end
+	table.insert(track, wp[#wp])
+	local pts = {}
+	for i, q in ipairs(track) do
+		local p = o + q
+		pts[i] = V(p.X, (groundY(p)) + 0.5, p.Z)
+	end
+	for i = 1, #pts - 1 do
+		local a, b = pts[i], pts[i + 1]
+		local len = (b - a).Magnitude
+		local cf = CFrame.lookAt((a + b) / 2, b)
+		box(f, V(2.8, 0.3, len + 0.2), cf * CFrame.new(0, -0.15, 0), C(170, 172, 178), M.DiamondPlate)
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(0.3, 0.9, len + 0.2), cf * CFrame.new(sx * 1.5, 0.3, 0), C(220, 120, 30), M.Metal, nc)
+		end
+	end
+	-- the start hut by the tower and the finish at the bottom
+	local hut1 = CFrame.lookAt(pts[1], V(pts[2].X, pts[1].Y, pts[2].Z))
+	local n = #pts
+	for _, e in ipairs({ { hut1, "🛷 TOBOGGAN START" }, { CFrame.lookAt(pts[n], V(pts[n].X, pts[n].Y, pts[n].Z) + (pts[n] - pts[n - 1]) * V(1, 0, 1)), "🛷 TOBOGGAN FINISH" } }) do
+		local hcf = e[1]
+		for _, c in ipairs({ { -3, -3 }, { 3, -3 }, { -3, 3 }, { 3, 3 } }) do
+			box(f, V(0.6, 6, 0.6), hcf * CFrame.new(c[1], 3, c[2]), C(90, 60, 40), M.Wood)
+		end
+		Lands.cnRoof(f, hcf * CFrame.new(0, 6, 0) * CFrame.Angles(0, math.rad(90), 0), 8, 7, 2, C(40, 110, 80))
+		local s = sign(f, e[2], hcf * CFrame.new(0, 9.4, 0) * CFrame.Angles(0, math.rad(90), 0), V(9, 1.6, 0.3), C(40, 110, 80), C(255, 255, 255))
+		s.CanCollide = false
+	end
+	local bS = box(f, V(1.4, 3.6, 1.4), hut1 * CFrame.new(-4.4, 1.8, 0), C(40, 140, 220), M.Metal)
+	prompt(bS, "Slide down on the toboggan 🛷", "Great Wall toboggan", "bjRide", "toboggan")
+	local fin = pts[#pts]
+	local back = (pts[#pts] - pts[#pts - 1]) * V(1, 0, 1)
+	WB.bjRides = WB.bjRides or {}
+	WB.bjRides.toboggan = {
+		zone = z.id, kind = "toboggan", name = "Great Wall Toboggan", pts = pts, xp = 40,
+		arrive = CFrame.lookAt(fin + back.Unit * 6 + V(0, 3, 0), fin + back.Unit * 20 + V(0, 3, 0)),
+		msg = "🛷 WHEEEE! What a slide down from the Great Wall!",
+		post = "Slid all the way down from the Great Wall on the toboggan 🛷🧱",
+	}
+	WB.bj = WB.bj or {}
+	WB.bj.mutianyu = CFrame.lookAt(pL + V(0, 3.5, 0) - dir * 10, pL + V(0, 3.5, 0) + dir * 20)
+	WB.bj.wallTop = topCf
+end
+
+-- 🏟️ THE STADIUM PARK on the east bank: the Bird's Nest stadium (a bowl wrapped in criss-crossing steel)
+-- and the Water Cube (a blue box covered in bubbles). Both glow at night.
+function Lands.bjSports(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	box(f, V(250, 0.4, 290), CFrame.new(P(890, LIFT, -200)), C(205, 202, 196), M.Concrete, nc)
+	box(f, V(30, 0.45, 8), CFrame.new(P(775, LIFT + 0.03, -200)), C(175, 168, 156), M.Cobblestone, nc)
+	-- THE BIRD'S NEST
+	local BN, A, B, H = P(910, 0, -270), 46, 38, 24
+	local function ell(t, s, y)
+		return BN + V(math.cos(t) * A * s, y, math.sin(t) * B * s)
+	end
+	box(f, V(64, 0.3, 50), CFrame.new(BN + V(0, 0.4, 0)), C(190, 70, 50), M.Ground, nc) -- running track
+	box(f, V(52, 0.35, 38), CFrame.new(BN + V(0, 0.45, 0)), C(70, 150, 70), M.Grass, nc)
+	local NS = 40
+	for k = 0, NS - 1 do
+		if k % 10 ~= 0 then -- (four ways in)
+			local t = (k + 0.5) / NS * math.pi * 2
+			local pi_, po = ell(t, 0.68, 1.4), ell(t, 0.93, 16)
+			local st = box(f, V(2 * math.pi * A * 0.8 / NS * 1.2, 0.8, (po - pi_).Magnitude), CFrame.lookAt((pi_ + po) / 2, po), C(175, 35, 35), M.Concrete)
+			st:SetAttribute("NightColor", C(255, 50, 40))
+			CollectionService:AddTag(st, "NightGlow")
+		end
+	end
+	local function beam(a, b, th)
+		local l = (b - a).Magnitude
+		box(f, V(th or 1.1, th or 1.1, l + 0.6), CFrame.lookAt((a + b) / 2, b), C(178, 178, 182), M.Metal)
+	end
+	local NB = 44
+	for k = 0, NB - 1 do
+		local t0 = k / NB * math.pi * 2
+		local foot = ell(t0, 1, 0)
+		beam(foot, ell(t0 + 3 / NB * math.pi * 2, 0.84, H))
+		beam(foot, ell(t0 - 3 / NB * math.pi * 2, 0.84, H))
+		if k % 2 == 0 then
+			beam(foot, ell(t0 + 7 / NB * math.pi * 2, 0.84, H), 0.8)
+		end
+		beam(ell(t0, 0.84, H), ell(t0 + 1 / NB * math.pi * 2, 0.84, H), 1.4)
+		beam(ell(t0, 0.84, H), ell(t0 + 0.5 / NB * math.pi * 2, 0.64, H - 2), 0.8)
+		beam(ell(t0, 0.64, H - 2), ell(t0 + 1 / NB * math.pi * 2, 0.64, H - 2), 1)
+	end
+	local s1 = sign(f, "🏟️ THE BIRD'S NEST · National Stadium", CFrame.lookAt(P(850, 3, -232), P(830, 3, -220)), V(20, 2.4, 0.4), C(40, 40, 45), C(255, 255, 255))
+	box(f, V(0.6, 3, 0.6), CFrame.new(P(850, 1.5, -232)), C(60, 60, 60), M.Metal)
+	-- THE WATER CUBE
+	local WC = P(910, 0, -120)
+	local cube = box(f, V(56, 18, 46), CFrame.new(WC + V(0, 9, 0)), C(90, 170, 230), M.Glass, { Transparency = 0.15, Reflectance = 0.1 })
+	cube:SetAttribute("NightColor", C(60, 150, 255))
+	CollectionService:AddTag(cube, "NightGlow")
+	for _ = 1, 60 do
+		local face = rng:NextInteger(1, 4)
+		local d = rng:NextNumber(2.5, 6)
+		local p
+		if face == 1 then
+			p = WC + V(rng:NextNumber(-26, 26), rng:NextNumber(2, 16), 23)
+		elseif face == 2 then
+			p = WC + V(rng:NextNumber(-26, 26), rng:NextNumber(2, 16), -23)
+		elseif face == 3 then
+			p = WC + V(28, rng:NextNumber(2, 16), rng:NextNumber(-21, 21))
+		else
+			p = WC + V(-28, rng:NextNumber(2, 16), rng:NextNumber(-21, 21))
+		end
+		ball(f, d, p, C(160, 215, 250), M.Glass, { Transparency = 0.3, CanCollide = false })
+	end
+	local s2 = sign(f, "💧 THE WATER CUBE · Swimming Centre", CFrame.lookAt(P(880, 21, -143.5), P(880, 21, -100)) * CFrame.Angles(0, math.pi, 0), V(28, 3, 0.4), C(20, 70, 140), C(255, 255, 255))
+	s2.CanCollide = false
+	for k = 1, 5 do
+		addPerson({ zone = z.id, path = { P(790, 0.4, -200), P(840 + k * 8, 0.4, -170 - k * 6), P(880, 0.4, -310 + k * 6) }, minY = o.Y - 20 })
+	end
+	WB.bj = WB.bj or {}
+	WB.bj.sports = CFrame.lookAt(P(840, 3, -200), BN + V(0, 12, 0))
+end
+
+-- 🎨 THE 798 ART ZONE: old brick factories with saw-tooth roofs and tall chimneys, now full of art:
+-- painted walls and giant sculptures
+function Lands.bjArt(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	box(f, V(130, 0.4, 110), CFrame.new(P(910, LIFT, 40)), C(150, 145, 140), M.Concrete, nc)
+	local BRIGHT = { C(240, 70, 80), C(250, 200, 40), C(60, 170, 220), C(120, 200, 90), C(250, 130, 40), C(190, 90, 200), C(250, 250, 250), C(30, 30, 35) }
+	for i, hp in ipairs({ { 870, 10 }, { 950, 10 }, { 910, 72 } }) do
+		local c = P(hp[1], 0, hp[2])
+		box(f, V(34, 9, 22), CFrame.new(c + V(0, 4.5, 0)), C(150, 80, 60), M.Brick)
+		for k = 0, 3 do -- the saw-tooth roof
+			wedge(f, V(22, 4, 8.5), CFrame.new(c + V(-12.75 + k * 8.5, 11, 0)) * CFrame.Angles(0, math.rad(90), 0), C(120, 110, 105), M.Concrete)
+		end
+		vcyl(f, 30, 3, c + V(14, 15, -8), C(140, 75, 55), M.Brick)
+		-- a painted wall (a different big mural on each factory)
+		for gx = 0, 7 do
+			for gy = 0, 3 do
+				box(f, V(4, 2, 0.2), CFrame.new(c + V(-14 + gx * 4, 1.4 + gy * 2, 11.1)), BRIGHT[(gx * 3 + gy * 5 + i * 2) % #BRIGHT + 1], M.SmoothPlastic, nc)
+			end
+		end
+		local s = sign(f, i == 1 and "🎨 798 ART ZONE" or (i == 2 and "GALLERY · open today" or "STUDIOS · artists at work"), CFrame.new(c + V(0, 9.6, 11.4)) * CFrame.Angles(0, math.pi, 0), V(16, 1.8, 0.2), C(30, 30, 35), C(255, 255, 255))
+		s.CanCollide = false
+	end
+	-- giant sculptures: a leaning stack of coloured cubes and a big red heart
+	for k = 0, 4 do
+		box(f, V(5 - k * 0.6, 5 - k * 0.6, 5 - k * 0.6), CFrame.new(P(892 + k * 0.8, 2.5 + k * 4.6, 44)) * CFrame.Angles(0, k * 0.4, 0.08 * k), BRIGHT[k + 1], M.SmoothPlastic)
+	end
+	local hc = P(930, 0, 44)
+	ball(f, 6, hc + V(-1.8, 7, 0), C(220, 30, 40), M.SmoothPlastic)
+	ball(f, 6, hc + V(1.8, 7, 0), C(220, 30, 40), M.SmoothPlastic)
+	box(f, V(5.6, 5.6, 4.4), CFrame.new(hc + V(0, 4.6, 0)) * CFrame.Angles(0, 0, math.rad(45)), C(220, 30, 40), M.SmoothPlastic)
+	box(f, V(3, 1, 3), CFrame.new(hc + V(0, 0.5, 0)), C(60, 60, 60), M.Concrete)
+	for k = 1, 3 do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(P(880 + k * 18, 0.4, 30), P(880 + k * 18, 0.4, 44)), wave = k == 2 })
+	end
+	WB.bj = WB.bj or {}
+	WB.bj.art = CFrame.lookAt(P(910, 3, 20), P(910, 6, 44))
+end
+
 function Lands.buildChina(z)
 	baseZone(z, M.Grass)
 	local o, f = z.origin, z.folder
-	-- Imperial Palace: red walls, golden roofs, a big courtyard
-	local pf = folder("ImperialPalace", f)
-	local P1, P2 = V(-94, 0, -314), V(94, 0, -28)
-	local cx, cz = (P1.X + P2.X) / 2, (P1.Z + P2.Z) / 2
-	local pw, pd = P2.X - P1.X, P2.Z - P1.Z
-	box(pf, V(pw, 0.4, pd), CFrame.new(o + V(cx, LIFT, cz)), C(205, 195, 178), M.Cobblestone, { CanCollide = false })
-	for _, wd in ipairs({
-		{ V(pw, 14, 3), V(cx, 7, P1.Z) }, { V(3, 14, pd), V(P1.X, 7, cz) }, { V(3, 14, pd), V(P2.X, 7, cz) },
-		{ V(pw / 2 - 10, 14, 3), V(P1.X + (pw / 2 - 10) / 2, 7, P2.Z) }, { V(pw / 2 - 10, 14, 3), V(P2.X - (pw / 2 - 10) / 2, 7, P2.Z) },
-	}) do
-		local w = box(pf, wd[1], CFrame.new(o + wd[2]), Lands.RED, M.Plaster)
-		box(pf, wd[1] + V(1.5, -13.2, 1.5), CFrame.new(o + wd[2] + V(0, 7.4, 0)), Lands.GOLD, M.Slate)
-		w.Name = "PalaceWall"
-	end
-	-- the south gate with its own roof
-	box(pf, V(24, 20, 6), CFrame.new(o + V(cx - 16, 10, P2.Z)), Lands.RED, M.Plaster)
-	box(pf, V(24, 20, 6), CFrame.new(o + V(cx + 16, 10, P2.Z)), Lands.RED, M.Plaster)
-	box(pf, V(56, 6, 6), CFrame.new(o + V(cx, 17, P2.Z)), Lands.RED, M.Plaster)
-	Lands.cnRoof(pf, CFrame.new(o + V(cx, 20, P2.Z)), 54, 10, 6, Lands.GOLD)
-	Lands.cnHall(pf, CFrame.new(o + V(cx, 0, -110)), 44, 20, 12, Lands.GOLD, 1)
-	Lands.cnHall(pf, CFrame.new(o + V(cx, 0, -210)), 70, 32, 16, Lands.GOLD, 2)
-	Lands.cnHall(pf, CFrame.new(o + V(cx, 0, -282)), 40, 18, 11, Lands.GOLD, 1)
-	-- bronze lions and incense burners in the courtyard
-	for _, sx in ipairs({ -1, 1 }) do
-		local lp = o + V(cx + sx * 14, 0, -60)
-		box(pf, V(4, 3, 5), CFrame.new(lp + V(0, 1.5, 0)), C(120, 110, 100), M.Marble)
-		Lands.blob(pf, V(3, 3.6, 4), CFrame.new(lp + V(0, 4.6, 0)), C(110, 85, 45), M.Metal)
-		Lands.blob(pf, V(2.6, 2.6, 2.4), CFrame.new(lp + V(0, 7, -1.2)), C(110, 85, 45), M.Metal)
-		vcyl(pf, 4, 3, o + V(cx + sx * 10, 2, -150), C(100, 80, 50), M.Metal)
-		cone(pf, o + V(cx + sx * 10, 4, -150), 4, 3, 3, C(100, 80, 50))
-	end
-	for _, sx in ipairs({ -1, 1 }) do
-		for zz = -290, -60, 46 do
-			tree(pf, o + V(cx + sx * 74, 0, zz), C(60, 110, 60), 12)
-		end
-	end
 	-- a pagoda in the park
 	local pg = folder("Pagoda", f)
 	Lands.cnPagoda(pg, o + V(165, 0, -165), 5, C(50, 110, 95))
@@ -23676,7 +25132,9 @@ function Lands.buildChina(z)
 
 	cityGrid(z, {
 		style = "beijing",
-		reserved = { R(-96, -316, 96, -26), R(124, -206, 206, -124), R(124, -96, 206, -14), R(-206, -96, -124, -14) },
+		reserved = { R(-96, -316, 96, -26), R(124, -206, 206, -124), R(124, -96, 206, -14), R(-206, -96, -124, -14),
+			R(-98, 12, 98, 98), R(-208, 12, -122, 98), R(122, 12, 208, 98), R(232, -318, 428, -124), R(-318, -98, -232, -12),
+			R(232, 12, 318, 98), R(-96, -462, 96, -342), R(-320, -462, -120, -342) },
 		water = { { 610, -1450, 730, 1450, { "x1", "x2" } } },
 	})
 	-- after the city's ground is laid: the mountains, the wall, and the river bank
@@ -23685,6 +25143,29 @@ function Lands.buildChina(z)
 	if not (ok1 and ok2) then
 		warn("[WorldBuilder] China scenery: " .. tostring(e1) .. " / " .. tostring(e2))
 	end
+	-- 🐉 Beijing's landmarks (after the city's ground, so their lakes and hills cut into it)
+	for _, b in ipairs({ { "bjForbidden", "ImperialPalace" }, { "bjSquare", "TiananmenSquare" }, { "bjJingshan", "JingshanPark" },
+		{ "bjBeihai", "BeihaiPark" }, { "bjTempleHeaven", "TempleOfHeaven" }, { "bjHutong", "Hutongs" }, { "bjLama", "LamaTemple" },
+		{ "bjSummerPalace", "SummerPalace" }, { "bjMutianyu", "Mutianyu" }, { "bjSports", "StadiumPark" }, { "bjArt", "ArtZone" } }) do
+		local bf = folder(b[2], f)
+		local okB, errB = pcall(Lands[b[1]], z, bf)
+		if not okB then
+			warn("[WorldBuilder] " .. b[1] .. " failed: " .. tostring(errB))
+		end
+		task.wait()
+	end
+	-- far out of town: only drawn when your camera is near
+	for _, q in ipairs({ { "SummerPalace", V(-850, 0, -320), 700 }, { "StadiumPark", V(900, 0, -200), 520 }, { "ArtZone", V(910, 0, 40), 450 } }) do
+		local nf = f:FindFirstChild(q[1])
+		if nf then
+			nf:SetAttribute("NearCenter", o + q[2])
+			nf:SetAttribute("NearRadius", q[3])
+			CollectionService:AddTag(nf, "NearOnly")
+		end
+	end
+	pcall(function()
+		workspace:SetAttribute("BcnLines", game:GetService("HttpService"):JSONEncode(WB.bcn.lines))
+	end)
 end
 
 ---------------- AUSTRALIA: Sydney harbour, the Opera House, the bridge and Wildlife Island ----------------
@@ -27567,7 +29048,17 @@ function WB.build(catalog)
 		},
 		china = {
 			{ "🧱 The Great Wall", V(0, 0, -604), "Climb the stairs at the gate and walk the wall over the mountains" },
-			{ "🏯 Imperial Palace", V(0, 0, -12), "Red walls, golden roofs and the giant throne hall" },
+			{ "🏯 Forbidden City (Tiananmen)", V(0, 0, -16), "Through the Gate of Heavenly Peace to the golden-roofed palace" },
+			{ "🇨🇳 Tiananmen Square", V(-20, 0, 30), "The giant square: the flag, the monument and kites" },
+			{ "🌅 Temple of Heaven", V(330, 0, -136), "The round blue-roofed hall, the Echo Wall and morning tai chi" },
+			{ "⛰️ Jingshan Park", V(0, 0, -344), "Climb the hill behind the palace for the best view" },
+			{ "🏝️ Beihai Park", V(-205, 0, -338), "A lake, an island and the White Dagoba" },
+			{ "🏮 Hutongs & Drum Tower", V(-275, 0, -58), "Old alleys, street food, the Drum and Bell Towers" },
+			{ "🙏 Lama Temple", V(275, 0, 84), "Golden roofs, prayer wheels and incense" },
+			{ "🛶 Summer Palace", V(-724, 0, -186), "Kunming Lake, the 17-Arch Bridge and Longevity Hill" },
+			{ "🚡 Mutianyu Cable Car", V(196, 0, -580), "Cable car up to the Great Wall — toboggan back down!" },
+			{ "🏟️ Bird's Nest & Water Cube", V(800, 0, -200), "The steel-nest stadium and the bubble swimming centre" },
+			{ "🎨 798 Art Zone", V(910, 0, 20), "Old factories full of murals and giant sculptures" },
 			{ "🌊 Yellow River", V(586, 0, -230), "Riverside walk, stone bridge and boats" },
 			{ "🐼 Panda Garden", V(165, 0, -8), "Giant pandas in a bamboo grove" },
 			{ "🏮 Lantern Market", V(-165, 0, -8), "Red lanterns and food stalls" },
@@ -27651,6 +29142,19 @@ function WB.build(catalog)
 	end
 	if WB.greatWall and WB.zones.china and WB.zones.china.taxi then
 		table.insert(WB.zones.china.taxi, 3, { name = "🏯 On top of the Great Wall", cf = WB.greatWall.top, desc = "Straight up to a watchtower high on the wall" })
+	end
+	if WB.bj and WB.zones.china and WB.zones.china.taxi then
+		for _, e in ipairs({
+			{ "throne", "🐉 The Dragon Throne", "Inside the Hall of Supreme Harmony" },
+			{ "wallTop", "🧱 Mutianyu watchtower", "Top of the cable car — the toboggan starts here" },
+			{ "jingshan", "⛰️ Top of Jingshan hill", "The pavilion with the view over the Forbidden City" },
+			{ "incense", "🏯 Tower of Buddhist Incense", "High on Longevity Hill above the lake" },
+			{ "dragon", "🐉 Dragon boat dock", "Ride a dragon boat round Kunming Lake" },
+		}) do
+			if WB.bj[e[1]] then
+				table.insert(WB.zones.china.taxi, { name = e[2], cf = WB.bj[e[1]], desc = e[3] })
+			end
+		end
 	end
 	if WB.harbour and WB.zones.australia and WB.zones.australia.taxi then
 		table.insert(WB.zones.australia.taxi, 3, { name = "🦘 Wildlife Island", pos = WB.harbour.island, desc = "Kangaroos and koalas in the gum trees" })
@@ -29325,7 +30829,7 @@ local function setup()
 	cabFolder.Name = "CableCars"
 	lines = {}
 	for id, d in pairs(data) do
-		local L = { id = id, kind = d.kind, name = d.name, vmax = d.vmax or 8, vmin = d.vmin or 1.5, acc = d.acc or 0.5, dwell = d.dwell or 10, tips = d.tips or {}, cab = d.cab, slow = d.slow, spots = d.spots }
+		local L = { id = id, zone = d.zone or "spain", kind = d.kind, name = d.name, vmax = d.vmax or 8, vmin = d.vmin or 1.5, acc = d.acc or 0.5, dwell = d.dwell or 10, tips = d.tips or {}, cab = d.cab, slow = d.slow, spots = d.spots }
 		L.st = vec(d.st)
 		L.pyl = vec(d.pyl)
 		L.cabs = {}
@@ -29606,7 +31110,7 @@ function BFX.ride(info)
 	local done = false
 	conn = RunService.RenderStepped:Connect(function(dt)
 		dt = math.min(dt, 0.1)
-		if not hrp.Parent or not inBcn() then
+		if not hrp.Parent or player:GetAttribute("Zone") ~= L.zone then
 			done = true
 			return
 		end
@@ -29705,24 +31209,47 @@ function BFX.init(g, action)
 			task.wait(2)
 		end
 	end)
+	-- more cable lines were added after we set up (another city finished building): start again
+	workspace:GetAttributeChangedSignal("BcnLines"):Connect(function()
+		if not lines then
+			return -- (still waiting for the first set-up above: it will read the new lines)
+		end
+		task.spawn(function()
+			while riding do
+				task.wait(1)
+			end
+			if cabFolder then
+				cabFolder:Destroy()
+			end
+			lines, cabFolder = nil, nil
+			setup()
+		end)
+	end)
 	RunService.RenderStepped:Connect(function(dt)
 		dt = math.min(dt, 0.1)
-		if not inBcn() then
-			if cabFolder and cabFolder.Parent then
-				cabFolder.Parent = nil
-			end
-			return
-		end
-		if lines then
+		-- cable cars run in whichever city you are in (Barcelona, Beijing...); the others are put away
+		if lines and cabFolder then
 			if not cabFolder.Parent then
 				cabFolder.Parent = workspace
 			end
+			local zoneNow = player:GetAttribute("Zone")
 			local cam = workspace.CurrentCamera.CFrame.Position
 			for _, L in pairs(lines) do
-				if (riding and riding.L == L) or (cam - L.center).Magnitude < 1500 then
+				local mine = riding and riding.L == L
+				local here = mine or L.zone == zoneNow
+				if here ~= L.shown then
+					L.shown = here
+					for _, c in ipairs(L.cabs) do
+						c.model.Parent = here and cabFolder or nil
+					end
+				end
+				if here and (mine or (cam - L.center).Magnitude < 1500) then
 					stepLine(L, dt)
 				end
 			end
+		end
+		if not inBcn() then
+			return
 		end
 		local now = workspace:GetServerTimeNow()
 		for _, m in ipairs(CollectionService:GetTagged("BcnSpin")) do
@@ -29835,7 +31362,466 @@ function BFX.init(g, action)
 end
 
 return BFX
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000009"><Properties><string name="Name">Camels</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000009"><Properties><string name="Name">BeijingFX</string><ProtectedString name="Source"><![CDATA[--!nocheck
+-- BeijingFX (ModuleScript): Beijing on YOUR screen
+-- * kites dancing in the wind over Tiananmen Square and the Temple of Heaven (tag BjKite)
+-- * the prayer wheels at the Lama Temple slowly turning (tag BjWheel)
+-- * the Great Wall TOBOGGAN: whizz down the metal track (gravity does the work: brake or go faster)
+-- * the DRAGON BOAT ride round Kunming Lake at the Summer Palace, with rowers and a drummer
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
+local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
+local CAS = game:GetService("ContextActionService")
+
+local player = Players.LocalPlayer
+local V, C = Vector3.new, Color3.fromRGB
+local FONT = Enum.Font.GothamBold
+local SPLASH = "rbxasset://sounds/impact_water.mp3"
+local SWOOSH = "rbxasset://sounds/swoosh.wav"
+
+local BJ = {}
+local gui, Action = nil, nil
+local riding = false
+
+------------------------------------------------------------------
+-- little helpers
+------------------------------------------------------------------
+local function part(parent, size, cf, color, mat, tr)
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+	p.Size, p.CFrame, p.Color = size, cf, color
+	p.Material = mat or Enum.Material.SmoothPlastic
+	p.Transparency = tr or 0
+	p.CastShadow = false
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+local function blob(parent, size, cf, color, mat)
+	local p = part(parent, size, cf, color, mat)
+	local m = Instance.new("SpecialMesh")
+	m.MeshType = Enum.MeshType.Sphere
+	m.Parent = p
+	return p
+end
+
+local function sound(id, vol, speed)
+	local s = Instance.new("Sound")
+	s.SoundId = id
+	s.Volume = vol or 0.6
+	s.PlaybackSpeed = speed or 1
+	s.Parent = SoundService
+	s:Play()
+	game:GetService("Debris"):AddItem(s, 6)
+end
+
+local fxFolder = nil
+local function fx()
+	if not (fxFolder and fxFolder.Parent) then
+		fxFolder = Instance.new("Folder")
+		fxFolder.Name = "BeijingFX"
+		fxFolder.Parent = workspace
+	end
+	return fxFolder
+end
+
+local function caption(text, col, secs)
+	if not gui then
+		return
+	end
+	local l = Instance.new("TextLabel")
+	l.AnchorPoint = Vector2.new(0.5, 0)
+	l.Position = UDim2.new(0.5, 0, 0.16, 0)
+	l.Size = UDim2.fromOffset(560, 64)
+	l.BackgroundColor3 = C(70, 12, 10)
+	l.BackgroundTransparency = 0.25
+	l.TextColor3 = col or C(255, 230, 170)
+	l.Font = FONT
+	l.TextSize = 24
+	l.TextWrapped = true
+	l.Text = text
+	local cr = Instance.new("UICorner")
+	cr.CornerRadius = UDim.new(0, 14)
+	cr.Parent = l
+	local st = Instance.new("UIStroke")
+	st.Color = C(230, 180, 60)
+	st.Thickness = 2
+	st.Parent = l
+	l.Parent = gui
+	task.delay(secs or 3.5, function()
+		TweenService:Create(l, TweenInfo.new(0.6), { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
+		TweenService:Create(st, TweenInfo.new(0.6), { Transparency = 1 }):Play()
+		task.wait(0.7)
+		l:Destroy()
+	end)
+end
+
+-- the speed box on the right of the screen
+local function speedUI()
+	local fr = Instance.new("Frame")
+	fr.AnchorPoint = Vector2.new(1, 0.5)
+	fr.Position = UDim2.new(1, -14, 0.5, 0)
+	fr.Size = UDim2.fromOffset(150, 112)
+	fr.BackgroundColor3 = C(60, 14, 12)
+	fr.BackgroundTransparency = 0.3
+	fr.Parent = gui
+	local cr = Instance.new("UICorner")
+	cr.CornerRadius = UDim.new(0, 12)
+	cr.Parent = fr
+	local lab = Instance.new("TextLabel")
+	lab.BackgroundTransparency = 1
+	lab.Size = UDim2.new(1, 0, 0, 40)
+	lab.Font = FONT
+	lab.TextSize = 18
+	lab.TextColor3 = Color3.new(1, 1, 1)
+	lab.Parent = fr
+	local function btn(text, x)
+		local b = Instance.new("TextButton")
+		b.Position = UDim2.fromOffset(x, 44)
+		b.Size = UDim2.fromOffset(64, 36)
+		b.BackgroundColor3 = C(170, 40, 30)
+		b.TextColor3 = Color3.new(1, 1, 1)
+		b.Font = FONT
+		b.TextSize = 17
+		b.Text = text
+		b.Parent = fr
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, 8)
+		c.Parent = b
+		return b
+	end
+	local minus, plus = btn("🐢 −", 8), btn("+ 🐇", 78)
+	local hint = Instance.new("TextLabel")
+	hint.BackgroundTransparency = 1
+	hint.Position = UDim2.fromOffset(0, 86)
+	hint.Size = UDim2.new(1, 0, 0, 20)
+	hint.Font = FONT
+	hint.TextSize = 11
+	hint.TextColor3 = C(240, 210, 190)
+	hint.Text = "Q / E · L1 / R1"
+	hint.Parent = fr
+	return fr, lab, minus, plus
+end
+
+------------------------------------------------------------------
+-- the vehicles (built on your screen only)
+------------------------------------------------------------------
+-- a toboggan sled: a red plastic seat on runners, with a brake stick
+local function makeSled(parent)
+	local m = Instance.new("Model")
+	m.Name = "Toboggan"
+	part(m, V(2.2, 0.4, 3.6), CFrame.new(0, 0.3, 0), C(200, 30, 30))
+	part(m, V(2.2, 1.2, 0.3), CFrame.new(0, 1, 1.7), C(200, 30, 30))
+	part(m, V(2, 0.6, 0.8), CFrame.new(0, 0.6, -1.7) * CFrame.Angles(math.rad(-30), 0, 0), C(200, 30, 30))
+	for _, sx in ipairs({ -1, 1 }) do
+		part(m, V(0.2, 0.2, 3.8), CFrame.new(sx * 0.9, 0.05, 0), C(60, 60, 65), Enum.Material.Metal)
+	end
+	part(m, V(0.2, 1.6, 0.2), CFrame.new(0, 1.1, -0.9) * CFrame.Angles(math.rad(-25), 0, 0), C(40, 40, 45), Enum.Material.Metal) -- the brake stick
+	part(m, V(0.9, 0.25, 0.25), CFrame.new(0, 1.85, -1.25), C(240, 200, 40))
+	m.Parent = parent
+	return m
+end
+
+-- a dragon boat: a long red hull with a golden dragon head and tail, rowers on both sides and a drummer
+local function makeDragon(parent)
+	local m = Instance.new("Model")
+	m.Name = "DragonBoat"
+	local red, gold, green = C(190, 30, 30), C(230, 175, 40), C(40, 140, 80)
+	part(m, V(3.4, 1.1, 18), CFrame.new(0, 0, 0), red, Enum.Material.Wood)
+	part(m, V(3.5, 0.3, 18.1), CFrame.new(0, 0.6, 0), gold, Enum.Material.Metal)
+	for k = -8, 8, 2 do
+		part(m, V(3.55, 0.5, 0.9), CFrame.new(0, 0.05, k), green, Enum.Material.Wood) -- painted scales
+	end
+	-- the dragon head (front, -Z) and tail (back)
+	part(m, V(1.4, 2.8, 1.4), CFrame.new(0, 1.4, -9.2) * CFrame.Angles(math.rad(-25), 0, 0), gold, Enum.Material.Metal)
+	blob(m, V(1.8, 1.6, 2.6), CFrame.new(0, 3, -10.2), gold, Enum.Material.Metal)
+	part(m, V(1.2, 0.4, 1.4), CFrame.new(0, 2.4, -11.2), red, Enum.Material.Metal) -- open jaw
+	for _, sx in ipairs({ -1, 1 }) do
+		local e = part(m, V(0.4, 0.4, 0.4), CFrame.new(sx * 0.7, 3.4, -10.9), C(255, 255, 255), Enum.Material.Neon)
+		e.Shape = Enum.PartType.Ball
+		part(m, V(0.2, 1.2, 0.2), CFrame.new(sx * 0.5, 4, -9.8) * CFrame.Angles(math.rad(30), 0, sx * 0.3), red, Enum.Material.Metal) -- horns
+		part(m, V(0.15, 0.15, 1.6), CFrame.new(sx * 0.5, 2.6, -11.8) * CFrame.Angles(0, sx * 0.4, 0), gold, Enum.Material.Metal) -- whiskers
+	end
+	part(m, V(1, 2.4, 0.6), CFrame.new(0, 1.4, 9.2) * CFrame.Angles(math.rad(35), 0, 0), gold, Enum.Material.Metal)
+	part(m, V(2, 1.2, 0.2), CFrame.new(0, 2.6, 9.9) * CFrame.Angles(math.rad(35), 0, 0), red, Enum.Material.Fabric)
+	-- the drum at the front
+	local dr = part(m, V(1.2, 1.6, 1.6), CFrame.new(0, 1.4, -6.4) * CFrame.Angles(0, 0, math.rad(90)), C(170, 40, 30), Enum.Material.Wood)
+	dr.Shape = Enum.PartType.Cylinder
+	-- rowers (simple figures) with paddles that move
+	local oars = {}
+	local shirts = { C(240, 200, 40), C(40, 120, 220), C(240, 240, 240), C(60, 160, 90) }
+	for i = 0, 3 do
+		for _, sx in ipairs({ -1, 1 }) do
+			local zz = -3.4 + i * 2.6
+			part(m, V(0.9, 1.2, 0.6), CFrame.new(sx * 0.9, 1.4, zz), shirts[(i + (sx > 0 and 1 or 0)) % 4 + 1], Enum.Material.Fabric)
+			local hd = part(m, V(0.7, 0.7, 0.7), CFrame.new(sx * 0.9, 2.4, zz), C(230, 190, 150))
+			hd.Shape = Enum.PartType.Ball
+			part(m, V(0.75, 0.25, 0.75), CFrame.new(sx * 0.9, 2.75, zz), C(200, 30, 30), Enum.Material.Fabric) -- headband
+			local om = Instance.new("Model")
+			part(om, V(0.15, 0.15, 3.4), CFrame.new(0, 0, 0), C(140, 100, 60), Enum.Material.Wood)
+			part(om, V(0.12, 0.8, 0.9), CFrame.new(0, 0, 1.9), C(140, 100, 60), Enum.Material.WoodPlanks)
+			om.Parent = m
+			table.insert(oars, { m = om, sx = sx, z = zz, ph = i * 0.3 })
+		end
+	end
+	m.Parent = parent
+	return m, oars
+end
+
+------------------------------------------------------------------
+-- 🛷 the toboggan and 🐉 the dragon boat
+------------------------------------------------------------------
+function BJ.ride(info)
+	local function finish()
+		local ch = player.Character
+		if ch and typeof(info) == "table" and typeof(info.arrive) == "CFrame" then
+			local hrp = ch:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				hrp.AssemblyLinearVelocity = Vector3.zero
+			end
+			ch:PivotTo(info.arrive)
+		end
+		if Action then
+			Action:FireServer("bjRideDone")
+		end
+	end
+	if riding or typeof(info) ~= "table" or type(info.pts) ~= "table" or #info.pts < 3 then
+		finish()
+		return
+	end
+	local ch = player.Character
+	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+	if not (hrp and hum) then
+		finish()
+		return
+	end
+	riding = true
+	local sled = info.kind == "toboggan"
+	-- the path, measured
+	local pts = {}
+	for i, p in ipairs(info.pts) do
+		if typeof(p) == "Vector3" then
+			table.insert(pts, p)
+		end
+	end
+	local cum = { 0 }
+	for i = 2, #pts do
+		cum[i] = cum[i - 1] + (pts[i] - pts[i - 1]).Magnitude
+	end
+	local total = cum[#pts]
+	local seg = 2
+	local function at(s)
+		s = math.clamp(s, 0, total)
+		while seg > 2 and cum[seg - 1] > s do
+			seg -= 1
+		end
+		while seg < #pts and cum[seg] < s do
+			seg += 1
+		end
+		local a, b = pts[seg - 1], pts[seg]
+		local u = (s - cum[seg - 1]) / math.max(cum[seg] - cum[seg - 1], 0.01)
+		return a:Lerp(b, u), (b - a).Unit
+	end
+	local veh, oars
+	if sled then
+		veh = makeSled(fx())
+	else
+		veh, oars = makeDragon(fx())
+	end
+	-- speed: the toboggan has 3 modes (brake / normal / fast), the boat 4 rowing speeds
+	local MODES = sled and { 0.45, 1, 1.5 } or { 0.5, 1, 1.6, 2.4 }
+	local NAMES = sled and { "🐢 Brake", "🛷 Normal", "🚀 Fast" } or nil
+	local si = 2
+	local fr, lab, minus, plus = speedUI()
+	local function show()
+		lab.Text = sled and NAMES[si] or ("🐉 Rowing " .. tostring(MODES[si]) .. "×")
+	end
+	show()
+	minus.Activated:Connect(function()
+		si = math.max(1, si - 1)
+		show()
+	end)
+	plus.Activated:Connect(function()
+		si = math.min(#MODES, si + 1)
+		show()
+	end)
+	CAS:BindActionAtPriority("BjRideCtl", function(_, state, input)
+		if state == Enum.UserInputState.Begin then
+			local k = input.KeyCode
+			if k == Enum.KeyCode.Q or k == Enum.KeyCode.ButtonL1 then
+				si = math.max(1, si - 1)
+			else
+				si = math.min(#MODES, si + 1)
+			end
+			show()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, 3000, Enum.KeyCode.Q, Enum.KeyCode.E, Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonR1)
+	hum.Sit = true
+	local seatUp = (hum.RigType == Enum.HumanoidRigType.R15) and (hum.HipHeight * 0.5 + hrp.Size.Y / 2 + 0.2) or 1.5
+	local TIPS = sled and {
+		{ 0.03, "🛷 Hold on tight! Q / L1 to brake, E / R1 to go faster" },
+		{ 0.35, "🧱 Look back: the Great Wall runs along the mountain tops!" },
+		{ 0.65, "🌲 Whoosh through the trees..." },
+		{ 0.9, "🏁 Nearly at the bottom!" },
+	} or {
+		{ 0.04, "🐉 Row! Row! The drummer keeps the beat — change speed with Q / E" },
+		{ 0.3, "🌉 The Seventeen-Arch Bridge — count its arches!" },
+		{ 0.55, "🏯 Up on Longevity Hill: the Tower of Buddhist Incense" },
+		{ 0.8, "⛵ The Marble Boat: a boat made of stone that can never sail!" },
+	}
+	local tipI = 1
+	local s, v = 0, sled and 4 or 0
+	local t0 = os.clock()
+	local done = false
+	local roll = 0
+	local conn = RunService.RenderStepped:Connect(function(dt)
+		dt = math.min(dt, 0.1)
+		if not hrp.Parent then
+			done = true
+			return
+		end
+		local p, d = at(s)
+		if sled then
+			-- gravity pulls you down the slope; the track rubs a little; the speed mode sets the top speed
+			local vmax = 26 * MODES[si]
+			local acc = -d.Y * 60 - 1.5
+			v = v + acc * dt
+			if v > vmax then
+				v = math.max(vmax, v - 30 * dt)
+			end
+			v = math.clamp(v, 5, 40)
+			if s > total - 12 then
+				v = math.min(v, math.max(3, (total - s) * 0.8))
+			end
+		else
+			local target = 6 * MODES[si]
+			v = v + math.clamp(target - v, -4 * dt, 2.5 * dt)
+			if s > total - 10 then
+				v = math.min(v, math.max(1, (total - s) * 0.5))
+			end
+		end
+		s = s + v * dt
+		p, d = at(s)
+		-- lean into the bends
+		local _, dAhead = at(s + 6)
+		local turn = V(d.X, 0, d.Z):Cross(V(dAhead.X, 0, dAhead.Z)).Y
+		roll = roll + (math.clamp(-turn * (sled and 1.6 or 0.4), -0.5, 0.5) - roll) * math.min(1, dt * 4)
+		local t = os.clock()
+		local cf
+		if sled then
+			cf = CFrame.lookAt(p, p + d) * CFrame.Angles(0, 0, roll)
+		else
+			local flatD = V(d.X, 0, d.Z).Unit
+			cf = CFrame.lookAt(p, p + flatD) * CFrame.new(0, math.sin(t * 1.6) * 0.1, 0) * CFrame.Angles(math.sin(t * 1.1) * 0.02, 0, roll + math.sin(t * 1.3) * 0.03)
+			-- the rowers pull together, faster when you row faster
+			local ph = t * 2.6 * MODES[si]
+			for _, o in ipairs(oars) do
+				local a = ph + o.ph
+				o.m:PivotTo(cf * CFrame.new(o.sx * 1.9, 1.3, o.z) * CFrame.Angles(math.sin(a) * 0.7, 0, o.sx * 0.7) * CFrame.new(0, 0, 0.8))
+			end
+		end
+		veh:PivotTo(cf)
+		hrp.CFrame = cf * CFrame.new(0, (sled and 0.5 or 1) + seatUp, sled and 0.4 or 6.6)
+		hrp.AssemblyLinearVelocity = Vector3.zero
+		local frac = s / total
+		if TIPS[tipI] and frac >= TIPS[tipI][1] then
+			caption(TIPS[tipI][2], nil, 3.2)
+			if sled and tipI == 1 then
+				sound(SWOOSH, 0.6)
+			end
+			tipI += 1
+		end
+		if not sled and math.random() < dt * 0.5 then
+			sound(SPLASH, 0.15, 1.3)
+		end
+		if s >= total - 0.05 then
+			done = true
+		end
+	end)
+	while not done and os.clock() - t0 < 200 do
+		task.wait()
+	end
+	conn:Disconnect()
+	CAS:UnbindAction("BjRideCtl")
+	fr:Destroy()
+	veh:Destroy()
+	hum.Sit = false
+	riding = false
+	finish()
+end
+
+------------------------------------------------------------------
+-- kites and prayer wheels
+------------------------------------------------------------------
+function BJ.init(g, action)
+	gui, Action = g, action
+	local kiteRec = setmetatable({}, { __mode = "k" })
+	local wheelRel = setmetatable({}, { __mode = "k" })
+	local strings = Instance.new("Folder")
+	strings.Name = "KiteStrings"
+	RunService.Heartbeat:Connect(function()
+		local cam = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position
+		if not cam or player:GetAttribute("Zone") ~= "china" then
+			strings.Parent = nil
+			return
+		end
+		strings.Parent = workspace
+		local t = os.clock()
+		for _, m in ipairs(CollectionService:GetTagged("BjKite")) do
+			local body = m:FindFirstChild("Body")
+			local hand = m:GetAttribute("Hand")
+			if body and typeof(hand) == "Vector3" and (cam - body.Position).Magnitude < 420 then
+				local rec = kiteRec[m]
+				if not rec then
+					rec = { rest = body.CFrame, parts = {}, rel = {}, tail = {}, cfs = {} }
+					for _, p in ipairs(m:GetChildren()) do
+						if p:IsA("BasePart") then
+							table.insert(rec.parts, p)
+							table.insert(rec.rel, body.CFrame:ToObjectSpace(p.CFrame))
+							table.insert(rec.tail, tonumber(string.match(p.Name, "^Tail(%d+)$")) or 0)
+						end
+					end
+					rec.string = part(strings, V(0.08, 0.08, 1), CFrame.new(), C(240, 240, 240))
+					kiteRec[m] = rec
+				end
+				local ph = m:GetAttribute("Phase") or 0
+				local off = V(math.sin(t * 0.7 + ph) * 4, math.sin(t * 1.3 + ph) * 2.5, math.cos(t * 0.5 + ph) * 3)
+				local bcf = CFrame.new(rec.rest.Position + off) * (rec.rest - rec.rest.Position) * CFrame.Angles(math.sin(t * 1.1 + ph) * 0.25, 0, math.sin(t * 1.7 + ph) * 0.3)
+				for i, p in ipairs(rec.parts) do
+					local k = rec.tail[i]
+					local cf = bcf * rec.rel[i]
+					if k > 0 then
+						cf = cf + bcf.RightVector * math.sin(t * 4 - k * 0.8 + ph) * 0.35 * k
+					end
+					rec.cfs[i] = cf
+				end
+				workspace:BulkMoveTo(rec.parts, rec.cfs, Enum.BulkMoveMode.FireCFrameChanged)
+				local top = bcf.Position - bcf.UpVector * 1.2
+				rec.string.Size = V(0.08, 0.08, (top - hand).Magnitude)
+				rec.string.CFrame = CFrame.lookAt((top + hand) / 2, top)
+			end
+		end
+		for _, m in ipairs(CollectionService:GetTagged("BjWheel")) do
+			local c = m:GetAttribute("Center")
+			if typeof(c) == "Vector3" and (cam - c).Magnitude < 160 then
+				local rel = wheelRel[m]
+				if not rel then
+					rel = CFrame.new(c):ToObjectSpace(m:GetPivot())
+					wheelRel[m] = rel
+				end
+				m:PivotTo(CFrame.new(c) * CFrame.Angles(0, t * 1.4 + c.Z * 0.3, 0) * rel)
+			end
+		end
+	end)
+end
+
+return BJ
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000010"><Properties><string name="Name">Camels</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Camels (ModuleScript)
 -- Riding a camel 🐪: you sit high up in the saddle and walk the camel with your normal controls
 -- (WASD / left stick / touch stick). Hold Shift or R2 to trot, jump to get off.
@@ -30059,7 +32045,7 @@ function Camels.init(screenGui, actionRemote)
 end
 
 return Camels
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000010"><Properties><string name="Name">CityLife</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000011"><Properties><string name="Name">CityLife</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- CityLife (ModuleScript, runs on each player's computer)
 --   • 🌍🌙 you only see the place you're in: the other cities and the Moon are hidden on your screen
 --   • 🛬 after a flight you walk down the plane's stairs, through arrivals and out of the terminal
@@ -31270,7 +33256,7 @@ function CL.init(screenGui, skipSeaFn)
 end
 
 return CL
-]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX00000011"><Properties><string name="Name">ClientMain</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="LocalScript" referent="RBX00000012"><Properties><string name="Name">ClientMain</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- ClientMain (LocalScript)
 -- HUD, phone apps, travel cutscenes, driving/flying controls, haircut job, GameStation.
 
@@ -31322,6 +33308,7 @@ local Restaurant = require(script.Parent:WaitForChild("Restaurant"))
 local DubaiFX = require(script.Parent:WaitForChild("DubaiFX"))
 local BarcelonaFX = require(script.Parent:WaitForChild("BarcelonaFX"))
 local JungleTrek = require(script.Parent:WaitForChild("JungleTrek"))
+local BeijingFX = require(script.Parent:WaitForChild("BeijingFX"))
 Scenery.init()
 
 local state = { cash = 0, followers = 0, subs = 0, cars = {}, autographs = {}, channel = "", zone = "home", totalViews = 0, videos = 0 }
@@ -34213,6 +36200,9 @@ ToClient.OnClientEvent:Connect(function(kind, a, b, c, e)
 	elseif kind == "raftRide" then
 		closePhone()
 		task.spawn(JungleTrek.raft, a)
+	elseif kind == "bjRide" then
+		closePhone()
+		task.spawn(BeijingFX.ride, a)
 	elseif kind == "wheelRide" then
 		closePhone()
 		task.spawn(LondonFX.wheelRide, a)
@@ -34317,6 +36307,7 @@ Restaurant.init(gui, Action)
 DubaiFX.init(gui, Action)
 BarcelonaFX.init(gui, Action)
 JungleTrek.init(gui, Action)
+BeijingFX.init(gui, Action)
 MapView.init(gui, Action, function()
 	return catalog
 end)
@@ -34335,7 +36326,7 @@ applyZone()
 task.delay(2, function()
 	notify("👋 Welcome to DREAMLIFE! Open your 📱 phone to explore.", "good")
 end)
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000012"><Properties><string name="Name">DubaiFX</string><ProtectedString name="Source"><![CDATA[-- DubaiFX (ModuleScript): things that move on YOUR screen in Dubai
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">DubaiFX</string><ProtectedString name="Source"><![CDATA[-- DubaiFX (ModuleScript): things that move on YOUR screen in Dubai
 -- * the Dancing Fountain on Burj Lake (a show every few minutes)
 -- * fish and sharks swimming in the Grand Aquarium
 -- * the big wheel at World Village turning
@@ -34767,7 +36758,7 @@ function DX.init(g, act)
 end
 
 return DX
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">DubaiGames</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000014"><Properties><string name="Name">DubaiGames</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- DubaiGames (ModuleScript)
 --   • GOLD SOUK 🪙: the Gold Exchange window — live gold price with a chart, buy / sell buttons,
 --     and how much profit (or loss) your gold would make if you sold it now.
@@ -35212,7 +37203,7 @@ function DG.init(screenGui, actionRemote)
 end
 
 return DG
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000014"><Properties><string name="Name">FootballGame</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000015"><Properties><string name="Name">FootballGame</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- FootballGame (ModuleScript)
 -- "FOOTBALL 27" – a 2D top-down football match played on your GameStation 5.
 
@@ -35557,7 +37548,7 @@ function Football.play(parentGui, onDone)
 end
 
 return Football
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000015"><Properties><string name="Name">JungleTrek</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000016"><Properties><string name="Name">JungleTrek</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- JungleTrek (ModuleScript): the Amazon Jungle Trek on YOUR screen
 -- * deep in the forest: tiny insects buzz round you, fireflies glow at night, the light turns green and shady
 -- * things jump out at you along the trail: a jaguar leaps across the path, a snake drops from a branch,
@@ -36372,7 +38363,7 @@ function JT.init(g, action)
 end
 
 return JT
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000016"><Properties><string name="Name">JupiterFX</string><ProtectedString name="Source"><![CDATA[-- 🔴 MARS: dust devils wandering over the dunes and big dust storms (see the bottom of this file).
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000017"><Properties><string name="Name">JupiterFX</string><ProtectedString name="Source"><![CDATA[-- 🔴 MARS: dust devils wandering over the dunes and big dust storms (see the bottom of this file).
 -- 🪐 JUPITER: lightning in the clouds, thunder, the spinning Great Red Spot, glowing auroras,
 -- spooky things happening on the floating station, and the STORM DIVE capsule ride.
 -- Everything here runs only on your own screen.
@@ -37087,7 +39078,7 @@ function JFX.init(screenGui)
 end
 
 return JFX
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000017"><Properties><string name="Name">LondonFX</string><ProtectedString name="Source"><![CDATA[-- LondonFX (ModuleScript): things that happen only on YOUR screen in London
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000018"><Properties><string name="Name">LondonFX</string><ProtectedString name="Source"><![CDATA[-- LondonFX (ModuleScript): things that happen only on YOUR screen in London
 -- * London weather: grey skies that change by themselves — drizzle, proper rain, or a sunny spell
 -- * Big Ben's hands show the real time in London
 -- * the street juggler in Covent Garden
@@ -37923,7 +39914,7 @@ function LFX.init(g, act)
 end
 
 return LFX
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000018"><Properties><string name="Name">MapView</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000019"><Properties><string name="Name">MapView</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- MapView (ModuleScript): 🗺️ the MAP
 --   • a round minimap in the corner: the city around you, seen from above, with you (arrow) and other players
 --   • tap / click the circle (or press G, or R3 on a controller) for the BIG MAP: a 3D miniature of the whole city —
@@ -38633,7 +40624,7 @@ function MV.init(screenGui, actionRemote, catalogGetter)
 end
 
 return MV
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000019"><Properties><string name="Name">MatchSim</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000020"><Properties><string name="Name">MatchSim</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- MatchSim (ModuleScript)
 -- Plays a live football match in each stadium on YOUR computer: 22 players, a referee and the ball.
 -- Passing, dribbling, tackles, shots, keeper saves, goals, throw-ins and a live scoreboard.
@@ -39262,7 +41253,7 @@ function Match.init()
 end
 
 return Match
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000020"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000021"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Music (ModuleScript)
 -- Background music per city.
 -- Main way: put Roblox audio IDs in music.txt (project folder) and run build.py — it survives every update.
@@ -39541,7 +41532,7 @@ function Music.init(gui)
 end
 
 return Music
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000021"><Properties><string name="Name">Progression</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000022"><Properties><string name="Name">Progression</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Progression (ModuleScript)
 -- Level / XP bar, level-up popup, daily reward calendar and the street race HUD.
 
@@ -39963,7 +41954,7 @@ function Prog.openDaily()
 end
 
 return Prog
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000022"><Properties><string name="Name">Restaurant</string><ProtectedString name="Source"><![CDATA[-- Restaurant (ModuleScript): sit-down restaurants
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000023"><Properties><string name="Name">Restaurant</string><ProtectedString name="Source"><![CDATA[-- Restaurant (ModuleScript): sit-down restaurants
 -- * sit on a restaurant seat and the menu pops up: tap a dish to order it (it's served on your table and you eat it)
 -- * the people already sitting at the tables eat their food (their arm moves on your screen)
 local Players = game:GetService("Players")
@@ -40185,7 +42176,7 @@ function R.init(g, act)
 end
 
 return R
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000023"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000024"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Scenery (ModuleScript)
 -- Living seas: ships sail slowly back and forth far out at sea (with a foghorn now and then),
 -- and foam lines roll up the beaches. Everything runs only on your own screen, only in your city.
@@ -40303,7 +42294,7 @@ function Scenery.init()
 end
 
 return Scenery
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000024"><Properties><string name="Name">SkyCapsule</string><ProtectedString name="Source"><![CDATA[-- SKY CAPSULE (Burj Sky Tower, Dubai): the round glass lift on the OUTSIDE of the tower.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000025"><Properties><string name="Name">SkyCapsule</string><ProtectedString name="Source"><![CDATA[-- SKY CAPSULE (Burj Sky Tower, Dubai): the round glass lift on the OUTSIDE of the tower.
 -- * floor picker when you press the landing button
 -- * the ride: the capsule (and you inside it) glides up the tower while a panel shows the
 --   floor, the height, the speed and what you're passing. Turn the camera to enjoy the view!
@@ -40739,7 +42730,7 @@ function SC.init(g, act)
 end
 
 return SC
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000025"><Properties><string name="Name">WaterSports</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000026"><Properties><string name="Name">WaterSports</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- WaterSports (ModuleScript)
 -- Dubai water sports 🪂🌊
 --   • PARASAILING: a speedboat tows you up to 50 m above the sea, out past the Palm island and back.
@@ -41795,7 +43786,7 @@ function WS.init(screenGui, actionRemote)
 end
 
 return WS
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000026"><Properties><string name="Name">Wrestling</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000027"><Properties><string name="Name">Wrestling</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Wrestling (ModuleScript)
 -- MEGA SLAM LIVE in New York's arena, played on your own screen from a ringside seat:
 -- lights out + fog + lightning for THE PHANTOM, fireworks for BLAZE THUNDER, then a match with
@@ -42557,7 +44548,7 @@ end
 
 return W
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX00000027"><Properties><string name="Name">MusicList</string><ProtectedString name="Source"><![CDATA[-- generated by build.py from music.txt (edit music.txt, not this)
+<Item class="ModuleScript" referent="RBX00000028"><Properties><string name="Name">MusicList</string><ProtectedString name="Source"><![CDATA[-- generated by build.py from music.txt (edit music.txt, not this)
 return {
 	["home"] = { 122579935042258, 9042463088, 131462771348426 },
 	["spain"] = { 77384076678067, 1841111692 },

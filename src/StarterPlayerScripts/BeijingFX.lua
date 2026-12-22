@@ -1,0 +1,459 @@
+--!nocheck
+-- BeijingFX (ModuleScript): Beijing on YOUR screen
+-- * kites dancing in the wind over Tiananmen Square and the Temple of Heaven (tag BjKite)
+-- * the prayer wheels at the Lama Temple slowly turning (tag BjWheel)
+-- * the Great Wall TOBOGGAN: whizz down the metal track (gravity does the work: brake or go faster)
+-- * the DRAGON BOAT ride round Kunming Lake at the Summer Palace, with rowers and a drummer
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local CollectionService = game:GetService("CollectionService")
+local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
+local CAS = game:GetService("ContextActionService")
+
+local player = Players.LocalPlayer
+local V, C = Vector3.new, Color3.fromRGB
+local FONT = Enum.Font.GothamBold
+local SPLASH = "rbxasset://sounds/impact_water.mp3"
+local SWOOSH = "rbxasset://sounds/swoosh.wav"
+
+local BJ = {}
+local gui, Action = nil, nil
+local riding = false
+
+------------------------------------------------------------------
+-- little helpers
+------------------------------------------------------------------
+local function part(parent, size, cf, color, mat, tr)
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
+	p.Size, p.CFrame, p.Color = size, cf, color
+	p.Material = mat or Enum.Material.SmoothPlastic
+	p.Transparency = tr or 0
+	p.CastShadow = false
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Parent = parent
+	return p
+end
+
+local function blob(parent, size, cf, color, mat)
+	local p = part(parent, size, cf, color, mat)
+	local m = Instance.new("SpecialMesh")
+	m.MeshType = Enum.MeshType.Sphere
+	m.Parent = p
+	return p
+end
+
+local function sound(id, vol, speed)
+	local s = Instance.new("Sound")
+	s.SoundId = id
+	s.Volume = vol or 0.6
+	s.PlaybackSpeed = speed or 1
+	s.Parent = SoundService
+	s:Play()
+	game:GetService("Debris"):AddItem(s, 6)
+end
+
+local fxFolder = nil
+local function fx()
+	if not (fxFolder and fxFolder.Parent) then
+		fxFolder = Instance.new("Folder")
+		fxFolder.Name = "BeijingFX"
+		fxFolder.Parent = workspace
+	end
+	return fxFolder
+end
+
+local function caption(text, col, secs)
+	if not gui then
+		return
+	end
+	local l = Instance.new("TextLabel")
+	l.AnchorPoint = Vector2.new(0.5, 0)
+	l.Position = UDim2.new(0.5, 0, 0.16, 0)
+	l.Size = UDim2.fromOffset(560, 64)
+	l.BackgroundColor3 = C(70, 12, 10)
+	l.BackgroundTransparency = 0.25
+	l.TextColor3 = col or C(255, 230, 170)
+	l.Font = FONT
+	l.TextSize = 24
+	l.TextWrapped = true
+	l.Text = text
+	local cr = Instance.new("UICorner")
+	cr.CornerRadius = UDim.new(0, 14)
+	cr.Parent = l
+	local st = Instance.new("UIStroke")
+	st.Color = C(230, 180, 60)
+	st.Thickness = 2
+	st.Parent = l
+	l.Parent = gui
+	task.delay(secs or 3.5, function()
+		TweenService:Create(l, TweenInfo.new(0.6), { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
+		TweenService:Create(st, TweenInfo.new(0.6), { Transparency = 1 }):Play()
+		task.wait(0.7)
+		l:Destroy()
+	end)
+end
+
+-- the speed box on the right of the screen
+local function speedUI()
+	local fr = Instance.new("Frame")
+	fr.AnchorPoint = Vector2.new(1, 0.5)
+	fr.Position = UDim2.new(1, -14, 0.5, 0)
+	fr.Size = UDim2.fromOffset(150, 112)
+	fr.BackgroundColor3 = C(60, 14, 12)
+	fr.BackgroundTransparency = 0.3
+	fr.Parent = gui
+	local cr = Instance.new("UICorner")
+	cr.CornerRadius = UDim.new(0, 12)
+	cr.Parent = fr
+	local lab = Instance.new("TextLabel")
+	lab.BackgroundTransparency = 1
+	lab.Size = UDim2.new(1, 0, 0, 40)
+	lab.Font = FONT
+	lab.TextSize = 18
+	lab.TextColor3 = Color3.new(1, 1, 1)
+	lab.Parent = fr
+	local function btn(text, x)
+		local b = Instance.new("TextButton")
+		b.Position = UDim2.fromOffset(x, 44)
+		b.Size = UDim2.fromOffset(64, 36)
+		b.BackgroundColor3 = C(170, 40, 30)
+		b.TextColor3 = Color3.new(1, 1, 1)
+		b.Font = FONT
+		b.TextSize = 17
+		b.Text = text
+		b.Parent = fr
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(0, 8)
+		c.Parent = b
+		return b
+	end
+	local minus, plus = btn("🐢 −", 8), btn("+ 🐇", 78)
+	local hint = Instance.new("TextLabel")
+	hint.BackgroundTransparency = 1
+	hint.Position = UDim2.fromOffset(0, 86)
+	hint.Size = UDim2.new(1, 0, 0, 20)
+	hint.Font = FONT
+	hint.TextSize = 11
+	hint.TextColor3 = C(240, 210, 190)
+	hint.Text = "Q / E · L1 / R1"
+	hint.Parent = fr
+	return fr, lab, minus, plus
+end
+
+------------------------------------------------------------------
+-- the vehicles (built on your screen only)
+------------------------------------------------------------------
+-- a toboggan sled: a red plastic seat on runners, with a brake stick
+local function makeSled(parent)
+	local m = Instance.new("Model")
+	m.Name = "Toboggan"
+	part(m, V(2.2, 0.4, 3.6), CFrame.new(0, 0.3, 0), C(200, 30, 30))
+	part(m, V(2.2, 1.2, 0.3), CFrame.new(0, 1, 1.7), C(200, 30, 30))
+	part(m, V(2, 0.6, 0.8), CFrame.new(0, 0.6, -1.7) * CFrame.Angles(math.rad(-30), 0, 0), C(200, 30, 30))
+	for _, sx in ipairs({ -1, 1 }) do
+		part(m, V(0.2, 0.2, 3.8), CFrame.new(sx * 0.9, 0.05, 0), C(60, 60, 65), Enum.Material.Metal)
+	end
+	part(m, V(0.2, 1.6, 0.2), CFrame.new(0, 1.1, -0.9) * CFrame.Angles(math.rad(-25), 0, 0), C(40, 40, 45), Enum.Material.Metal) -- the brake stick
+	part(m, V(0.9, 0.25, 0.25), CFrame.new(0, 1.85, -1.25), C(240, 200, 40))
+	m.Parent = parent
+	return m
+end
+
+-- a dragon boat: a long red hull with a golden dragon head and tail, rowers on both sides and a drummer
+local function makeDragon(parent)
+	local m = Instance.new("Model")
+	m.Name = "DragonBoat"
+	local red, gold, green = C(190, 30, 30), C(230, 175, 40), C(40, 140, 80)
+	part(m, V(3.4, 1.1, 18), CFrame.new(0, 0, 0), red, Enum.Material.Wood)
+	part(m, V(3.5, 0.3, 18.1), CFrame.new(0, 0.6, 0), gold, Enum.Material.Metal)
+	for k = -8, 8, 2 do
+		part(m, V(3.55, 0.5, 0.9), CFrame.new(0, 0.05, k), green, Enum.Material.Wood) -- painted scales
+	end
+	-- the dragon head (front, -Z) and tail (back)
+	part(m, V(1.4, 2.8, 1.4), CFrame.new(0, 1.4, -9.2) * CFrame.Angles(math.rad(-25), 0, 0), gold, Enum.Material.Metal)
+	blob(m, V(1.8, 1.6, 2.6), CFrame.new(0, 3, -10.2), gold, Enum.Material.Metal)
+	part(m, V(1.2, 0.4, 1.4), CFrame.new(0, 2.4, -11.2), red, Enum.Material.Metal) -- open jaw
+	for _, sx in ipairs({ -1, 1 }) do
+		local e = part(m, V(0.4, 0.4, 0.4), CFrame.new(sx * 0.7, 3.4, -10.9), C(255, 255, 255), Enum.Material.Neon)
+		e.Shape = Enum.PartType.Ball
+		part(m, V(0.2, 1.2, 0.2), CFrame.new(sx * 0.5, 4, -9.8) * CFrame.Angles(math.rad(30), 0, sx * 0.3), red, Enum.Material.Metal) -- horns
+		part(m, V(0.15, 0.15, 1.6), CFrame.new(sx * 0.5, 2.6, -11.8) * CFrame.Angles(0, sx * 0.4, 0), gold, Enum.Material.Metal) -- whiskers
+	end
+	part(m, V(1, 2.4, 0.6), CFrame.new(0, 1.4, 9.2) * CFrame.Angles(math.rad(35), 0, 0), gold, Enum.Material.Metal)
+	part(m, V(2, 1.2, 0.2), CFrame.new(0, 2.6, 9.9) * CFrame.Angles(math.rad(35), 0, 0), red, Enum.Material.Fabric)
+	-- the drum at the front
+	local dr = part(m, V(1.2, 1.6, 1.6), CFrame.new(0, 1.4, -6.4) * CFrame.Angles(0, 0, math.rad(90)), C(170, 40, 30), Enum.Material.Wood)
+	dr.Shape = Enum.PartType.Cylinder
+	-- rowers (simple figures) with paddles that move
+	local oars = {}
+	local shirts = { C(240, 200, 40), C(40, 120, 220), C(240, 240, 240), C(60, 160, 90) }
+	for i = 0, 3 do
+		for _, sx in ipairs({ -1, 1 }) do
+			local zz = -3.4 + i * 2.6
+			part(m, V(0.9, 1.2, 0.6), CFrame.new(sx * 0.9, 1.4, zz), shirts[(i + (sx > 0 and 1 or 0)) % 4 + 1], Enum.Material.Fabric)
+			local hd = part(m, V(0.7, 0.7, 0.7), CFrame.new(sx * 0.9, 2.4, zz), C(230, 190, 150))
+			hd.Shape = Enum.PartType.Ball
+			part(m, V(0.75, 0.25, 0.75), CFrame.new(sx * 0.9, 2.75, zz), C(200, 30, 30), Enum.Material.Fabric) -- headband
+			local om = Instance.new("Model")
+			part(om, V(0.15, 0.15, 3.4), CFrame.new(0, 0, 0), C(140, 100, 60), Enum.Material.Wood)
+			part(om, V(0.12, 0.8, 0.9), CFrame.new(0, 0, 1.9), C(140, 100, 60), Enum.Material.WoodPlanks)
+			om.Parent = m
+			table.insert(oars, { m = om, sx = sx, z = zz, ph = i * 0.3 })
+		end
+	end
+	m.Parent = parent
+	return m, oars
+end
+
+------------------------------------------------------------------
+-- 🛷 the toboggan and 🐉 the dragon boat
+------------------------------------------------------------------
+function BJ.ride(info)
+	local function finish()
+		local ch = player.Character
+		if ch and typeof(info) == "table" and typeof(info.arrive) == "CFrame" then
+			local hrp = ch:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				hrp.AssemblyLinearVelocity = Vector3.zero
+			end
+			ch:PivotTo(info.arrive)
+		end
+		if Action then
+			Action:FireServer("bjRideDone")
+		end
+	end
+	if riding or typeof(info) ~= "table" or type(info.pts) ~= "table" or #info.pts < 3 then
+		finish()
+		return
+	end
+	local ch = player.Character
+	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+	local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+	if not (hrp and hum) then
+		finish()
+		return
+	end
+	riding = true
+	local sled = info.kind == "toboggan"
+	-- the path, measured
+	local pts = {}
+	for i, p in ipairs(info.pts) do
+		if typeof(p) == "Vector3" then
+			table.insert(pts, p)
+		end
+	end
+	local cum = { 0 }
+	for i = 2, #pts do
+		cum[i] = cum[i - 1] + (pts[i] - pts[i - 1]).Magnitude
+	end
+	local total = cum[#pts]
+	local seg = 2
+	local function at(s)
+		s = math.clamp(s, 0, total)
+		while seg > 2 and cum[seg - 1] > s do
+			seg -= 1
+		end
+		while seg < #pts and cum[seg] < s do
+			seg += 1
+		end
+		local a, b = pts[seg - 1], pts[seg]
+		local u = (s - cum[seg - 1]) / math.max(cum[seg] - cum[seg - 1], 0.01)
+		return a:Lerp(b, u), (b - a).Unit
+	end
+	local veh, oars
+	if sled then
+		veh = makeSled(fx())
+	else
+		veh, oars = makeDragon(fx())
+	end
+	-- speed: the toboggan has 3 modes (brake / normal / fast), the boat 4 rowing speeds
+	local MODES = sled and { 0.45, 1, 1.5 } or { 0.5, 1, 1.6, 2.4 }
+	local NAMES = sled and { "🐢 Brake", "🛷 Normal", "🚀 Fast" } or nil
+	local si = 2
+	local fr, lab, minus, plus = speedUI()
+	local function show()
+		lab.Text = sled and NAMES[si] or ("🐉 Rowing " .. tostring(MODES[si]) .. "×")
+	end
+	show()
+	minus.Activated:Connect(function()
+		si = math.max(1, si - 1)
+		show()
+	end)
+	plus.Activated:Connect(function()
+		si = math.min(#MODES, si + 1)
+		show()
+	end)
+	CAS:BindActionAtPriority("BjRideCtl", function(_, state, input)
+		if state == Enum.UserInputState.Begin then
+			local k = input.KeyCode
+			if k == Enum.KeyCode.Q or k == Enum.KeyCode.ButtonL1 then
+				si = math.max(1, si - 1)
+			else
+				si = math.min(#MODES, si + 1)
+			end
+			show()
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, 3000, Enum.KeyCode.Q, Enum.KeyCode.E, Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonR1)
+	hum.Sit = true
+	local seatUp = (hum.RigType == Enum.HumanoidRigType.R15) and (hum.HipHeight * 0.5 + hrp.Size.Y / 2 + 0.2) or 1.5
+	local TIPS = sled and {
+		{ 0.03, "🛷 Hold on tight! Q / L1 to brake, E / R1 to go faster" },
+		{ 0.35, "🧱 Look back: the Great Wall runs along the mountain tops!" },
+		{ 0.65, "🌲 Whoosh through the trees..." },
+		{ 0.9, "🏁 Nearly at the bottom!" },
+	} or {
+		{ 0.04, "🐉 Row! Row! The drummer keeps the beat — change speed with Q / E" },
+		{ 0.3, "🌉 The Seventeen-Arch Bridge — count its arches!" },
+		{ 0.55, "🏯 Up on Longevity Hill: the Tower of Buddhist Incense" },
+		{ 0.8, "⛵ The Marble Boat: a boat made of stone that can never sail!" },
+	}
+	local tipI = 1
+	local s, v = 0, sled and 4 or 0
+	local t0 = os.clock()
+	local done = false
+	local roll = 0
+	local conn = RunService.RenderStepped:Connect(function(dt)
+		dt = math.min(dt, 0.1)
+		if not hrp.Parent then
+			done = true
+			return
+		end
+		local p, d = at(s)
+		if sled then
+			-- gravity pulls you down the slope; the track rubs a little; the speed mode sets the top speed
+			local vmax = 26 * MODES[si]
+			local acc = -d.Y * 60 - 1.5
+			v = v + acc * dt
+			if v > vmax then
+				v = math.max(vmax, v - 30 * dt)
+			end
+			v = math.clamp(v, 5, 40)
+			if s > total - 12 then
+				v = math.min(v, math.max(3, (total - s) * 0.8))
+			end
+		else
+			local target = 6 * MODES[si]
+			v = v + math.clamp(target - v, -4 * dt, 2.5 * dt)
+			if s > total - 10 then
+				v = math.min(v, math.max(1, (total - s) * 0.5))
+			end
+		end
+		s = s + v * dt
+		p, d = at(s)
+		-- lean into the bends
+		local _, dAhead = at(s + 6)
+		local turn = V(d.X, 0, d.Z):Cross(V(dAhead.X, 0, dAhead.Z)).Y
+		roll = roll + (math.clamp(-turn * (sled and 1.6 or 0.4), -0.5, 0.5) - roll) * math.min(1, dt * 4)
+		local t = os.clock()
+		local cf
+		if sled then
+			cf = CFrame.lookAt(p, p + d) * CFrame.Angles(0, 0, roll)
+		else
+			local flatD = V(d.X, 0, d.Z).Unit
+			cf = CFrame.lookAt(p, p + flatD) * CFrame.new(0, math.sin(t * 1.6) * 0.1, 0) * CFrame.Angles(math.sin(t * 1.1) * 0.02, 0, roll + math.sin(t * 1.3) * 0.03)
+			-- the rowers pull together, faster when you row faster
+			local ph = t * 2.6 * MODES[si]
+			for _, o in ipairs(oars) do
+				local a = ph + o.ph
+				o.m:PivotTo(cf * CFrame.new(o.sx * 1.9, 1.3, o.z) * CFrame.Angles(math.sin(a) * 0.7, 0, o.sx * 0.7) * CFrame.new(0, 0, 0.8))
+			end
+		end
+		veh:PivotTo(cf)
+		hrp.CFrame = cf * CFrame.new(0, (sled and 0.5 or 1) + seatUp, sled and 0.4 or 6.6)
+		hrp.AssemblyLinearVelocity = Vector3.zero
+		local frac = s / total
+		if TIPS[tipI] and frac >= TIPS[tipI][1] then
+			caption(TIPS[tipI][2], nil, 3.2)
+			if sled and tipI == 1 then
+				sound(SWOOSH, 0.6)
+			end
+			tipI += 1
+		end
+		if not sled and math.random() < dt * 0.5 then
+			sound(SPLASH, 0.15, 1.3)
+		end
+		if s >= total - 0.05 then
+			done = true
+		end
+	end)
+	while not done and os.clock() - t0 < 200 do
+		task.wait()
+	end
+	conn:Disconnect()
+	CAS:UnbindAction("BjRideCtl")
+	fr:Destroy()
+	veh:Destroy()
+	hum.Sit = false
+	riding = false
+	finish()
+end
+
+------------------------------------------------------------------
+-- kites and prayer wheels
+------------------------------------------------------------------
+function BJ.init(g, action)
+	gui, Action = g, action
+	local kiteRec = setmetatable({}, { __mode = "k" })
+	local wheelRel = setmetatable({}, { __mode = "k" })
+	local strings = Instance.new("Folder")
+	strings.Name = "KiteStrings"
+	RunService.Heartbeat:Connect(function()
+		local cam = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position
+		if not cam or player:GetAttribute("Zone") ~= "china" then
+			strings.Parent = nil
+			return
+		end
+		strings.Parent = workspace
+		local t = os.clock()
+		for _, m in ipairs(CollectionService:GetTagged("BjKite")) do
+			local body = m:FindFirstChild("Body")
+			local hand = m:GetAttribute("Hand")
+			if body and typeof(hand) == "Vector3" and (cam - body.Position).Magnitude < 420 then
+				local rec = kiteRec[m]
+				if not rec then
+					rec = { rest = body.CFrame, parts = {}, rel = {}, tail = {}, cfs = {} }
+					for _, p in ipairs(m:GetChildren()) do
+						if p:IsA("BasePart") then
+							table.insert(rec.parts, p)
+							table.insert(rec.rel, body.CFrame:ToObjectSpace(p.CFrame))
+							table.insert(rec.tail, tonumber(string.match(p.Name, "^Tail(%d+)$")) or 0)
+						end
+					end
+					rec.string = part(strings, V(0.08, 0.08, 1), CFrame.new(), C(240, 240, 240))
+					kiteRec[m] = rec
+				end
+				local ph = m:GetAttribute("Phase") or 0
+				local off = V(math.sin(t * 0.7 + ph) * 4, math.sin(t * 1.3 + ph) * 2.5, math.cos(t * 0.5 + ph) * 3)
+				local bcf = CFrame.new(rec.rest.Position + off) * (rec.rest - rec.rest.Position) * CFrame.Angles(math.sin(t * 1.1 + ph) * 0.25, 0, math.sin(t * 1.7 + ph) * 0.3)
+				for i, p in ipairs(rec.parts) do
+					local k = rec.tail[i]
+					local cf = bcf * rec.rel[i]
+					if k > 0 then
+						cf = cf + bcf.RightVector * math.sin(t * 4 - k * 0.8 + ph) * 0.35 * k
+					end
+					rec.cfs[i] = cf
+				end
+				workspace:BulkMoveTo(rec.parts, rec.cfs, Enum.BulkMoveMode.FireCFrameChanged)
+				local top = bcf.Position - bcf.UpVector * 1.2
+				rec.string.Size = V(0.08, 0.08, (top - hand).Magnitude)
+				rec.string.CFrame = CFrame.lookAt((top + hand) / 2, top)
+			end
+		end
+		for _, m in ipairs(CollectionService:GetTagged("BjWheel")) do
+			local c = m:GetAttribute("Center")
+			if typeof(c) == "Vector3" and (cam - c).Magnitude < 160 then
+				local rel = wheelRel[m]
+				if not rel then
+					rel = CFrame.new(c):ToObjectSpace(m:GetPivot())
+					wheelRel[m] = rel
+				end
+				m:PivotTo(CFrame.new(c) * CFrame.Angles(0, t * 1.4 + c.Z * 0.3, 0) * rel)
+			end
+		end
+	end)
+end
+
+return BJ

@@ -254,7 +254,7 @@ local function setup()
 	cabFolder.Name = "CableCars"
 	lines = {}
 	for id, d in pairs(data) do
-		local L = { id = id, kind = d.kind, name = d.name, vmax = d.vmax or 8, vmin = d.vmin or 1.5, acc = d.acc or 0.5, dwell = d.dwell or 10, tips = d.tips or {}, cab = d.cab, slow = d.slow, spots = d.spots }
+		local L = { id = id, zone = d.zone or "spain", kind = d.kind, name = d.name, vmax = d.vmax or 8, vmin = d.vmin or 1.5, acc = d.acc or 0.5, dwell = d.dwell or 10, tips = d.tips or {}, cab = d.cab, slow = d.slow, spots = d.spots }
 		L.st = vec(d.st)
 		L.pyl = vec(d.pyl)
 		L.cabs = {}
@@ -535,7 +535,7 @@ function BFX.ride(info)
 	local done = false
 	conn = RunService.RenderStepped:Connect(function(dt)
 		dt = math.min(dt, 0.1)
-		if not hrp.Parent or not inBcn() then
+		if not hrp.Parent or player:GetAttribute("Zone") ~= L.zone then
 			done = true
 			return
 		end
@@ -634,24 +634,47 @@ function BFX.init(g, action)
 			task.wait(2)
 		end
 	end)
+	-- more cable lines were added after we set up (another city finished building): start again
+	workspace:GetAttributeChangedSignal("BcnLines"):Connect(function()
+		if not lines then
+			return -- (still waiting for the first set-up above: it will read the new lines)
+		end
+		task.spawn(function()
+			while riding do
+				task.wait(1)
+			end
+			if cabFolder then
+				cabFolder:Destroy()
+			end
+			lines, cabFolder = nil, nil
+			setup()
+		end)
+	end)
 	RunService.RenderStepped:Connect(function(dt)
 		dt = math.min(dt, 0.1)
-		if not inBcn() then
-			if cabFolder and cabFolder.Parent then
-				cabFolder.Parent = nil
-			end
-			return
-		end
-		if lines then
+		-- cable cars run in whichever city you are in (Barcelona, Beijing...); the others are put away
+		if lines and cabFolder then
 			if not cabFolder.Parent then
 				cabFolder.Parent = workspace
 			end
+			local zoneNow = player:GetAttribute("Zone")
 			local cam = workspace.CurrentCamera.CFrame.Position
 			for _, L in pairs(lines) do
-				if (riding and riding.L == L) or (cam - L.center).Magnitude < 1500 then
+				local mine = riding and riding.L == L
+				local here = mine or L.zone == zoneNow
+				if here ~= L.shown then
+					L.shown = here
+					for _, c in ipairs(L.cabs) do
+						c.model.Parent = here and cabFolder or nil
+					end
+				end
+				if here and (mine or (cam - L.center).Magnitude < 1500) then
 					stepLine(L, dt)
 				end
 			end
+		end
+		if not inBcn() then
+			return
 		end
 		local now = workspace:GetServerTimeNow()
 		for _, m in ipairs(CollectionService:GetTagged("BcnSpin")) do

@@ -3591,6 +3591,48 @@ actions.trekDone = function(plr)
 	createPost(plr, "Survived the Amazon Jungle Trek 🐆🐍🐒 — jaguar, snake AND monkeys!")
 end
 
+-- Beijing rides: the Great Wall toboggan and the dragon boats on Kunming Lake (they play on the player's screen: BeijingFX)
+promptHandlers.bjRide = function(plr, arg)
+	local s = Session[plr]
+	local R = type(arg) == "string" and WB.bjRides and WB.bjRides[arg]
+	if not (s and R) or s.zone ~= R.zone or s.lift or s.traveling or s.tour or s.bjRide then
+		return
+	end
+	local ride = { id = arg }
+	s.bjRide = ride
+	s.lift = true
+	ClientRE:FireClient(plr, "bjRide", { id = arg, kind = R.kind, pts = R.pts, arrive = R.arrive })
+	task.delay(240, function()
+		if s.bjRide == ride then
+			s.bjRide = nil
+			s.lift = false
+			if Data[plr] then
+				teleport(plr, R.arrive)
+			end
+		end
+	end)
+end
+
+actions.bjRideDone = function(plr)
+	local s = Session[plr]
+	local ride = s and s.bjRide
+	if not ride then
+		return
+	end
+	s.bjRide = nil
+	task.delay(0.5, function()
+		s.lift = false
+	end)
+	local R = WB.bjRides[ride.id]
+	notify(plr, R.msg, "good")
+	s.bjXP = s.bjXP or {}
+	if not s.bjXP[ride.id] then
+		s.bjXP[ride.id] = true
+		addXP(plr, R.xp or 40, R.name)
+		createPost(plr, R.post)
+	end
+end
+
 actions.cableDone = function(plr)
 	local s = Session[plr]
 	local ride = s and s.cableRide
