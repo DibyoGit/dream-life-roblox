@@ -44,6 +44,7 @@ local MapView = require(script.Parent:WaitForChild("MapView"))
 local Scenery = require(script.Parent:WaitForChild("Scenery"))
 local Wrestling = require(script.Parent:WaitForChild("Wrestling"))
 local JupiterFX = require(script.Parent:WaitForChild("JupiterFX"))
+local SkyCapsule = require(script.Parent:WaitForChild("SkyCapsule"))
 Scenery.init()
 
 local state = { cash = 0, followers = 0, subs = 0, cars = {}, autographs = {}, channel = "", zone = "home", totalViews = 0, videos = 0 }
@@ -410,6 +411,25 @@ renderers.travel = function()
 			end, 44)
 		end
 	end
+	-- 🏠 home city: where you start when you join
+	local homeId = state.homeCity or "home"
+	local homeName = "Sunny City"
+	for _, z in ipairs(catalog.zones) do
+		if z.id == homeId then
+			homeName = z.emoji .. " " .. z.name
+		end
+	end
+	T("🏠 Your home city: <b>" .. homeName .. "</b> — you start here when you join.", 14, Color3.fromRGB(170, 240, 190))
+	if state.zone ~= "space" and state.zone ~= homeId then
+		B("🏠 Make the city I'm in my home city", Color3.fromRGB(40, 150, 90), function()
+			Action:FireServer("setHome", state.zone)
+			task.delay(0.5, function()
+				if phone.Visible and currentApp == "travel" then
+					render()
+				end
+			end)
+		end, 44)
+	end
 	for _, z in ipairs(catalog.zones) do
 		if z.id ~= state.zone then
 			local price
@@ -453,7 +473,7 @@ renderers.space = function()
 		{ "moon", "🌙 The Moon", "Moon base, buggy, craters and moon rocks", Color3.fromRGB(110, 110, 140) },
 		{ "mars", "🔴 Mars", "Red dunes, a giant volcano and Mars Base", Color3.fromRGB(190, 80, 45) },
 		{ "jupiter", "🪐 Jupiter", "Floating station above the giant storms", Color3.fromRGB(200, 140, 80) },
-		{ "earth", "🌍 Back to Earth", "Land in Sunny City", Color3.fromRGB(40, 120, 200) },
+		{ "earth", "🌍 Back to Earth", "Land in your home city", Color3.fromRGB(40, 120, 200) },
 	}
 	for _, dst in ipairs(dests) do
 		if dst[1] ~= here and not (dst[1] == "earth" and state.zone ~= "space") then
@@ -1523,6 +1543,19 @@ RunService.Heartbeat:Connect(function(dt)
 		elseif UIS:IsKeyDown(Enum.KeyCode.Q) or holdDown or padDown(Enum.KeyCode.ButtonL1) then
 			vert = -1
 		end
+		if seat:GetAttribute("Heli") then
+			-- 🚁 helicopter: goes straight up and down, no runway needed
+			jet = nil
+			jetHint.Text = "🚁 E / R1 up · Q / L1 down · W / S forward & back · A / D turn"
+			jetHint.Visible = true
+			lv.VectorVelocity = flat * speed + Vector3.new(0, vert * 26, 0)
+			local cf = root.CFrame
+			local pitchT = -math.rad(10) * math.clamp(speed / maxS, -1, 1) -- nose dips when flying forward
+			local bankT = steer * math.rad(12)
+			local curPitch = math.asin(math.clamp(cf.LookVector.Y, -1, 1))
+			local curBank = math.asin(math.clamp(-cf.RightVector.Y, -1, 1))
+			tilt = cf.RightVector * (pitchT - curPitch) * 3 + cf.LookVector * (bankT - curBank) * 3
+		else
 		local model = seat.Parent
 		jetParams.FilterDescendantsInstances = { char, model }
 		local hit = workspace:Raycast(root.Position, Vector3.new(0, -800, 0), jetParams)
@@ -1575,10 +1608,11 @@ RunService.Heartbeat:Connect(function(dt)
 		local curPitch = math.asin(math.clamp(cf.LookVector.Y, -1, 1))
 		local curBank = math.asin(math.clamp(-cf.RightVector.Y, -1, 1))
 		tilt = cf.RightVector * (pitchT - curPitch) * 3 + cf.LookVector * (bankT - curBank) * 3
+		end
 	else
 		lv.PlaneVelocity = Vector2.new(flat.X * speed, flat.Z * speed)
 	end
-	local turnFactor = math.clamp(speed / 15, -1, 1)
+	local turnFactor = seat:GetAttribute("Heli") and 1 or math.clamp(speed / 15, -1, 1) -- (a helicopter can turn on the spot)
 	av.AngularVelocity = Vector3.new(0, -steer * (flying and 1.1 or 1.8) * turnFactor, 0) + tilt
 	speedL.Text = math.floor(math.abs(speed) * 1.6) .. " km/h"
 end)
@@ -1681,6 +1715,17 @@ local function applyZone()
 	atmo = atmo or Lighting:FindFirstChildOfClass("Atmosphere")
 	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
 	local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+	-- the sky: Earth's Moon only shows on Earth; from Mars the Sun looks smaller, from Jupiter it's a tiny far-away dot
+	local sky = Lighting:FindFirstChildOfClass("Sky")
+	if not sky then
+		sky = Instance.new("Sky")
+		sky.Parent = Lighting
+	end
+	local pl = z == "space" and (player:GetAttribute("Planet") or "moon") or nil
+	sky.CelestialBodiesShown = true
+	sky.MoonAngularSize = pl and 0 or 11
+	sky.SunAngularSize = pl == "jupiter" and 4 or (pl == "mars" and 14 or 21)
+	sky.StarCount = pl and 5000 or 3000
 	if z == "space" and player:GetAttribute("Planet") == "mars" then
 		-- Mars: daylight through a dusty butterscotch sky, 38% of Earth's gravity
 		workspace.Gravity = 75
@@ -2667,6 +2712,14 @@ ToClient.OnClientEvent:Connect(function(kind, a, b, c)
 	elseif kind == "stormDive" then
 		closePhone()
 		task.spawn(JupiterFX.dive)
+	elseif kind == "capsuleMenu" then
+		closePhone()
+		SkyCapsule.menu(a)
+	elseif kind == "capsuleRide" then
+		closePhone()
+		task.spawn(SkyCapsule.ride, a)
+	elseif kind == "capsuleShow" then
+		SkyCapsule.show(a)
 	elseif kind == "pilotJob" then
 		pilotJob(a)
 	elseif kind == "trainJob" then
@@ -2762,6 +2815,7 @@ Camels.init(gui, Action)
 DubaiGames.init(gui, Action)
 CityLife.init(gui, inAmazon)
 JupiterFX.init(gui)
+SkyCapsule.init(gui, Action)
 MapView.init(gui, Action, function()
 	return catalog
 end)

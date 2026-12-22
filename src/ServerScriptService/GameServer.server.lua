@@ -264,6 +264,7 @@ local function defaults()
 		pets = {}, pet = "", outfits = { "default" }, outfit = "default", accs = {}, accOn = {},
 		pilotFlights = 0, trainings = 0, penaltyWins = 0,
 		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
+		homeCity = "home", -- the city you start in when you join (pick it in 📱 Travel)
 	}
 end
 
@@ -411,6 +412,7 @@ local function sendState(plr)
 		level = lvl, xpInto = into, xpNeed = need, title = titleFor(lvl),
 		streak = d.streak, dailyReady = s and s.dailyReady or false, dailyDay = dailyDay(d),
 		bestRace = d.bestRace, races = d.races, racing = s and s.race ~= nil or false,
+		homeCity = d.homeCity or "home",
 	})
 end
 
@@ -1477,6 +1479,42 @@ promptHandlers.stormDive = function(plr)
 	addXP(plr, 15, "Storm Dive")
 end
 
+-- 🚁 MARS COPTER: a little helicopter that takes off straight up (Mars only)
+promptHandlers.marsCopter = function(plr)
+	local s = Session[plr]
+	local root, hum = getRoot(plr)
+	if not (WB.copterSpot and root and hum) or s.zone ~= "space" or plr:GetAttribute("Planet") ~= "mars" or s.traveling or hum.Sit then
+		return
+	end
+	if s.vehicle then
+		s.vehicle:Destroy()
+		s.vehicle = nil
+	end
+	local model = WB.buildCopter(WB.copterSpot)
+	setupVehicle(model, 40, true, plr)
+	model.Name = plr.Name .. "_Vehicle"
+	s.vehicle = model
+	local seat = model:FindFirstChild("DriverSeat")
+	if seat then
+		seat:SetAttribute("Heli", true)
+		task.wait(0.2)
+		if hum.Parent and s.vehicle == model and not hum.SeatPart then
+			seat:Sit(hum)
+		end
+		seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+			if seat.Occupant == nil then
+				task.delay(30, function()
+					if s.vehicle == model and seat.Parent and seat.Occupant == nil then
+						model:Destroy()
+						s.vehicle = nil
+					end
+				end)
+			end
+		end)
+	end
+	notify(plr, "🚁 MARS COPTER! E / R1 = up, Q / L1 = down, W / S = forward / back, A / D = turn. Fly over the volcano! Jump to get out.", "good")
+end
+
 promptHandlers.moonBuggy = function(plr)
 	local s = Session[plr]
 	local _, hum = getRoot(plr)
@@ -2181,6 +2219,21 @@ promptHandlers.burjUp = function(plr)
 end
 promptHandlers.burjDown = function(plr)
 	liftRide(plr, false)
+end
+
+-- Burj Sky Tower glass capsule: the landing button opens a floor picker on the player's screen
+promptHandlers.skyCapsule = function(plr, idx)
+	local S = WB.skyCap
+	local s = Session[plr]
+	idx = tonumber(idx)
+	if not (S and s and idx and S.stops[idx]) or s.zone ~= "dubai" or s.lift or s.traveling then
+		return
+	end
+	local list = {}
+	for i, st in ipairs(S.stops) do
+		list[i] = { name = st.name, short = st.short, floor = st.floor, m = st.m, info = st.info }
+	end
+	ClientRE:FireClient(plr, "capsuleMenu", { from = idx, stops = list })
 end
 
 ------------------------------------------------------------------
@@ -3210,6 +3263,89 @@ actions.astronaut = function(plr, on)
 end
 
 -- 🛸 SPACESHIP: fly to the Moon, Mars, Jupiter or back to Earth (astronauts only)
+-- 🏠 make the city you're in your home city: you'll start here every time you join
+-- ride the Sky Capsule from one landing to another (the ride itself plays on the player's screen)
+actions.skyCapsuleRide = function(plr, from, to)
+	local S = WB.skyCap
+	local s = Session[plr]
+	from, to = tonumber(from), tonumber(to)
+	if not (S and s and from and to and S.stops[from] and S.stops[to]) or from == to then
+		return
+	end
+	if s.zone ~= "dubai" or s.lift or s.traveling then
+		return
+	end
+	local root = getRoot(plr)
+	if not root or (root.Position - S.stops[from].arrive.Position).Magnitude > 110 then
+		return
+	end
+	s.lift = true
+	local ride = { to = to }
+	s.capsuleRide = ride
+	local list = {}
+	for i, st in ipairs(S.stops) do
+		list[i] = { y = st.y, floor = st.floor, m = st.m, name = st.name }
+	end
+	ClientRE:FireClient(plr, "capsuleRide", {
+		model = S.model, fromY = S.stops[from].y, toY = S.stops[to].y, arrive = S.stops[to].arrive, stops = list, to = to,
+	})
+	-- everyone else in Dubai sees the capsule go up / down the tower too
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other ~= plr and Session[other] and Session[other].zone == "dubai" then
+			ClientRE:FireClient(other, "capsuleShow", { fromY = S.stops[from].y, toY = S.stops[to].y })
+		end
+	end
+	task.delay(60, function()
+		if s.capsuleRide == ride then
+			s.capsuleRide = nil
+			s.lift = false
+		end
+	end)
+end
+
+local CAPSULE_HELLO = {
+	"🚡 Back on the ground! Look up — that's how high you were 😮",
+	"🏨 Welcome to the SKY TOWER HOTEL (floors 1–8 & 38–39)",
+	"🛋️ Welcome to the SKY TOWER RESIDENCES — fancy homes on floors 9–16",
+	"🏊 The SKY POOL on floor 76 — swimming 280 m above the city!",
+	"🍽️ Welcome to CLOUD 122 — dinner 442 m above Dubai!",
+	"🔭 SKY DECK · Level 125 — 452 m up. Can you spot the sea and the desert?",
+	"🌆 SKY DECK · Level 148 — the open-air deck, 555 m up! Great place for a selfie 📸",
+	"🍹 SKY LOUNGE 154 — about 585 m up, the highest lounge in the tower!",
+}
+actions.skyCapsuleDone = function(plr)
+	local s = Session[plr]
+	local ride = s and s.capsuleRide
+	if not ride then
+		return
+	end
+	s.capsuleRide = nil
+	task.delay(0.5, function()
+		s.lift = false
+	end)
+	notify(plr, CAPSULE_HELLO[ride.to] or "🚡 Doors opening!", "good")
+	s.capsuleXP = s.capsuleXP or {}
+	if ride.to > 1 and not s.capsuleXP[ride.to] then
+		s.capsuleXP[ride.to] = true
+		addXP(plr, ride.to >= 7 and 40 or 15, "Sky Capsule")
+		if ride.to == 8 then
+			createPost(plr, "Rode the glass SKY CAPSULE up the outside of the tower to the Sky Lounge — 585 m up! 🚡🌆")
+		end
+	end
+end
+
+actions.setHome = function(plr, zoneId)
+	local d, s = Data[plr], Session[plr]
+	local zone = type(zoneId) == "string" and WB.zones[zoneId]
+	if not (d and s and zone) or zoneId == "space" or s.zone ~= zoneId then
+		return
+	end
+	d.homeCity = zoneId
+	notify(plr, "🏠 " .. zone.name .. " is now your home city! You'll start here when you join.", "good")
+	sendState(plr)
+	saveData(plr)
+end
+
 actions.spaceFlight = function(plr, id)
 	local d, s = Data[plr], Session[plr]
 	local root = getRoot(plr)
@@ -3222,7 +3358,8 @@ actions.spaceFlight = function(plr, id)
 	end
 	if s.zone == "space" then
 		if id == "earth" then
-			doTravel(plr, "home", "ship", { name = "Earth", emoji = "🌍" })
+			local hc = d.homeCity
+			doTravel(plr, (type(hc) == "string" and hc ~= "space" and WB.zones[hc]) and hc or "home", "ship", { name = "Earth", emoji = "🌍" })
 		elseif WB.planets and WB.planets[id] then
 			promptHandlers.planetTrip(plr, id, "ship")
 		end
@@ -3783,6 +3920,20 @@ local function onCharacter(plr, char)
 	end
 	char.DescendantAdded:Connect(playerGroup)
 	setZone(plr, "home")
+	-- 🏠 start in the player's own home city (chosen in 📱 Travel)
+	local hc = d.homeCity
+	local hz = type(hc) == "string" and hc ~= "home" and hc ~= "space" and WB.zones and WB.zones[hc]
+	if hz and hz.spawn then
+		task.spawn(function()
+			local hrp = char:WaitForChild("HumanoidRootPart", 10)
+			task.wait(0.3)
+			local ss = Session[plr]
+			if hrp and plr.Character == char and Data[plr] and ss and not ss.traveling then
+				teleport(plr, hz.spawn)
+				setZone(plr, hc)
+			end
+		end)
+	end
 	local s = Session[plr]
 	s.outfitApplied = false
 	if s.penalty then

@@ -270,6 +270,7 @@ local function defaults()
 		pets = {}, pet = "", outfits = { "default" }, outfit = "default", accs = {}, accOn = {},
 		pilotFlights = 0, trainings = 0, penaltyWins = 0,
 		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
+		homeCity = "home", -- the city you start in when you join (pick it in 📱 Travel)
 	}
 end
 
@@ -417,6 +418,7 @@ local function sendState(plr)
 		level = lvl, xpInto = into, xpNeed = need, title = titleFor(lvl),
 		streak = d.streak, dailyReady = s and s.dailyReady or false, dailyDay = dailyDay(d),
 		bestRace = d.bestRace, races = d.races, racing = s and s.race ~= nil or false,
+		homeCity = d.homeCity or "home",
 	})
 end
 
@@ -1483,6 +1485,42 @@ promptHandlers.stormDive = function(plr)
 	addXP(plr, 15, "Storm Dive")
 end
 
+-- 🚁 MARS COPTER: a little helicopter that takes off straight up (Mars only)
+promptHandlers.marsCopter = function(plr)
+	local s = Session[plr]
+	local root, hum = getRoot(plr)
+	if not (WB.copterSpot and root and hum) or s.zone ~= "space" or plr:GetAttribute("Planet") ~= "mars" or s.traveling or hum.Sit then
+		return
+	end
+	if s.vehicle then
+		s.vehicle:Destroy()
+		s.vehicle = nil
+	end
+	local model = WB.buildCopter(WB.copterSpot)
+	setupVehicle(model, 40, true, plr)
+	model.Name = plr.Name .. "_Vehicle"
+	s.vehicle = model
+	local seat = model:FindFirstChild("DriverSeat")
+	if seat then
+		seat:SetAttribute("Heli", true)
+		task.wait(0.2)
+		if hum.Parent and s.vehicle == model and not hum.SeatPart then
+			seat:Sit(hum)
+		end
+		seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+			if seat.Occupant == nil then
+				task.delay(30, function()
+					if s.vehicle == model and seat.Parent and seat.Occupant == nil then
+						model:Destroy()
+						s.vehicle = nil
+					end
+				end)
+			end
+		end)
+	end
+	notify(plr, "🚁 MARS COPTER! E / R1 = up, Q / L1 = down, W / S = forward / back, A / D = turn. Fly over the volcano! Jump to get out.", "good")
+end
+
 promptHandlers.moonBuggy = function(plr)
 	local s = Session[plr]
 	local _, hum = getRoot(plr)
@@ -2187,6 +2225,21 @@ promptHandlers.burjUp = function(plr)
 end
 promptHandlers.burjDown = function(plr)
 	liftRide(plr, false)
+end
+
+-- Burj Sky Tower glass capsule: the landing button opens a floor picker on the player's screen
+promptHandlers.skyCapsule = function(plr, idx)
+	local S = WB.skyCap
+	local s = Session[plr]
+	idx = tonumber(idx)
+	if not (S and s and idx and S.stops[idx]) or s.zone ~= "dubai" or s.lift or s.traveling then
+		return
+	end
+	local list = {}
+	for i, st in ipairs(S.stops) do
+		list[i] = { name = st.name, short = st.short, floor = st.floor, m = st.m, info = st.info }
+	end
+	ClientRE:FireClient(plr, "capsuleMenu", { from = idx, stops = list })
 end
 
 ------------------------------------------------------------------
@@ -3216,6 +3269,89 @@ actions.astronaut = function(plr, on)
 end
 
 -- 🛸 SPACESHIP: fly to the Moon, Mars, Jupiter or back to Earth (astronauts only)
+-- 🏠 make the city you're in your home city: you'll start here every time you join
+-- ride the Sky Capsule from one landing to another (the ride itself plays on the player's screen)
+actions.skyCapsuleRide = function(plr, from, to)
+	local S = WB.skyCap
+	local s = Session[plr]
+	from, to = tonumber(from), tonumber(to)
+	if not (S and s and from and to and S.stops[from] and S.stops[to]) or from == to then
+		return
+	end
+	if s.zone ~= "dubai" or s.lift or s.traveling then
+		return
+	end
+	local root = getRoot(plr)
+	if not root or (root.Position - S.stops[from].arrive.Position).Magnitude > 110 then
+		return
+	end
+	s.lift = true
+	local ride = { to = to }
+	s.capsuleRide = ride
+	local list = {}
+	for i, st in ipairs(S.stops) do
+		list[i] = { y = st.y, floor = st.floor, m = st.m, name = st.name }
+	end
+	ClientRE:FireClient(plr, "capsuleRide", {
+		model = S.model, fromY = S.stops[from].y, toY = S.stops[to].y, arrive = S.stops[to].arrive, stops = list, to = to,
+	})
+	-- everyone else in Dubai sees the capsule go up / down the tower too
+	for _, other in ipairs(Players:GetPlayers()) do
+		if other ~= plr and Session[other] and Session[other].zone == "dubai" then
+			ClientRE:FireClient(other, "capsuleShow", { fromY = S.stops[from].y, toY = S.stops[to].y })
+		end
+	end
+	task.delay(60, function()
+		if s.capsuleRide == ride then
+			s.capsuleRide = nil
+			s.lift = false
+		end
+	end)
+end
+
+local CAPSULE_HELLO = {
+	"🚡 Back on the ground! Look up — that's how high you were 😮",
+	"🏨 Welcome to the SKY TOWER HOTEL (floors 1–8 & 38–39)",
+	"🛋️ Welcome to the SKY TOWER RESIDENCES — fancy homes on floors 9–16",
+	"🏊 The SKY POOL on floor 76 — swimming 280 m above the city!",
+	"🍽️ Welcome to CLOUD 122 — dinner 442 m above Dubai!",
+	"🔭 SKY DECK · Level 125 — 452 m up. Can you spot the sea and the desert?",
+	"🌆 SKY DECK · Level 148 — the open-air deck, 555 m up! Great place for a selfie 📸",
+	"🍹 SKY LOUNGE 154 — about 585 m up, the highest lounge in the tower!",
+}
+actions.skyCapsuleDone = function(plr)
+	local s = Session[plr]
+	local ride = s and s.capsuleRide
+	if not ride then
+		return
+	end
+	s.capsuleRide = nil
+	task.delay(0.5, function()
+		s.lift = false
+	end)
+	notify(plr, CAPSULE_HELLO[ride.to] or "🚡 Doors opening!", "good")
+	s.capsuleXP = s.capsuleXP or {}
+	if ride.to > 1 and not s.capsuleXP[ride.to] then
+		s.capsuleXP[ride.to] = true
+		addXP(plr, ride.to >= 7 and 40 or 15, "Sky Capsule")
+		if ride.to == 8 then
+			createPost(plr, "Rode the glass SKY CAPSULE up the outside of the tower to the Sky Lounge — 585 m up! 🚡🌆")
+		end
+	end
+end
+
+actions.setHome = function(plr, zoneId)
+	local d, s = Data[plr], Session[plr]
+	local zone = type(zoneId) == "string" and WB.zones[zoneId]
+	if not (d and s and zone) or zoneId == "space" or s.zone ~= zoneId then
+		return
+	end
+	d.homeCity = zoneId
+	notify(plr, "🏠 " .. zone.name .. " is now your home city! You'll start here when you join.", "good")
+	sendState(plr)
+	saveData(plr)
+end
+
 actions.spaceFlight = function(plr, id)
 	local d, s = Data[plr], Session[plr]
 	local root = getRoot(plr)
@@ -3228,7 +3364,8 @@ actions.spaceFlight = function(plr, id)
 	end
 	if s.zone == "space" then
 		if id == "earth" then
-			doTravel(plr, "home", "ship", { name = "Earth", emoji = "🌍" })
+			local hc = d.homeCity
+			doTravel(plr, (type(hc) == "string" and hc ~= "space" and WB.zones[hc]) and hc or "home", "ship", { name = "Earth", emoji = "🌍" })
 		elseif WB.planets and WB.planets[id] then
 			promptHandlers.planetTrip(plr, id, "ship")
 		end
@@ -3789,6 +3926,20 @@ local function onCharacter(plr, char)
 	end
 	char.DescendantAdded:Connect(playerGroup)
 	setZone(plr, "home")
+	-- 🏠 start in the player's own home city (chosen in 📱 Travel)
+	local hc = d.homeCity
+	local hz = type(hc) == "string" and hc ~= "home" and hc ~= "space" and WB.zones and WB.zones[hc]
+	if hz and hz.spawn then
+		task.spawn(function()
+			local hrp = char:WaitForChild("HumanoidRootPart", 10)
+			task.wait(0.3)
+			local ss = Session[plr]
+			if hrp and plr.Character == char and Data[plr] and ss and not ss.traveling then
+				teleport(plr, hz.spawn)
+				setZone(plr, hc)
+			end
+		end)
+	end
 	local s = Session[plr]
 	s.outfitApplied = false
 	if s.penalty then
@@ -12036,8 +12187,10 @@ local function megaBurj(parent, base)
 	for i = 0, 35 do
 		local a = math.rad(i * 10)
 		local cf = CFrame.new(base + V(math.sin(a) * 59, deckY + 6, math.cos(a) * 59)) * CFrame.Angles(0, a, 0)
-		box(deck, V(10.6, 9, 0.4), cf, C(190, 220, 235), M.Glass, { Transparency = 0.6 })
-		box(deck, V(10.6, 0.4, 0.8), cf * CFrame.new(0, 4.6, 0), C(212, 175, 55), M.Metal)
+		if i ~= 30 then -- (gap at 300 degrees for the glass Sky Capsule gangway)
+			box(deck, V(10.6, 9, 0.4), cf, C(190, 220, 235), M.Glass, { Transparency = 0.6 })
+			box(deck, V(10.6, 0.4, 0.8), cf * CFrame.new(0, 4.6, 0), C(212, 175, 55), M.Metal)
+		end
 		box(deck, V(0.5, 9, 0.6), cf * CFrame.new(5.3, 0, 0), C(200, 200, 205), M.Metal)
 	end
 	-- coin binoculars + benches facing out
@@ -12054,7 +12207,7 @@ local function megaBurj(parent, base)
 	box(deck, V(0.3, 10, 0.7), CFrame.new(base + V(0, deckY + 6.6, 30)), C(120, 95, 30), M.Metal)
 	box(deck, V(10, 2, 1), CFrame.new(base + V(0, deckY + 12.6, 30)), C(20, 20, 24), M.Metal)
 	sign(deck, "SKY DECK · LEVEL 148", CFrame.new(base + V(0, deckY + 16, 30.6)) * CFrame.Angles(0, math.rad(180), 0), V(26, 3, 0.6), C(20, 20, 24), C(212, 175, 55))
-	prompt(deckDoor, "Take lift down 🛗", "Back to the lobby", "burjDown")
+	prompt(deckDoor, "Take lift down 🛗", "Sky Capsule · pick a floor", "skyCapsule", 7)
 
 	-- LOBBY at the foot of the front wing
 	local lobby = folder("Lobby", parent)
@@ -12083,8 +12236,8 @@ local function megaBurj(parent, base)
 	local liftDoor = L(V(9, 11, 0.6), V(8, 6.5, 74.5), C(212, 175, 55), M.Metal, { Reflectance = 0.3 })
 	L(V(0.3, 11, 0.7), V(8, 6.5, 74.5), C(120, 95, 30), M.Metal)
 	L(V(11, 2, 1), V(8, 13, 74.5), C(20, 20, 24), M.Metal)
-	label(liftDoor, "🛗 LIFT TO SKY DECK\nAmazing view of Dubai!", 7, C(255, 220, 120), 16, 3.5)
-	prompt(liftDoor, "Take lift to the top 🛗", "Sky Deck · Level 148", "burjUp")
+	label(liftDoor, "🚡 SKY CAPSULE\nGlass lift up the outside of the tower!", 7, C(255, 220, 120), 16, 3.5)
+	prompt(liftDoor, "Ride the Sky Capsule 🚡", "Pick a floor", "skyCapsule", 1)
 
 	-- tourists enjoying the view
 	local zid = parent.Name
@@ -12110,7 +12263,349 @@ local function megaBurj(parent, base)
 	return {
 		lobby = CFrame.lookAt(base + V(0, 4, 82), base + V(0, 4, 100)),
 		deck = CFrame.lookAt(base + V(0, deckY + 5, 38), base + V(0, deckY + 5, 80)),
+		deckY = deckY,
 	}
+end
+
+-- SKY CAPSULE: a round glass lift that runs up the OUTSIDE of the Burj Sky Tower, so you can
+-- watch the city drop away. It stops at glass "sky rooms" built onto the tower: the hotel,
+-- the residences, the sky pool, the restaurant, the two Sky Decks and the lounge near the top.
+-- (Names are made up for the game; the floor numbers follow the real tower.)
+-- The capsule itself is moved on each player's own screen (see SkyCapsule.lua).
+WB.skyCapsule = function(parent, base, deckY)
+	local f = folder("Sky Capsule", parent)
+	local zid = parent.Name
+	local A = math.rad(300) -- between two wings, on the side away from the fountain lake
+	local dir = V(math.sin(A), 0, math.cos(A))
+	local R_CAP, R_POD = 66, 42.5
+	local function capCF(y)
+		return CFrame.lookAt(base + dir * R_CAP + V(0, y, 0), base + V(0, y, 0))
+	end
+	local function podCF(y)
+		return CFrame.lookAt(base + dir * R_POD + V(0, y, 0), base + V(0, y, 0))
+	end
+	local gold, white, steel = C(212, 175, 55), C(240, 240, 242), C(170, 176, 184)
+	local glassC = C(175, 210, 228)
+	local deckTop = deckY + 1.6
+	local stops = {
+		{ name = "Ground · Capsule Station", short = "G", floor = 0, m = 0, y = 1, info = "Back down to the street" },
+		{ name = "Sky Tower Hotel", short = "5", floor = 5, m = 20, y = 30, info = "Hotel · floors 1–8 & 38–39" },
+		{ name = "Sky Tower Residences", short = "12", floor = 12, m = 45, y = 70, info = "Private homes · floors 9–16" },
+		{ name = "Sky Pool", short = "76", floor = 76, m = 280, y = 220, info = "Apartments · floors 19–108" },
+		{ name = "Cloud 122 Restaurant", short = "122", floor = 122, m = 442, y = 340, info = "Dinner 442 m up" },
+		{ name = "Sky Deck · Level 125", short = "125", floor = 125, m = 452, y = 375, info = "Observation deck · 124–125" },
+		{ name = "Sky Deck · Level 148", short = "148", floor = 148, m = 555, y = deckTop, info = "Open-air deck · 555 m" },
+		{ name = "Sky Lounge 154", short = "154", floor = 154, m = 585, y = 480, info = "The highest lounge · 152–154" },
+	}
+	local TOP = 496
+
+	-- the shaft: two steel guide rails up the tower, tied back to the core
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.9, TOP, 0.9), capCF(TOP / 2) * CFrame.new(sx * 5.7, 0, 0), steel, M.Metal)
+	end
+	for y = 22, TOP - 6, 44 do
+		local clear = true
+		for _, st in ipairs(stops) do
+			if y >= st.y - 3 and y <= st.y + 16 then
+				clear = false
+			end
+		end
+		if clear then
+			local coreR = (34 - 20 * math.clamp(y / 22 / 27, 0, 1)) / 2
+			local len = R_CAP - coreR + 1
+			for _, sx in ipairs({ -1, 1 }) do
+				box(f, V(0.7, 0.7, len), capCF(y) * CFrame.new(sx * 5.7, 0, -len / 2), steel, M.Metal)
+			end
+			box(f, V(12.1, 0.5, 0.5), capCF(y), steel, M.Metal)
+		end
+	end
+	box(f, V(13, 2, 3), capCF(TOP + 1), steel, M.Metal)
+	ball(f, 1.6, (capCF(TOP + 2.8)).Position, C(255, 40, 40), M.Neon)
+
+	-- the capsule: marble floor, a glass cylinder all round, gold rings and a cabin light
+	local cap = Instance.new("Model")
+	cap.Name = "Capsule"
+	local c0 = capCF(stops[1].y)
+	local root = box(cap, V(1, 1, 1), c0, white, M.SmoothPlastic, { Transparency = 1, CanCollide = false })
+	root.Name = "Root"
+	local function K(size, off, col, mat, extra)
+		return box(cap, size, c0 * off, col, mat, extra)
+	end
+	local function KC(h, d, y, col, mat, extra)
+		return vcyl(cap, h, d, (c0 * CFrame.new(0, y, 0)).Position, col, mat, extra)
+	end
+	KC(1, 10, -0.5, white, M.Marble)
+	KC(0.06, 6, 0.03, gold, M.Neon, { CanCollide = false })
+	KC(10, 10, 5, glassC, M.Glass, { Transparency = 0.82, Reflectance = 0.12, CanCollide = false })
+	KC(0.5, 10.5, 0.25, gold, M.Metal, { CanCollide = false })
+	KC(0.5, 10.5, 9.75, gold, M.Metal, { CanCollide = false })
+	KC(1, 10.6, 10.5, white, M.Metal)
+	KC(1.4, 6, 11.7, C(200, 205, 212), M.Metal)
+	KC(1.4, 8, -1.7, C(200, 205, 212), M.Metal)
+	KC(1.2, 5, -3, gold, M.Metal)
+	ball(cap, 1, (c0 * CFrame.new(0, 12.7, 0)).Position, C(255, 60, 60), M.Neon)
+	for k = 0, 7 do
+		local a = k * math.pi / 4 + math.pi / 8
+		if math.abs(math.cos(a)) < 0.9 or math.cos(a) > 0 then -- leave the door side (tower side) open
+			K(V(0.25, 3.4, 0.25), CFrame.new(math.sin(a) * 4.5, 1.7, math.cos(a) * 4.5), gold, M.Metal, { CanCollide = false })
+		end
+	end
+	for _, sx in ipairs({ -0.12, 0.12 }) do
+		K(V(0.1, 10, 0.1), CFrame.new(sx, 5, -5.05), gold, M.Metal, { CanCollide = false })
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, yy in ipairs({ 0.5, 9.5 }) do
+			K(V(1.2, 1.4, 1.4), CFrame.new(sx * 5.4, yy, 0), C(60, 62, 68), M.Metal)
+		end
+	end
+	local lamp = K(V(4, 0.2, 4), CFrame.new(0, 9.9, 0), C(255, 245, 225), M.Neon, { CanCollide = false })
+	local pl = Instance.new("PointLight")
+	pl.Range, pl.Brightness, pl.Color = 14, 0.8, C(255, 235, 200)
+	pl.Parent = lamp
+	cap.PrimaryPart = root
+	local ys = {}
+	for i, st in ipairs(stops) do
+		ys[i] = tostring(st.y)
+	end
+	cap:SetAttribute("StopYs", table.concat(ys, ","))
+	cap:SetAttribute("Y0", base.Y)
+	cap.Parent = f
+	CollectionService:AddTag(cap, "SkyCapsule")
+
+	-- a glass landing door with the call button (the prompt)
+	local function landing(i, cf)
+		local st = stops[i]
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(0.8, 11, 0.8), cf * CFrame.new(sx * 5.2, 5.5, 0), gold, M.Metal)
+		end
+		box(f, V(11.2, 1.6, 0.8), cf * CFrame.new(0, 11.8, 0), gold, M.Metal)
+		local door = box(f, V(9.6, 11, 0.3), cf * CFrame.new(0, 5.5, 0), C(200, 225, 235), M.Glass, { Transparency = 0.55 })
+		box(f, V(0.15, 11, 0.4), cf * CFrame.new(0, 5.5, 0), gold, M.Metal, { CanCollide = false })
+		prompt(door, "Ride the Sky Capsule 🚡", st.name, "skyCapsule", i)
+		return door
+	end
+	local function landingCF(y)
+		-- door plane just inside the capsule (r = 60.8), same facing as the capsule (-Z = toward the tower)
+		return CFrame.lookAt(base + dir * 60.8 + V(0, y, 0), base + V(0, y, 0))
+	end
+
+	-- GROUND: capsule station next to the lobby, with a paved path from the entrance
+	vcyl(f, 1, 30, base + dir * 58 + V(0, 0.5, 0), C(235, 232, 225), M.Marble)
+	local sc = CFrame.lookAt(base + dir * 55.25 + V(0, 13, 0), base + V(0, 13, 0))
+	box(f, V(16, 0.8, 10.5), sc, white, M.Metal)
+	box(f, V(16.4, 0.4, 10.9), sc * CFrame.new(0, 0.5, 0), gold, M.Metal)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.8, 12.6, 0.8), sc * CFrame.new(sx * 7, -6.3, -4.4), gold, M.Metal)
+	end
+	local gdoor = landing(1, landingCF(1))
+	label(gdoor, "🚡 SKY CAPSULE\nGlass lift up the OUTSIDE of the tower!", 8, C(255, 220, 120), 18, 3.5)
+	local pa, pb = base + V(-26, 0.45, 104), base + dir * 46 + V(0, 0.45, 0)
+	box(f, V(8, 0.3, (pb - pa).Magnitude), CFrame.lookAt((pa + pb) / 2, pb), C(225, 215, 195), M.Limestone, { CanCollide = false })
+	stops[1].arrive = CFrame.lookAt(base + dir * 53 + V(0, 4, 0), base + V(0, 4, 0))
+
+	-- SKY DECK 148: a short gangway through a gap in the deck railing
+	local gw = CFrame.lookAt(base + dir * 59.6 + V(0, deckY + 0.8, 0), base + V(0, deckY + 0.8, 0))
+	box(f, V(10, 1.6, 3), gw, C(225, 225, 228), M.Marble)
+	landing(7, landingCF(deckTop))
+	stops[7].arrive = CFrame.lookAt(base + dir * 52 + V(0, deckTop + 3, 0), base + V(0, deckTop + 3, 0))
+
+	-- the glass sky rooms (local frame: -Z points at the tower, the door is at +Z)
+	local function npc(pc, x, z, faceOut, wave)
+		local p = (pc * CFrame.new(x, 0, z)).Position
+		local look = faceOut and -pc.LookVector or pc.LookVector
+		addPerson({ zone = zid, cf = CFrame.lookAt(p, p + look), wave = wave })
+	end
+	local function pod(i, floorC, floorM, wallC, signText, lightC)
+		local st = stops[i]
+		local pc = podCF(st.y)
+		local function P(size, x, yy, z, col, mat, extra)
+			return box(f, size, pc * CFrame.new(x, yy, z), col, mat, extra)
+		end
+		P(V(24, 1, 37), 0, -0.5, 0, floorC, floorM)
+		P(V(24.6, 1, 37.6), 0, 13.5, 0, white, M.SmoothPlastic)
+		P(V(24.8, 0.4, 37.8), 0, -1.1, 0, gold, M.Metal)
+		local gx = { Transparency = 0.62, Reflectance = 0.15 }
+		for _, sx in ipairs({ -1, 1 }) do
+			P(V(0.5, 13, 37), sx * 12, 6.5, 0, glassC, M.Glass, gx)
+			P(V(6.6, 13, 0.5), sx * 8.7, 6.5, 18.5, glassC, M.Glass, gx)
+			P(V(0.6, 13, 0.6), sx * 12, 6.5, 18.5, gold, M.Metal)
+			P(V(0.6, 13, 0.6), sx * 12, 6.5, -18.2, gold, M.Metal)
+			P(V(0.3, 1.2, 37), sx * 11.6, 3.6, 0, gold, M.Metal, { CanCollide = false }) -- handrail
+		end
+		P(V(24, 13, 0.8), 0, 6.5, -18.5, wallC, M.SmoothPlastic)
+		P(V(10, 12, 16), 0, 6, -26.5, C(150, 165, 180), M.Glass, { Reflectance = 0.3 }) -- ties the room into the tower
+		sign(f, signText, pc * CFrame.new(0, 9.6, -18.0) * CFrame.Angles(0, math.pi, 0), V(18, 2.6, 0.3), C(20, 20, 24), gold)
+		local lampP = P(V(8, 0.3, 8), 0, 12.85, 0, lightC or C(255, 245, 220), M.Neon, { CanCollide = false })
+		local l = Instance.new("PointLight")
+		l.Range, l.Brightness, l.Color = 26, 1, lightC or C(255, 238, 210)
+		l.Parent = lampP
+		landing(i, pc * CFrame.new(0, 0, 18.3))
+		st.arrive = pc * CFrame.new(0, 3.5, 11)
+		return pc, P
+	end
+	local function plant(pc, x, z)
+		vcyl(f, 2.4, 2.4, (pc * CFrame.new(x, 1.2, z)).Position, C(240, 240, 240), M.Marble)
+		ball(f, 3.4, (pc * CFrame.new(x, 3.6, z)).Position, C(60, 120, 60), M.LeafyGrass, { CanCollide = false })
+	end
+
+	-- 2 · HOTEL
+	do
+		local pc, P = pod(2, C(236, 228, 212), M.Marble, C(70, 50, 35), "SKY TOWER HOTEL · FLOORS 1–8")
+		P(V(12, 0.1, 14), 0, 0.05, 0, C(150, 30, 40), M.Fabric, { CanCollide = false })
+		P(V(12, 3.5, 3), 0, 1.75, -13, C(30, 30, 34), M.Marble)
+		P(V(12.2, 0.3, 3.2), 0, 3.6, -13, gold, M.Metal)
+		for _, sx in ipairs({ -1, 1 }) do
+			P(V(3, 1.6, 9), sx * 9, 0.8, 0, C(235, 225, 205), M.Fabric)
+			P(V(1, 2.6, 9), sx * 10.6, 1.3, 0, C(235, 225, 205), M.Fabric)
+			P(V(3, 1.2, 3), sx * 5, 0.6, 0, C(40, 30, 25), M.Wood)
+			plant(pc, sx * 10, 14)
+		end
+		ball(f, 2.6, (pc * CFrame.new(0, 11, 0)).Position, C(255, 225, 150), M.Neon, { CanCollide = false })
+		npc(pc, 0, -15.5, true)
+		npc(pc, 3, 5, false, true)
+	end
+	-- 3 · RESIDENCES
+	do
+		local pc, P = pod(3, C(95, 70, 50), M.WoodPlanks, C(40, 38, 36), "SKY TOWER RESIDENCES · FLOORS 9–16")
+		P(V(10, 1.6, 3), -4, 0.8, -7, C(230, 220, 200), M.Fabric)
+		P(V(10, 2.6, 1), -4, 1.3, -8.6, C(230, 220, 200), M.Fabric)
+		P(V(3, 1.6, 6), -10, 0.8, -4, C(230, 220, 200), M.Fabric)
+		P(V(5, 1.2, 3), -4, 0.6, -3, C(25, 25, 28), M.Marble)
+		P(V(12, 0.1, 10), -4, 0.05, -4, C(200, 190, 170), M.Fabric, { CanCollide = false })
+		-- grand piano
+		P(V(5, 1.2, 6), 7, 2.8, -8, C(15, 15, 18), M.SmoothPlastic, { Reflectance = 0.2 })
+		P(V(5, 0.3, 1), 7, 2.4, -4.6, white, M.SmoothPlastic)
+		for _, q in ipairs({ { 5, -10 }, { 9, -10 }, { 7, -5.5 } }) do
+			vcyl(f, 2.2, 0.5, (pc * CFrame.new(q[1], 1.1, q[2])).Position, C(15, 15, 18), M.SmoothPlastic)
+		end
+		P(V(3, 1.4, 1.2), 7, 0.7, -2.8, C(15, 15, 18), M.SmoothPlastic)
+		-- art on the wall
+		P(V(5, 4, 0.2), -8, 5, -18, C(200, 120, 60), M.SmoothPlastic)
+		P(V(5, 4, 0.2), 8, 5, -18, C(60, 110, 160), M.SmoothPlastic)
+		plant(pc, -10, 14)
+		plant(pc, 10, 14)
+		npc(pc, 6, 8, true, true)
+	end
+	-- 4 · SKY POOL (apartments)
+	do
+		local pc, P = pod(4, C(245, 245, 245), M.Marble, C(200, 215, 225), "SKY POOL · APARTMENTS FLOORS 19–108")
+		P(V(14, 1.2, 20), 0, 0.6, -4, white, M.Marble)
+		P(V(13, 0.2, 19), 0, 1.25, -4, C(40, 170, 210), M.Glass, { Transparency = 0.25, CanCollide = false })
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, z in ipairs({ -10, -2 }) do
+				P(V(2.4, 0.8, 5), sx * 9.8, 0.6, z, white, M.SmoothPlastic)
+				box(f, V(2.4, 0.4, 2.4), pc * CFrame.new(sx * 9.8, 1.6, z - 3) * CFrame.Angles(math.rad(-50), 0, 0), white, M.SmoothPlastic)
+				P(V(2.2, 0.1, 4), sx * 9.8, 1.05, z, sx > 0 and C(240, 120, 60) or C(60, 160, 220), M.Fabric, { CanCollide = false })
+			end
+		end
+		plant(pc, -10, 14)
+		plant(pc, 10, 14)
+		npc(pc, -4, 9, true)
+		npc(pc, 4, 9, false, true)
+	end
+	-- 5 · CLOUD 122 RESTAURANT
+	do
+		local pc, P = pod(5, C(70, 45, 50), M.Fabric, C(30, 25, 22), "CLOUD 122 · SKY RESTAURANT", C(255, 220, 170))
+		P(V(16, 3.4, 2.5), 0, 1.7, -15.5, C(45, 32, 26), M.Wood)
+		P(V(16.2, 0.3, 2.7), 0, 3.55, -15.5, gold, M.Metal)
+		for _, q in ipairs({ { -6.5, -8 }, { 6.5, -8 }, { -6.5, 0 }, { 6.5, 0 }, { -6.5, 8 }, { 6.5, 8 } }) do
+			local tp = pc * CFrame.new(q[1], 0, q[2])
+			vcyl(f, 0.3, 4, (tp * CFrame.new(0, 3, 0)).Position, white, M.Fabric)
+			vcyl(f, 2.9, 0.5, (tp * CFrame.new(0, 1.45, 0)).Position, C(30, 30, 30), M.Metal)
+			ball(f, 0.5, (tp * CFrame.new(0, 3.4, 0)).Position, C(255, 200, 120), M.Neon, { CanCollide = false })
+			for _, sx in ipairs({ -1, 1 }) do
+				box(f, V(1.6, 1.6, 1.6), tp * CFrame.new(sx * 2.8, 0.8, 0), C(130, 30, 45), M.Fabric)
+				box(f, V(0.4, 2.6, 1.6), tp * CFrame.new(sx * 3.5, 1.9, 0), C(130, 30, 45), M.Fabric)
+			end
+		end
+		npc(pc, 0, -13, true)
+		npc(pc, -9.5, 12, false)
+		npc(pc, 9.5, 12, false, true)
+		local pth = {}
+		for _, q in ipairs({ { 0, -10 }, { 0, 10 }, { -3, 4 }, { 3, -4 } }) do
+			table.insert(pth, (pc * CFrame.new(q[1], 0, q[2])).Position)
+		end
+		addPerson({ zone = zid, path = pth, minY = pc.Position.Y - 20 })
+	end
+	-- 6 · SKY DECK LEVEL 125
+	do
+		local pc, P = pod(6, C(225, 225, 228), M.Marble, C(25, 25, 30), "SKY DECK · LEVEL 125")
+		sign(f, "📍 452 m up · on a clear day you can see about 80 km!", pc * CFrame.new(0, 6.2, -18.0) * CFrame.Angles(0, math.pi, 0), V(18, 1.4, 0.3), C(20, 40, 70), white)
+		for _, sx in ipairs({ -1, 1 }) do
+			local tp = pc * CFrame.new(sx * 9.5, 0, 13)
+			vcyl(f, 3.4, 0.5, (tp * CFrame.new(0, 1.7, 0)).Position, C(60, 60, 65), M.Metal)
+			box(f, V(1.2, 0.9, 2), tp * CFrame.new(0, 3.6, 0), gold, M.Metal)
+			P(V(2, 1, 8), sx * 6, 1, -2, C(120, 85, 55), M.Wood)
+		end
+		npc(pc, -7, 15, false)
+		npc(pc, 7, 15, false)
+		npc(pc, 2, 4, true, true)
+	end
+	-- 8 · SKY LOUNGE 154
+	do
+		local pc, P = pod(8, C(30, 28, 34), M.Marble, C(25, 20, 30), "SKY LOUNGE 154 · 585 m", C(220, 190, 255))
+		P(V(14, 3.4, 2.5), 0, 1.7, -15.5, C(20, 20, 24), M.Marble)
+		P(V(14, 0.2, 0.2), 0, 0.4, -14.2, C(180, 120, 255), M.Neon, { CanCollide = false })
+		P(V(14.2, 0.3, 2.7), 0, 3.55, -15.5, gold, M.Metal)
+		for _, q in ipairs({ { -6, -6 }, { 6, -6 }, { -6, 4 }, { 6, 4 } }) do
+			local tp = pc * CFrame.new(q[1], 0, q[2])
+			vcyl(f, 1.2, 3, (tp * CFrame.new(0, 0.6, 0)).Position, gold, M.Metal)
+			box(f, V(5, 1.4, 2), tp * CFrame.new(0, 0.7, -2.8), C(90, 40, 110), M.Fabric)
+			box(f, V(5, 2.6, 0.8), tp * CFrame.new(0, 1.3, -3.9), C(90, 40, 110), M.Fabric)
+		end
+		npc(pc, 0, -13, true)
+		npc(pc, -8, 12, false, true)
+		npc(pc, 8, 12, false)
+	end
+
+	return { stops = stops, model = cap }
+end
+
+-- DOWNTOWN: extra tall glass towers in the empty plots around the Burj, so the view from the top
+-- looks like the real downtown (a forest of skyscrapers), not a small town.
+WB.downtown = function(z, tp)
+	local f = folder("Downtown", z.folder)
+	local o = z.origin
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { Terrain, TrafficFolder }
+	params.MaxParts = 1
+	local spots = {}
+	for gx = -680, 220, 56 do
+		for gz = -720, 120, 56 do
+			local p = o + V(gx, 0, gz)
+			local dist = (V(p.X, 0, p.Z) - V(tp.X, 0, tp.Z)).Magnitude
+			if dist > 150 and dist < 560 then
+				table.insert(spots, p)
+			end
+		end
+	end
+	-- nearest first, with a little shuffle
+	table.sort(spots, function(a, b)
+		return (a - tp).Magnitude < (b - tp).Magnitude
+	end)
+	local built = 0
+	for _, p in ipairs(spots) do
+		if built >= 16 then
+			break
+		end
+		local w, d = rng:NextNumber(26, 34), rng:NextNumber(26, 34)
+		local free = #workspace:GetPartBoundsInBox(CFrame.new(p + V(0, 160, 0)), V(w + 14, 324, d + 14), params) == 0
+		if free then
+			for _, c in ipairs({ V(0, 0, 0), V(w / 2, 0, d / 2), V(-w / 2, 0, d / 2), V(w / 2, 0, -d / 2), V(-w / 2, 0, -d / 2) }) do
+				local _, mat = groundY(p + c)
+				if mat == nil or mat == M.Water then
+					free = false
+				end
+			end
+		end
+		if free then
+			local H = rng:NextInteger(16, 32) * FLOOR
+			glassTower(f, CFrame.new(p) * CFrame.Angles(0, math.rad(rng:NextInteger(0, 3) * 90), 0), w, d, H, { glass = pick(STYLES.dubai.glassColors), frame = C(220, 220, 225) })
+			built += 1
+		end
+	end
+	print("[WorldBuilder] Dubai downtown towers:", built)
 end
 
 local function buildDubai(z)
@@ -12119,6 +12614,7 @@ local function buildDubai(z)
 	local f = z.folder
 	local tp = o + V(0, 0, -222)
 	WB.burj = megaBurj(f, tp)
+	WB.skyCap = WB.skyCapsule(f, tp, WB.burj.deckY)
 	-- plaza, gardens and a fountain lake around the tower
 	box(f, V(64, 0.3, 62), CFrame.new(tp + V(64, 0.35, 50)), C(40, 120, 150), M.Glass, { Transparency = 0.2, Reflectance = 0.3, CanCollide = false })
 	box(f, V(66, 1.2, 64), CFrame.new(tp + V(64, -0.2, 50)), C(220, 215, 200), M.Limestone)
@@ -12168,6 +12664,7 @@ local function buildDubai(z)
 	waterRect(z, 900, -1500, 1500, 124)
 	waterRect(z, 300, -1500, 900, -900, { "x1" })
 	waterRect(z, 300, -900, 900, 124, { "x1" })
+	WB.downtown(z, tp)
 	-- PALM ISLAND in the sea: trunk, fronds, crescent and a big resort hotel
 	local pc = o + V(900, 0, 0)
 	local function sandStrip(cf, w, l)
@@ -14467,12 +14964,18 @@ end
 local function buildMars(z, f, M0)
 	local rust, rust2, dark = C(178, 92, 56), C(160, 80, 48), C(110, 55, 38)
 	local nc = { CanCollide = false }
-	box(f, V(1000, 8, 1000), CFrame.new(M0 + V(0, -4, 0)), rust, M.Sand)
-	for _, w in ipairs({ { V(1000, 80, 2), V(0, 40, 500) }, { V(1000, 80, 2), V(0, 40, -500) }, { V(2, 80, 1000), V(500, 40, 0) }, { V(2, 80, 1000), V(-500, 40, 0) } }) do
-		box(f, w[1], CFrame.new(M0 + w[2]), rust, SMOOTH, { Transparency = 1, Name = "MarsEdge" })
+	-- a ROUND piece of Mars (not a square slab): the edge curves down in steps like the side of a little planet
+	vcyl(f, 8, 1000, M0 + V(0, -4, 0), rust, M.Sand)
+	vcyl(f, 8, 1030, M0 + V(0, -9, 0), rust2, M.Sand)
+	vcyl(f, 10, 1060, M0 + V(0, -16, 0), C(140, 70, 44), M.Sand)
+	vcyl(f, 14, 1080, M0 + V(0, -27, 0), dark, M.Basalt)
+	for k = 0, 47 do -- an invisible round fence so nobody walks off the edge
+		local a = k / 48 * math.pi * 2
+		local p = M0 + V(math.cos(a) * 497, 40, math.sin(a) * 497)
+		box(f, V(68, 80, 2), CFrame.lookAt(p, M0 + V(0, 40, 0)), rust, SMOOTH, { Transparency = 1, Name = "MarsEdge" })
 	end
 	local function clear(x, zz)
-		return math.abs(x) > 70 or math.abs(zz) > 90
+		return (math.abs(x) > 70 or math.abs(zz) > 90) and (x * x + zz * zz) < 465 * 465
 	end
 	-- dunes (soft, you can walk through them)
 	for _ = 1, 45 do
@@ -14493,7 +14996,7 @@ local function buildMars(z, f, M0)
 		end
 	end
 	-- craters: raised rims of red rock around a darker floor
-	for _, cr in ipairs({ { -260, -180, 40 }, { 300, 260, 28 }, { -320, 280, 22 }, { 180, -120, 18 } }) do
+	for _, cr in ipairs({ { -260, -180, 40 }, { 300, 260, 28 }, { -320, 280, 22 }, { -120, -330, 18 } }) do
 		local c, r = M0 + V(cr[1], 0, cr[2]), cr[3]
 		vcyl(f, 0.3, r * 2, c + V(0, 0.1, 0), rust2:Lerp(C(0, 0, 0), 0.25), M.Sand, nc)
 		for k = 0, 19 do
@@ -14502,8 +15005,8 @@ local function buildMars(z, f, M0)
 		end
 	end
 	-- a giant volcano on the horizon
-	cone(f, M0 + V(260, 0, -330), 300, 150, 14, C(150, 76, 48), C(120, 60, 40))
-	vcyl(f, 2, 40, M0 + V(260, 150, -330), C(70, 35, 25), M.Basalt)
+	cone(f, M0 + V(180, 0, -250), 300, 150, 14, C(150, 76, 48), C(120, 60, 40))
+	vcyl(f, 2, 40, M0 + V(180, 150, -250), C(70, 35, 25), M.Basalt)
 	-- MARS BASE: habitat domes, tunnels, solar panels, antenna, rover, rocket
 	local white, metal = C(235, 235, 235), C(170, 172, 178)
 	local domes = { V(-36, 0, -10), V(0, 0, -30), V(36, 0, -10) }
@@ -14558,10 +15061,19 @@ local function buildMars(z, f, M0)
 	planetKiosk(f, M0 + V(-14, 2.5, 62), "Fly back to the Moon 🌙", "Rocket", "moon", C(190, 200, 255))
 	planetKiosk(f, M0 + V(14, 2.5, 62), "Fly to Jupiter 🪐", "Cloud station", "jupiter", C(255, 200, 140))
 	shipKiosk(f, M0 + V(0, 0, 66))
+	-- 🚁 MARS COPTER: only on Mars, a little helicopter to fly over the dunes and the volcano
+	local ck = box(f, V(6, 5, 3), CFrame.new(M0 + V(50, 2.5, 52)), C(60, 40, 35), M.Metal)
+	box(f, V(5, 1.2, 0.3), CFrame.new(M0 + V(50, 4.7, 50.4)), C(255, 150, 60), M.Neon)
+	label(ck, "🚁 MARS COPTER — fly over Mars!", 5, C(255, 190, 140), 16, 2.5)
+	prompt(ck, "Fly the Mars Copter 🚁", "Free", "marsCopter", nil, 0.3)
+	box(f, V(18, 0.3, 18), CFrame.new(M0 + V(74, 0.15, 74)), C(90, 90, 95), M.DiamondPlate)
+	box(f, V(12, 0.32, 1.2), CFrame.new(M0 + V(74, 0.2, 74)), C(255, 255, 255), SMOOTH, { CanCollide = false })
+	box(f, V(1.2, 0.32, 12), CFrame.new(M0 + V(74, 0.2, 74)), C(255, 255, 255), SMOOTH, { CanCollide = false })
+	WB.copterSpot = CFrame.lookAt(M0 + V(74, 0.5, 74), M0 + V(74, 0.5, 0))
 	local guide = WB.npc(f, "Astronaut Kai", CFrame.new(M0 + V(-26, 0, 50)) * CFrame.Angles(0, math.rad(180), 0), {
 		shirt = Color3.new(1, 1, 1), pants = Color3.new(1, 1, 1), skin = Color3.new(1, 1, 1),
 	})
-	label(guide.PrimaryPart, "🔴 Welcome to MARS!\nThe red planet — its dust is rusty iron.\nGravity is only 38% of Earth's: jump high!", 6.5, C(255, 190, 150), 24, 4.5)
+	label(guide.PrimaryPart, "🔴 Welcome to MARS!\nGravity is only 38% of Earth's: jump high!\nWatch the dust devils — and fly the Mars Copter 🚁", 6.5, C(255, 190, 150), 24, 4.5)
 	WB.planets.mars = { spawn = CFrame.lookAt(M0 + V(0, 5, 48), M0 + V(0, 5, 0)), center = M0, name = "Mars", emoji = "🔴" }
 end
 
@@ -14823,6 +15335,43 @@ local function lander(parent, p)
 	return m
 end
 
+-- Mars Copter (made-up design): small open cockpit pod on four legs, two big stacked rotors on a mast
+function WB.buildCopter(cf)
+	local m = Instance.new("Model")
+	m.Name = "Mars Copter"
+	local root = box(m, V(6, 1, 6), cf * CFrame.new(0, 1.2, 0), C(180, 180, 185), SMOOTH, { Name = "Root", Transparency = 1, CustomPhysicalProperties = PhysicalProperties.new(0.7, 0, 0, 100, 1) })
+	m.PrimaryPart = root
+	local grey, gold, dark = C(170, 172, 178), C(210, 165, 50), C(40, 40, 45)
+	box(m, V(6, 0.6, 7), cf * CFrame.new(0, 1.6, 0), grey, M.Metal)
+	box(m, V(6.2, 2.4, 0.4), cf * CFrame.new(0, 3, -3.4), gold, M.Foil)
+	box(m, V(0.4, 2.4, 7), cf * CFrame.new(-3, 3, 0), gold, M.Foil)
+	box(m, V(0.4, 2.4, 7), cf * CFrame.new(3, 3, 0), gold, M.Foil)
+	box(m, V(5.4, 2.6, 0.3), cf * CFrame.new(0, 5.4, -3.2) * CFrame.Angles(math.rad(-20), 0, 0), C(160, 200, 230), M.Glass, { Transparency = 0.4 })
+	for _, d in ipairs({ { -2.6, -2.6 }, { 2.6, -2.6 }, { -2.6, 2.6 }, { 2.6, 2.6 } }) do
+		box(m, V(0.4, 3, 0.4), cf * CFrame.new(d[1] * 1.15, 0.9, d[2] * 1.15) * CFrame.Angles(math.rad(d[2] * 6), 0, math.rad(-d[1] * 6)), dark, M.Metal)
+		box(m, V(1.4, 0.3, 1.4), cf * CFrame.new(d[1] * 1.3, 0.15, d[2] * 1.3), dark, M.Metal)
+	end
+	local mast = box(m, V(9, 0.6, 0.6), cf * CFrame.new(2.6, 7, 2.6) * CFrame.Angles(0, 0, math.rad(90)), grey, M.Metal)
+	mast.Shape = Enum.PartType.Cylinder
+	for k, y in ipairs({ 10, 11.4 }) do
+		local disc = box(m, V(0.2, 17, 17), cf * CFrame.new(2.6, y, 2.6) * CFrame.Angles(0, 0, math.rad(90)), dark, SMOOTH, { Transparency = 0.6, Name = "Rotor" .. k })
+		disc.Shape = Enum.PartType.Cylinder
+		for _, r in ipairs({ 0, 90 }) do
+			box(m, V(16, 0.25, 0.9), cf * CFrame.new(2.6, y + 0.15, 2.6) * CFrame.Angles(0, math.rad(r + k * 45), 0), C(220, 220, 225), M.Metal)
+		end
+	end
+	box(m, V(3, 0.2, 2), cf * CFrame.new(2.6, 12.4, 2.6), C(25, 40, 90), M.Glass) -- solar panel on top
+	local seat = Instance.new("VehicleSeat")
+	seat.Name = "DriverSeat"
+	seat.Size = V(2, 0.6, 2)
+	seat.CFrame = cf * CFrame.new(-0.8, 2.2, 0.8)
+	seat.Anchored = true
+	seat.Transparency = 1
+	seat.HeadsUpDisplay = false
+	seat.Parent = m
+	return m
+end
+
 -- moon buggy: open frame, two seats, big mesh wheels, antenna dish
 function WB.buildBuggy(cf)
 	local m = Instance.new("Model")
@@ -14863,10 +15412,18 @@ function WB.buildBuggy(cf)
 end
 
 local function buildMoon(z)
-	baseZone(z, M.Slate, 900)
+	baseZone(z, M.Slate, 2)
 	local o = z.origin
 	local f = z.folder
-	fillRect(z, -450, -450, 450, 450, M.Slate, 30)
+	-- a ROUND piece of the Moon (not a square): grey rock whose edge curves down in steps
+	Terrain:FillCylinder(CFrame.new(o + V(0, -15, 0)), 30, 450, M.Slate)
+	Terrain:FillCylinder(CFrame.new(o + V(0, -26, 0)), 14, 472, M.Slate)
+	Terrain:FillCylinder(CFrame.new(o + V(0, -38, 0)), 14, 488, M.Basalt)
+	for k = 0, 47 do -- an invisible round fence at the edge
+		local a = k / 48 * math.pi * 2
+		local p = o + V(math.cos(a) * 455, 40, math.sin(a) * 455)
+		box(f, V(62, 80, 2), CFrame.lookAt(p, o + V(0, 40, 0)), C(150, 149, 146), SMOOTH, { Transparency = 1, Name = "MoonEdge" })
+	end
 	pcall(function()
 		Terrain:SetMaterialColor(M.Slate, C(150, 149, 146))
 		Terrain:SetMaterialColor(M.Basalt, C(118, 117, 114))
@@ -14875,8 +15432,9 @@ local function buildMoon(z)
 	local craters = { { -210, -250, 42 }, { 260, -200, 30 }, { -300, 120, 26 }, { 300, 220, 34 } }
 	for _ = 1, 26 do
 		local x, zz = rng:NextNumber(-400, 400), rng:NextNumber(-400, 400)
-		if math.abs(x) > 150 or math.abs(zz) > 190 then
-			table.insert(craters, { x, zz, rng:NextNumber(6, 22) })
+		local r = rng:NextNumber(6, 22)
+		if (math.abs(x) > 150 or math.abs(zz) > 190) and math.sqrt(x * x + zz * zz) + r * 1.8 < 430 then
+			table.insert(craters, { x, zz, r })
 		end
 	end
 	for i, cr in ipairs(craters) do
@@ -14901,7 +15459,7 @@ local function buildMoon(z)
 	-- small rocks everywhere
 	for _ = 1, 140 do
 		local p = o + V(rng:NextNumber(-420, 420), 0.1, rng:NextNumber(-420, 420))
-		if math.abs(p.X - o.X) > 30 or math.abs(p.Z - o.Z) > 100 then
+		if (math.abs(p.X - o.X) > 30 or math.abs(p.Z - o.Z) > 100) and (p - o).Magnitude < 435 then
 			local s = rng:NextNumber(0.4, 1.6)
 			box(f, V(s, s * 0.6, s * 1.2), CFrame.new(p) * CFrame.Angles(0, rng:NextNumber(0, 6), rng:NextNumber(-0.3, 0.3)), C(130, 128, 124), M.Basalt)
 		end
@@ -19726,6 +20284,7 @@ local MapView = require(script.Parent:WaitForChild("MapView"))
 local Scenery = require(script.Parent:WaitForChild("Scenery"))
 local Wrestling = require(script.Parent:WaitForChild("Wrestling"))
 local JupiterFX = require(script.Parent:WaitForChild("JupiterFX"))
+local SkyCapsule = require(script.Parent:WaitForChild("SkyCapsule"))
 Scenery.init()
 
 local state = { cash = 0, followers = 0, subs = 0, cars = {}, autographs = {}, channel = "", zone = "home", totalViews = 0, videos = 0 }
@@ -20092,6 +20651,25 @@ renderers.travel = function()
 			end, 44)
 		end
 	end
+	-- 🏠 home city: where you start when you join
+	local homeId = state.homeCity or "home"
+	local homeName = "Sunny City"
+	for _, z in ipairs(catalog.zones) do
+		if z.id == homeId then
+			homeName = z.emoji .. " " .. z.name
+		end
+	end
+	T("🏠 Your home city: <b>" .. homeName .. "</b> — you start here when you join.", 14, Color3.fromRGB(170, 240, 190))
+	if state.zone ~= "space" and state.zone ~= homeId then
+		B("🏠 Make the city I'm in my home city", Color3.fromRGB(40, 150, 90), function()
+			Action:FireServer("setHome", state.zone)
+			task.delay(0.5, function()
+				if phone.Visible and currentApp == "travel" then
+					render()
+				end
+			end)
+		end, 44)
+	end
 	for _, z in ipairs(catalog.zones) do
 		if z.id ~= state.zone then
 			local price
@@ -20135,7 +20713,7 @@ renderers.space = function()
 		{ "moon", "🌙 The Moon", "Moon base, buggy, craters and moon rocks", Color3.fromRGB(110, 110, 140) },
 		{ "mars", "🔴 Mars", "Red dunes, a giant volcano and Mars Base", Color3.fromRGB(190, 80, 45) },
 		{ "jupiter", "🪐 Jupiter", "Floating station above the giant storms", Color3.fromRGB(200, 140, 80) },
-		{ "earth", "🌍 Back to Earth", "Land in Sunny City", Color3.fromRGB(40, 120, 200) },
+		{ "earth", "🌍 Back to Earth", "Land in your home city", Color3.fromRGB(40, 120, 200) },
 	}
 	for _, dst in ipairs(dests) do
 		if dst[1] ~= here and not (dst[1] == "earth" and state.zone ~= "space") then
@@ -21205,6 +21783,19 @@ RunService.Heartbeat:Connect(function(dt)
 		elseif UIS:IsKeyDown(Enum.KeyCode.Q) or holdDown or padDown(Enum.KeyCode.ButtonL1) then
 			vert = -1
 		end
+		if seat:GetAttribute("Heli") then
+			-- 🚁 helicopter: goes straight up and down, no runway needed
+			jet = nil
+			jetHint.Text = "🚁 E / R1 up · Q / L1 down · W / S forward & back · A / D turn"
+			jetHint.Visible = true
+			lv.VectorVelocity = flat * speed + Vector3.new(0, vert * 26, 0)
+			local cf = root.CFrame
+			local pitchT = -math.rad(10) * math.clamp(speed / maxS, -1, 1) -- nose dips when flying forward
+			local bankT = steer * math.rad(12)
+			local curPitch = math.asin(math.clamp(cf.LookVector.Y, -1, 1))
+			local curBank = math.asin(math.clamp(-cf.RightVector.Y, -1, 1))
+			tilt = cf.RightVector * (pitchT - curPitch) * 3 + cf.LookVector * (bankT - curBank) * 3
+		else
 		local model = seat.Parent
 		jetParams.FilterDescendantsInstances = { char, model }
 		local hit = workspace:Raycast(root.Position, Vector3.new(0, -800, 0), jetParams)
@@ -21257,10 +21848,11 @@ RunService.Heartbeat:Connect(function(dt)
 		local curPitch = math.asin(math.clamp(cf.LookVector.Y, -1, 1))
 		local curBank = math.asin(math.clamp(-cf.RightVector.Y, -1, 1))
 		tilt = cf.RightVector * (pitchT - curPitch) * 3 + cf.LookVector * (bankT - curBank) * 3
+		end
 	else
 		lv.PlaneVelocity = Vector2.new(flat.X * speed, flat.Z * speed)
 	end
-	local turnFactor = math.clamp(speed / 15, -1, 1)
+	local turnFactor = seat:GetAttribute("Heli") and 1 or math.clamp(speed / 15, -1, 1) -- (a helicopter can turn on the spot)
 	av.AngularVelocity = Vector3.new(0, -steer * (flying and 1.1 or 1.8) * turnFactor, 0) + tilt
 	speedL.Text = math.floor(math.abs(speed) * 1.6) .. " km/h"
 end)
@@ -21363,6 +21955,17 @@ local function applyZone()
 	atmo = atmo or Lighting:FindFirstChildOfClass("Atmosphere")
 	local clouds = workspace.Terrain:FindFirstChildOfClass("Clouds")
 	local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+	-- the sky: Earth's Moon only shows on Earth; from Mars the Sun looks smaller, from Jupiter it's a tiny far-away dot
+	local sky = Lighting:FindFirstChildOfClass("Sky")
+	if not sky then
+		sky = Instance.new("Sky")
+		sky.Parent = Lighting
+	end
+	local pl = z == "space" and (player:GetAttribute("Planet") or "moon") or nil
+	sky.CelestialBodiesShown = true
+	sky.MoonAngularSize = pl and 0 or 11
+	sky.SunAngularSize = pl == "jupiter" and 4 or (pl == "mars" and 14 or 21)
+	sky.StarCount = pl and 5000 or 3000
 	if z == "space" and player:GetAttribute("Planet") == "mars" then
 		-- Mars: daylight through a dusty butterscotch sky, 38% of Earth's gravity
 		workspace.Gravity = 75
@@ -22349,6 +22952,14 @@ ToClient.OnClientEvent:Connect(function(kind, a, b, c)
 	elseif kind == "stormDive" then
 		closePhone()
 		task.spawn(JupiterFX.dive)
+	elseif kind == "capsuleMenu" then
+		closePhone()
+		SkyCapsule.menu(a)
+	elseif kind == "capsuleRide" then
+		closePhone()
+		task.spawn(SkyCapsule.ride, a)
+	elseif kind == "capsuleShow" then
+		SkyCapsule.show(a)
 	elseif kind == "pilotJob" then
 		pilotJob(a)
 	elseif kind == "trainJob" then
@@ -22444,6 +23055,7 @@ Camels.init(gui, Action)
 DubaiGames.init(gui, Action)
 CityLife.init(gui, inAmazon)
 JupiterFX.init(gui)
+SkyCapsule.init(gui, Action)
 MapView.init(gui, Action, function()
 	return catalog
 end)
@@ -23253,7 +23865,8 @@ function Football.play(parentGui, onDone)
 end
 
 return Football
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">JupiterFX</string><ProtectedString name="Source"><![CDATA[-- 🪐 JUPITER: lightning in the clouds, thunder, the spinning Great Red Spot, glowing auroras,
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">JupiterFX</string><ProtectedString name="Source"><![CDATA[-- 🔴 MARS: dust devils wandering over the dunes and big dust storms (see the bottom of this file).
+-- 🪐 JUPITER: lightning in the clouds, thunder, the spinning Great Red Spot, glowing auroras,
 -- spooky things happening on the floating station, and the STORM DIVE capsule ride.
 -- Everything here runs only on your own screen.
 local Players = game:GetService("Players")
@@ -23740,10 +24353,148 @@ function JFX.dive()
 end
 
 ------------------------------------------------------------------
--- ambience while you're at Jupiter
+-- 🔴 MARS: dust devils and dust storms (both really happen on Mars)
+------------------------------------------------------------------
+local function onMars()
+	return player:GetAttribute("Zone") == "space" and player:GetAttribute("Planet") == "mars"
+end
+local DUST = "rbxasset://textures/particles/smoke_main.dds"
+local devils = {}
+local storming = false
+
+local function dustEmitter(parent, rate)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = DUST
+	e.Color = ColorSequence.new(C(200, 124, 82), C(150, 84, 54))
+	e.LightEmission = 0
+	e.Rate = rate
+	e.Parent = parent
+	return e
+end
+
+local function makeDevil(at)
+	local p = fx(V(7, 2, 7), at, C(255, 255, 255), Enum.Material.SmoothPlastic, 1)
+	local e = dustEmitter(p, 45)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.5), NumberSequenceKeypoint.new(1, 13) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(0.7, 0.6), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(3, 4.5)
+	e.Speed = NumberRange.new(10, 16)
+	e.SpreadAngle = Vector2.new(10, 10)
+	e.Acceleration = V(0, 3, 0)
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(150, 300)
+	e.EmissionDirection = Enum.NormalId.Top
+	return { part = p, pos = at, target = at }
+end
+
+local function marsStep(dt)
+	local c = workspace:GetAttribute("MarsCenter")
+	if not onMars() or typeof(c) ~= "Vector3" then
+		for _, d in ipairs(devils) do
+			d.part:Destroy()
+		end
+		table.clear(devils)
+		return
+	end
+	local function spot()
+		local a, r = math.random() * math.pi * 2, 90 + math.random() * 330
+		return c + V(math.cos(a) * r, 1, math.sin(a) * r)
+	end
+	while #devils < 3 do
+		table.insert(devils, makeDevil(spot()))
+	end
+	for _, d in ipairs(devils) do
+		local to = d.target - d.pos
+		if to.Magnitude < 4 then
+			d.target = spot()
+		else
+			d.pos = d.pos + to.Unit * math.min(to.Magnitude, 9 * dt) + V(math.random() - 0.5, 0, math.random() - 0.5) * dt * 6
+			d.part.Position = d.pos
+		end
+	end
+end
+
+local function dustStorm()
+	if storming then
+		return
+	end
+	storming = true
+	toast("🌪️ A MARTIAN DUST STORM is rolling in! On Mars some dust storms cover the whole planet for weeks.", C(255, 170, 120), 8)
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	local cam = workspace.CurrentCamera
+	local cloud = fx(V(160, 50, 160), cam.CFrame.Position, C(255, 255, 255), Enum.Material.SmoothPlastic, 1)
+	local e = dustEmitter(cloud, 0)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 6), NumberSequenceKeypoint.new(1, 18) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(1.5, 2.5)
+	e.Speed = NumberRange.new(45, 70)
+	e.EmissionDirection = Enum.NormalId.Left
+	e.SpreadAngle = Vector2.new(8, 8)
+	e.Rotation = NumberRange.new(0, 360)
+	local wind = sfx(WIND, 0.05, 0.45, true)
+	local tweens = {}
+	local function go(t, dens, haze, col)
+		for _, tw in ipairs(tweens) do
+			tw:Cancel()
+		end
+		table.clear(tweens)
+		if atmo then
+			local tw = TweenService:Create(atmo, TweenInfo.new(t), { Density = dens, Haze = haze, Color = col })
+			tw:Play()
+			table.insert(tweens, tw)
+		end
+		local tw2 = TweenService:Create(wind, TweenInfo.new(t), { Volume = dens > 0.5 and 0.6 or 0.05 })
+		tw2:Play()
+		table.insert(tweens, tw2)
+	end
+	local saved = atmo and { atmo.Density, atmo.Haze, atmo.Color }
+	go(5, 0.78, 3.6, C(176, 100, 62))
+	local t0 = os.clock()
+	while os.clock() - t0 < 32 and onMars() do
+		local k = os.clock() - t0
+		e.Rate = (k < 26) and math.min(k * 30, 160) or math.max(0, 160 - (k - 26) * 40)
+		cloud.Position = workspace.CurrentCamera.CFrame.Position + V(60, 0, 0)
+		if k > 24 and saved and not e:GetAttribute("Clearing") then
+			e:SetAttribute("Clearing", true)
+			go(6, saved[1], saved[2], saved[3])
+		end
+		task.wait(0.05)
+	end
+	for _, tw in ipairs(tweens) do
+		tw:Cancel() -- (if you flew away mid-storm, the new place's sky is set by ClientMain)
+	end
+	if onMars() and atmo and saved then
+		atmo.Density, atmo.Haze, atmo.Color = saved[1], saved[2], saved[3]
+		toast("🌤️ The dust storm has passed.", C(255, 210, 170), 4)
+	end
+	wind:Destroy()
+	cloud:Destroy()
+	storming = false
+end
+
+------------------------------------------------------------------
+-- ambience while you're at Jupiter (and Mars)
 ------------------------------------------------------------------
 function JFX.init(screenGui)
 	gui = screenGui
+	RunService.Heartbeat:Connect(function(dt)
+		pcall(marsStep, math.min(dt, 0.1))
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(80 + math.random() * 70)
+			if onMars() then
+				pcall(dustStorm)
+			end
+		end
+	end)
+	player:GetAttributeChangedSignal("Planet"):Connect(function()
+		task.delay(2.5, function()
+			if onMars() then
+				toast("🔴 You're on MARS! Low gravity, rusty red dust and dust devils swirling over the dunes. Fly the 🚁 Mars Copter from the landing pad!", C(255, 190, 150), 9)
+			end
+		end)
+	end)
 	local windLoop = nil
 	local function arrive()
 		if onJupiter() then
@@ -25987,7 +26738,443 @@ function Scenery.init()
 end
 
 return Scenery
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000019"><Properties><string name="Name">WaterSports</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000019"><Properties><string name="Name">SkyCapsule</string><ProtectedString name="Source"><![CDATA[-- SKY CAPSULE (Burj Sky Tower, Dubai): the round glass lift on the OUTSIDE of the tower.
+-- * floor picker when you press the landing button
+-- * the ride: the capsule (and you inside it) glides up the tower while a panel shows the
+--   floor, the height, the speed and what you're passing. Turn the camera to enjoy the view!
+-- * when nobody is riding, the capsule travels up and down by itself so the tower looks alive.
+-- Everything here moves only on your own screen (the server just checks the ride is allowed).
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local SoundService = game:GetService("SoundService")
+local GuiService = game:GetService("GuiService")
+local UIS = game:GetService("UserInputService")
+local CollectionService = game:GetService("CollectionService")
+
+local player = Players.LocalPlayer
+local V, C = Vector3.new, Color3.fromRGB
+local FONT = Enum.Font.GothamBold
+local GOLD = C(212, 175, 55)
+local PING = "rbxasset://sounds/electronicpingshort.wav"
+
+local SC = {}
+local gui, Action = nil, nil
+local riding = false
+local token = 0 -- bumped to cancel a capsule move in progress
+local pending = nil -- a trip another player is taking (so we show the capsule moving)
+local menuFrame = nil
+
+local FACTS = {
+	"🏙️ The real tower is 828 m tall and has 163 floors",
+	"🔭 On a clear day you can see about 80 km from the top",
+	"🌅 It's so tall you can watch the sunset from the ground, ride up… and watch it AGAIN from the top!",
+	"🌬️ The very top sways a little in strong winds — that's normal for supertall towers",
+	"🏜️ Look out for the desert on one side and the sea on the other",
+	"🌡️ It is a few degrees cooler at the top than down on the street",
+}
+
+local function inDubai()
+	return player:GetAttribute("Zone") == "dubai"
+end
+
+local function getCap()
+	local t = CollectionService:GetTagged("SkyCapsule")
+	return t[1]
+end
+
+-- smooth trip: speed up, cruise, slow down. calls onStep(prevCF, newCF, speed) every frame
+local function travel(cap, toY, vmax, acc, onStep)
+	local my = token
+	local y0attr = cap:GetAttribute("Y0") or 0
+	local start = cap:GetPivot()
+	local target = y0attr + toY
+	local d = math.abs(target - start.Y)
+	if d < 0.05 then
+		return true
+	end
+	local sgn = target > start.Y and 1 or -1
+	local tA, tc = vmax / acc, 0
+	if d < vmax * vmax / acc then
+		tA = math.sqrt(d / acc)
+	else
+		tc = (d - vmax * vmax / acc) / vmax
+	end
+	local vp = acc * tA
+	local T = 2 * tA + tc
+	local t0 = os.clock()
+	while true do
+		local t = math.min(os.clock() - t0, T)
+		local s, v
+		if t < tA then
+			s, v = 0.5 * acc * t * t, acc * t
+		elseif t < tA + tc then
+			s, v = 0.5 * acc * tA * tA + vp * (t - tA), vp
+		else
+			local r = T - t
+			s, v = d - 0.5 * acc * r * r, acc * r
+		end
+		local prev = cap:GetPivot()
+		local cf = start + V(0, sgn * s, 0)
+		cap:PivotTo(cf)
+		if onStep then
+			onStep(prev, cf, sgn * v)
+		end
+		if t >= T then
+			return true
+		end
+		RunService.RenderStepped:Wait()
+		if token ~= my then
+			return false
+		end
+	end
+end
+
+local function sfx(id, vol, speed)
+	local s = Instance.new("Sound")
+	s.SoundId = id
+	s.Volume = vol
+	s.PlaybackSpeed = speed or 1
+	s.Parent = SoundService
+	s:Play()
+	task.delay(4, function()
+		s:Destroy()
+	end)
+end
+
+local function corner(p, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r or 12)
+	c.Parent = p
+end
+
+local function newLabel(parent, size, pos, text, ts, col)
+	local l = Instance.new("TextLabel")
+	l.Size = size
+	l.Position = pos
+	l.BackgroundTransparency = 1
+	l.Font = FONT
+	l.TextSize = ts
+	l.TextColor3 = col or Color3.new(1, 1, 1)
+	l.TextWrapped = true
+	l.Text = text
+	l.Parent = parent
+	return l
+end
+
+------------------------------------------------------------------
+-- Floor picker
+------------------------------------------------------------------
+local function closeMenu()
+	if menuFrame then
+		menuFrame:Destroy()
+		menuFrame = nil
+	end
+	if GuiService.SelectedObject then
+		GuiService.SelectedObject = nil
+	end
+end
+
+function SC.menu(info)
+	if not gui or riding or type(info) ~= "table" or type(info.stops) ~= "table" then
+		return
+	end
+	closeMenu()
+	local n = #info.stops
+	local f = Instance.new("Frame")
+	f.Name = "SkyCapsuleMenu"
+	f.AnchorPoint = Vector2.new(0.5, 0.5)
+	f.Position = UDim2.fromScale(0.5, 0.5)
+	f.Size = UDim2.fromOffset(380, 96 + n * 46)
+	f.BackgroundColor3 = C(18, 18, 22)
+	f.BackgroundTransparency = 0.08
+	f.ZIndex = 20
+	f.Parent = gui
+	corner(f, 16)
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = GOLD
+	stroke.Thickness = 2
+	stroke.Parent = f
+	local title = newLabel(f, UDim2.new(1, -20, 0, 34), UDim2.fromOffset(10, 8), "🚡 SKY CAPSULE — pick a floor", 22, GOLD)
+	title.ZIndex = 21
+	local sub = newLabel(f, UDim2.new(1, -20, 0, 20), UDim2.fromOffset(10, 40), "Glass lift up the outside of the tower", 14, C(200, 200, 210))
+	sub.ZIndex = 21
+	local first
+	-- top floor first, like a real lift panel
+	for k = n, 1, -1 do
+		local st = info.stops[k]
+		local row = n - k
+		local b = Instance.new("TextButton")
+		b.Size = UDim2.new(1, -24, 0, 40)
+		b.Position = UDim2.fromOffset(12, 66 + row * 46)
+		b.Font = FONT
+		b.TextSize = 16
+		b.TextXAlignment = Enum.TextXAlignment.Left
+		b.ZIndex = 21
+		b.AutoButtonColor = true
+		local here = k == info.from
+		b.BackgroundColor3 = here and C(60, 60, 66) or C(40, 34, 20)
+		b.TextColor3 = here and C(150, 150, 160) or Color3.new(1, 1, 1)
+		local tag = st.short == "G" and "  G  " or (" " .. st.short .. " ")
+		b.Text = "  [" .. tag .. "]  " .. st.name .. (st.m > 0 and ("  ·  " .. st.m .. " m") or "") .. (here and "   (you are here)" or "")
+		b.Parent = f
+		corner(b, 10)
+		if not here then
+			first = first or b
+			b.Activated:Connect(function()
+				closeMenu()
+				Action:FireServer("skyCapsuleRide", info.from, k)
+			end)
+		end
+	end
+	local close = Instance.new("TextButton")
+	close.Size = UDim2.fromOffset(34, 34)
+	close.Position = UDim2.new(1, -42, 0, 8)
+	close.BackgroundColor3 = C(150, 40, 40)
+	close.Text = "✕"
+	close.Font = FONT
+	close.TextSize = 18
+	close.TextColor3 = Color3.new(1, 1, 1)
+	close.ZIndex = 22
+	close.Parent = f
+	corner(close, 17)
+	close.Activated:Connect(closeMenu)
+	menuFrame = f
+	if UIS.GamepadEnabled and first then
+		GuiService.SelectedObject = first
+	end
+	-- close it if you walk away
+	task.spawn(function()
+		local char = player.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local p0 = hrp and hrp.Position
+		while menuFrame == f do
+			task.wait(0.3)
+			hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if not hrp or not p0 or (hrp.Position - p0).Magnitude > 25 then
+				if menuFrame == f then
+					closeMenu()
+				end
+			end
+		end
+	end)
+end
+
+------------------------------------------------------------------
+-- The ride
+------------------------------------------------------------------
+local function interp(stops, y, key)
+	if y <= stops[1].y then
+		return stops[1][key]
+	end
+	for i = 1, #stops - 1 do
+		local a, b = stops[i], stops[i + 1]
+		if y <= b.y then
+			local k = (y - a.y) / math.max(0.01, b.y - a.y)
+			return a[key] + (b[key] - a[key]) * k
+		end
+	end
+	return stops[#stops][key]
+end
+
+local function passing(fl)
+	if fl < 1 then
+		return "🚶 Ground level"
+	elseif fl <= 8 then
+		return "🏨 Hotel · floors 1–8"
+	elseif fl <= 16 then
+		return "🛋️ Residences · floors 9–16"
+	elseif fl <= 18 then
+		return "🔧 Machine floors"
+	elseif fl >= 38 and fl <= 39 then
+		return "🏨 Hotel suites · floors 38–39"
+	elseif fl >= 75 and fl <= 77 then
+		return "🏊 Sky Pool · floor 76"
+	elseif fl <= 108 then
+		return "🏢 Apartments · floors 19–108"
+	elseif fl <= 111 then
+		return "🔧 Machine floors"
+	elseif fl >= 121 and fl <= 122 then
+		return "🍽️ Cloud 122 Restaurant"
+	elseif fl >= 123 and fl <= 125 then
+		return "🔭 Sky Deck · floors 124–125"
+	elseif fl >= 147 and fl <= 148 then
+		return "🔭 Sky Deck · level 148"
+	elseif fl <= 151 then
+		return "💼 Offices · floors 112–151"
+	else
+		return "🍹 Sky Lounge · floors 152–154"
+	end
+end
+
+local function buildHud(destName)
+	local f = Instance.new("Frame")
+	f.Name = "SkyCapsuleHud"
+	f.AnchorPoint = Vector2.new(0.5, 0)
+	f.Position = UDim2.new(0.5, 0, 0, 70)
+	f.Size = UDim2.fromOffset(340, 150)
+	f.BackgroundColor3 = C(12, 12, 16)
+	f.BackgroundTransparency = 0.25
+	f.ZIndex = 15
+	f.Parent = gui
+	corner(f, 16)
+	local st = Instance.new("UIStroke")
+	st.Color = GOLD
+	st.Thickness = 1.5
+	st.Parent = f
+	local h = {}
+	h.frame = f
+	h.dest = newLabel(f, UDim2.new(1, -16, 0, 20), UDim2.fromOffset(8, 6), "→ " .. destName, 15, GOLD)
+	h.floor = newLabel(f, UDim2.new(0.5, 0, 0, 56), UDim2.fromOffset(0, 26), "G", 52, C(255, 110, 70))
+	h.height = newLabel(f, UDim2.new(0.5, -8, 0, 26), UDim2.new(0.5, 0, 0, 30), "0 m", 24, Color3.new(1, 1, 1))
+	h.speed = newLabel(f, UDim2.new(0.5, -8, 0, 22), UDim2.new(0.5, 0, 0, 56), "0 km/h", 17, C(160, 220, 255))
+	h.pass = newLabel(f, UDim2.new(1, -16, 0, 22), UDim2.fromOffset(8, 86), "", 16, Color3.new(1, 1, 1))
+	h.fact = newLabel(f, UDim2.new(1, -16, 0, 36), UDim2.fromOffset(8, 110), "👀 Turn the camera to enjoy the view!", 13, C(200, 200, 210))
+	for _, l in ipairs({ h.dest, h.floor, h.height, h.speed, h.pass, h.fact }) do
+		l.ZIndex = 16
+	end
+	return h
+end
+
+function SC.ride(info)
+	if riding or type(info) ~= "table" or typeof(info.model) ~= "Instance" or type(info.stops) ~= "table" then
+		return
+	end
+	local cap = info.model
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not (hrp and hum and cap.PrimaryPart) then
+		return
+	end
+	riding = true
+	token += 1
+	closeMenu()
+	local stops = info.stops
+	local destName = (stops[info.to] and stops[info.to].name) or "Next stop"
+	local hud = buildHud(destName)
+	local stand = (hum.RigType == Enum.HumanoidRigType.R15) and (hum.HipHeight + hrp.Size.Y / 2 + 0.05) or 3
+
+	-- 1) call the capsule to your landing (fast, while you wait at the door)
+	hud.pass.Text = "🚡 Capsule on its way…"
+	local y0attr = cap:GetAttribute("Y0") or 0
+	if math.abs(cap:GetPivot().Y - (y0attr + info.fromY)) > 0.1 then
+		travel(cap, info.fromY, 140, 90)
+	end
+
+	-- 2) step in, doors close
+	local function standCF(capCF)
+		return capCF * CFrame.new(0, stand, 1.6) * CFrame.Angles(0, math.pi, 0) -- facing out of the glass
+	end
+	if hrp.Parent then
+		hrp.AssemblyLinearVelocity = Vector3.zero
+		char:PivotTo(standCF(cap:GetPivot()))
+	end
+	hud.pass.Text = "🚪 Doors closing…"
+	sfx(PING, 0.5, 1.2)
+	task.wait(1.1)
+
+	-- 3) the ride: carry you with the capsule (you can turn around inside it)
+	local factIdx = math.random(#FACTS)
+	local nextFact = os.clock() + 3
+	local dir = info.toY > info.fromY and "▲" or "▼"
+	local ok = travel(cap, info.toY, 40, 18, function(prev, cf, v)
+		if not hrp.Parent then
+			return
+		end
+		local rel = prev:ToObjectSpace(hrp.CFrame)
+		local x, z = rel.Position.X, rel.Position.Z
+		local r = math.sqrt(x * x + z * z)
+		if r > 3.4 then
+			x, z = x / r * 3.4, z / r * 3.4
+		end
+		local _, yaw = rel:ToEulerAnglesYXZ()
+		hrp.CFrame = cf * CFrame.new(x, stand, z) * CFrame.Angles(0, yaw, 0)
+		hrp.AssemblyLinearVelocity = Vector3.zero
+		local y = cf.Y - y0attr
+		local fl = math.floor(interp(stops, y, "floor") + 0.5)
+		hud.floor.Text = fl < 1 and "G" or tostring(fl)
+		hud.height.Text = "≈ " .. math.floor(interp(stops, y, "m") + 0.5) .. " m"
+		hud.speed.Text = dir .. " " .. math.floor(math.abs(v) * 3.6 + 0.5) .. " km/h"
+		hud.pass.Text = passing(fl)
+		if os.clock() > nextFact then
+			nextFact = os.clock() + 4.5
+			factIdx = factIdx % #FACTS + 1
+			hud.fact.Text = FACTS[factIdx]
+		end
+	end)
+
+	-- 4) ding! doors open, step out onto the floor
+	if ok then
+		hud.speed.Text = "■ 0 km/h"
+		hud.pass.Text = "🔔 " .. destName
+		sfx(PING, 0.7, 1)
+		task.wait(0.9)
+		if hrp.Parent and typeof(info.arrive) == "CFrame" then
+			hrp.AssemblyLinearVelocity = Vector3.zero
+			char:PivotTo(info.arrive)
+		end
+	end
+	Action:FireServer("skyCapsuleDone")
+	TweenService:Create(hud.frame, TweenInfo.new(0.4), { BackgroundTransparency = 1 }):Play()
+	task.wait(0.4)
+	hud.frame:Destroy()
+	riding = false
+end
+
+-- someone else is riding: show the capsule doing the same trip on our screen
+function SC.show(info)
+	if type(info) == "table" and type(info.fromY) == "number" and type(info.toY) == "number" then
+		pending = info
+		if not riding then
+			token += 1 -- stop any idle trip so this one starts now
+		end
+	end
+end
+
+function SC.init(g, act)
+	gui, Action = g, act
+	-- idle: when nobody is riding, the capsule goes up and down the tower now and then
+	task.spawn(function()
+		local lastIdle = os.clock()
+		while true do
+			task.wait(0.5)
+			if not riding and inDubai() then
+				local cap = getCap()
+				if cap and cap.PrimaryPart then
+					if pending then
+						local p = pending
+						pending = nil
+						if travel(cap, p.fromY, 140, 90) then
+							task.wait(1.1)
+							if not riding then
+								travel(cap, p.toY, 40, 18)
+							end
+						end
+						lastIdle = os.clock()
+					elseif os.clock() - lastIdle > 18 then
+						local ys = {}
+						for y in string.gmatch(cap:GetAttribute("StopYs") or "", "[^,]+") do
+							table.insert(ys, tonumber(y))
+						end
+						if #ys > 1 then
+							local cur = cap:GetPivot().Y - (cap:GetAttribute("Y0") or 0)
+							local pickY
+							repeat
+								pickY = ys[math.random(#ys)]
+							until math.abs(pickY - cur) > 1
+							travel(cap, pickY, 40, 18)
+						end
+						lastIdle = os.clock()
+					end
+				end
+			end
+		end
+	end)
+end
+
+return SC
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000020"><Properties><string name="Name">WaterSports</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- WaterSports (ModuleScript)
 -- Dubai water sports 🪂🌊
 --   • PARASAILING: a speedboat tows you up to 50 m above the sea, out past the Palm island and back.
@@ -27043,7 +28230,7 @@ function WS.init(screenGui, actionRemote)
 end
 
 return WS
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000020"><Properties><string name="Name">Wrestling</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000021"><Properties><string name="Name">Wrestling</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Wrestling (ModuleScript)
 -- MEGA SLAM LIVE in New York's arena, played on your own screen from a ringside seat:
 -- lights out + fog + lightning for THE PHANTOM, fireworks for BLAZE THUNDER, then a match with
@@ -27805,7 +28992,7 @@ end
 
 return W
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX00000021"><Properties><string name="Name">MusicList</string><ProtectedString name="Source"><![CDATA[-- generated by build.py from music.txt (edit music.txt, not this)
+<Item class="ModuleScript" referent="RBX00000022"><Properties><string name="Name">MusicList</string><ProtectedString name="Source"><![CDATA[-- generated by build.py from music.txt (edit music.txt, not this)
 return {
 	["home"] = { 122579935042258, 9042463088, 131462771348426 },
 	["spain"] = { 77384076678067, 1841111692 },

@@ -1,3 +1,4 @@
+-- 🔴 MARS: dust devils wandering over the dunes and big dust storms (see the bottom of this file).
 -- 🪐 JUPITER: lightning in the clouds, thunder, the spinning Great Red Spot, glowing auroras,
 -- spooky things happening on the floating station, and the STORM DIVE capsule ride.
 -- Everything here runs only on your own screen.
@@ -485,10 +486,148 @@ function JFX.dive()
 end
 
 ------------------------------------------------------------------
--- ambience while you're at Jupiter
+-- 🔴 MARS: dust devils and dust storms (both really happen on Mars)
+------------------------------------------------------------------
+local function onMars()
+	return player:GetAttribute("Zone") == "space" and player:GetAttribute("Planet") == "mars"
+end
+local DUST = "rbxasset://textures/particles/smoke_main.dds"
+local devils = {}
+local storming = false
+
+local function dustEmitter(parent, rate)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = DUST
+	e.Color = ColorSequence.new(C(200, 124, 82), C(150, 84, 54))
+	e.LightEmission = 0
+	e.Rate = rate
+	e.Parent = parent
+	return e
+end
+
+local function makeDevil(at)
+	local p = fx(V(7, 2, 7), at, C(255, 255, 255), Enum.Material.SmoothPlastic, 1)
+	local e = dustEmitter(p, 45)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.5), NumberSequenceKeypoint.new(1, 13) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(0.7, 0.6), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(3, 4.5)
+	e.Speed = NumberRange.new(10, 16)
+	e.SpreadAngle = Vector2.new(10, 10)
+	e.Acceleration = V(0, 3, 0)
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(150, 300)
+	e.EmissionDirection = Enum.NormalId.Top
+	return { part = p, pos = at, target = at }
+end
+
+local function marsStep(dt)
+	local c = workspace:GetAttribute("MarsCenter")
+	if not onMars() or typeof(c) ~= "Vector3" then
+		for _, d in ipairs(devils) do
+			d.part:Destroy()
+		end
+		table.clear(devils)
+		return
+	end
+	local function spot()
+		local a, r = math.random() * math.pi * 2, 90 + math.random() * 330
+		return c + V(math.cos(a) * r, 1, math.sin(a) * r)
+	end
+	while #devils < 3 do
+		table.insert(devils, makeDevil(spot()))
+	end
+	for _, d in ipairs(devils) do
+		local to = d.target - d.pos
+		if to.Magnitude < 4 then
+			d.target = spot()
+		else
+			d.pos = d.pos + to.Unit * math.min(to.Magnitude, 9 * dt) + V(math.random() - 0.5, 0, math.random() - 0.5) * dt * 6
+			d.part.Position = d.pos
+		end
+	end
+end
+
+local function dustStorm()
+	if storming then
+		return
+	end
+	storming = true
+	toast("🌪️ A MARTIAN DUST STORM is rolling in! On Mars some dust storms cover the whole planet for weeks.", C(255, 170, 120), 8)
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	local cam = workspace.CurrentCamera
+	local cloud = fx(V(160, 50, 160), cam.CFrame.Position, C(255, 255, 255), Enum.Material.SmoothPlastic, 1)
+	local e = dustEmitter(cloud, 0)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 6), NumberSequenceKeypoint.new(1, 18) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	e.Lifetime = NumberRange.new(1.5, 2.5)
+	e.Speed = NumberRange.new(45, 70)
+	e.EmissionDirection = Enum.NormalId.Left
+	e.SpreadAngle = Vector2.new(8, 8)
+	e.Rotation = NumberRange.new(0, 360)
+	local wind = sfx(WIND, 0.05, 0.45, true)
+	local tweens = {}
+	local function go(t, dens, haze, col)
+		for _, tw in ipairs(tweens) do
+			tw:Cancel()
+		end
+		table.clear(tweens)
+		if atmo then
+			local tw = TweenService:Create(atmo, TweenInfo.new(t), { Density = dens, Haze = haze, Color = col })
+			tw:Play()
+			table.insert(tweens, tw)
+		end
+		local tw2 = TweenService:Create(wind, TweenInfo.new(t), { Volume = dens > 0.5 and 0.6 or 0.05 })
+		tw2:Play()
+		table.insert(tweens, tw2)
+	end
+	local saved = atmo and { atmo.Density, atmo.Haze, atmo.Color }
+	go(5, 0.78, 3.6, C(176, 100, 62))
+	local t0 = os.clock()
+	while os.clock() - t0 < 32 and onMars() do
+		local k = os.clock() - t0
+		e.Rate = (k < 26) and math.min(k * 30, 160) or math.max(0, 160 - (k - 26) * 40)
+		cloud.Position = workspace.CurrentCamera.CFrame.Position + V(60, 0, 0)
+		if k > 24 and saved and not e:GetAttribute("Clearing") then
+			e:SetAttribute("Clearing", true)
+			go(6, saved[1], saved[2], saved[3])
+		end
+		task.wait(0.05)
+	end
+	for _, tw in ipairs(tweens) do
+		tw:Cancel() -- (if you flew away mid-storm, the new place's sky is set by ClientMain)
+	end
+	if onMars() and atmo and saved then
+		atmo.Density, atmo.Haze, atmo.Color = saved[1], saved[2], saved[3]
+		toast("🌤️ The dust storm has passed.", C(255, 210, 170), 4)
+	end
+	wind:Destroy()
+	cloud:Destroy()
+	storming = false
+end
+
+------------------------------------------------------------------
+-- ambience while you're at Jupiter (and Mars)
 ------------------------------------------------------------------
 function JFX.init(screenGui)
 	gui = screenGui
+	RunService.Heartbeat:Connect(function(dt)
+		pcall(marsStep, math.min(dt, 0.1))
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(80 + math.random() * 70)
+			if onMars() then
+				pcall(dustStorm)
+			end
+		end
+	end)
+	player:GetAttributeChangedSignal("Planet"):Connect(function()
+		task.delay(2.5, function()
+			if onMars() then
+				toast("🔴 You're on MARS! Low gravity, rusty red dust and dust devils swirling over the dunes. Fly the 🚁 Mars Copter from the landing pad!", C(255, 190, 150), 9)
+			end
+		end)
+	end)
 	local windLoop = nil
 	local function arrive()
 		if onJupiter() then

@@ -8029,8 +8029,10 @@ local function megaBurj(parent, base)
 	for i = 0, 35 do
 		local a = math.rad(i * 10)
 		local cf = CFrame.new(base + V(math.sin(a) * 59, deckY + 6, math.cos(a) * 59)) * CFrame.Angles(0, a, 0)
-		box(deck, V(10.6, 9, 0.4), cf, C(190, 220, 235), M.Glass, { Transparency = 0.6 })
-		box(deck, V(10.6, 0.4, 0.8), cf * CFrame.new(0, 4.6, 0), C(212, 175, 55), M.Metal)
+		if i ~= 30 then -- (gap at 300 degrees for the glass Sky Capsule gangway)
+			box(deck, V(10.6, 9, 0.4), cf, C(190, 220, 235), M.Glass, { Transparency = 0.6 })
+			box(deck, V(10.6, 0.4, 0.8), cf * CFrame.new(0, 4.6, 0), C(212, 175, 55), M.Metal)
+		end
 		box(deck, V(0.5, 9, 0.6), cf * CFrame.new(5.3, 0, 0), C(200, 200, 205), M.Metal)
 	end
 	-- coin binoculars + benches facing out
@@ -8047,7 +8049,7 @@ local function megaBurj(parent, base)
 	box(deck, V(0.3, 10, 0.7), CFrame.new(base + V(0, deckY + 6.6, 30)), C(120, 95, 30), M.Metal)
 	box(deck, V(10, 2, 1), CFrame.new(base + V(0, deckY + 12.6, 30)), C(20, 20, 24), M.Metal)
 	sign(deck, "SKY DECK · LEVEL 148", CFrame.new(base + V(0, deckY + 16, 30.6)) * CFrame.Angles(0, math.rad(180), 0), V(26, 3, 0.6), C(20, 20, 24), C(212, 175, 55))
-	prompt(deckDoor, "Take lift down 🛗", "Back to the lobby", "burjDown")
+	prompt(deckDoor, "Take lift down 🛗", "Sky Capsule · pick a floor", "skyCapsule", 7)
 
 	-- LOBBY at the foot of the front wing
 	local lobby = folder("Lobby", parent)
@@ -8076,8 +8078,8 @@ local function megaBurj(parent, base)
 	local liftDoor = L(V(9, 11, 0.6), V(8, 6.5, 74.5), C(212, 175, 55), M.Metal, { Reflectance = 0.3 })
 	L(V(0.3, 11, 0.7), V(8, 6.5, 74.5), C(120, 95, 30), M.Metal)
 	L(V(11, 2, 1), V(8, 13, 74.5), C(20, 20, 24), M.Metal)
-	label(liftDoor, "🛗 LIFT TO SKY DECK\nAmazing view of Dubai!", 7, C(255, 220, 120), 16, 3.5)
-	prompt(liftDoor, "Take lift to the top 🛗", "Sky Deck · Level 148", "burjUp")
+	label(liftDoor, "🚡 SKY CAPSULE\nGlass lift up the outside of the tower!", 7, C(255, 220, 120), 16, 3.5)
+	prompt(liftDoor, "Ride the Sky Capsule 🚡", "Pick a floor", "skyCapsule", 1)
 
 	-- tourists enjoying the view
 	local zid = parent.Name
@@ -8103,7 +8105,349 @@ local function megaBurj(parent, base)
 	return {
 		lobby = CFrame.lookAt(base + V(0, 4, 82), base + V(0, 4, 100)),
 		deck = CFrame.lookAt(base + V(0, deckY + 5, 38), base + V(0, deckY + 5, 80)),
+		deckY = deckY,
 	}
+end
+
+-- SKY CAPSULE: a round glass lift that runs up the OUTSIDE of the Burj Sky Tower, so you can
+-- watch the city drop away. It stops at glass "sky rooms" built onto the tower: the hotel,
+-- the residences, the sky pool, the restaurant, the two Sky Decks and the lounge near the top.
+-- (Names are made up for the game; the floor numbers follow the real tower.)
+-- The capsule itself is moved on each player's own screen (see SkyCapsule.lua).
+WB.skyCapsule = function(parent, base, deckY)
+	local f = folder("Sky Capsule", parent)
+	local zid = parent.Name
+	local A = math.rad(300) -- between two wings, on the side away from the fountain lake
+	local dir = V(math.sin(A), 0, math.cos(A))
+	local R_CAP, R_POD = 66, 42.5
+	local function capCF(y)
+		return CFrame.lookAt(base + dir * R_CAP + V(0, y, 0), base + V(0, y, 0))
+	end
+	local function podCF(y)
+		return CFrame.lookAt(base + dir * R_POD + V(0, y, 0), base + V(0, y, 0))
+	end
+	local gold, white, steel = C(212, 175, 55), C(240, 240, 242), C(170, 176, 184)
+	local glassC = C(175, 210, 228)
+	local deckTop = deckY + 1.6
+	local stops = {
+		{ name = "Ground · Capsule Station", short = "G", floor = 0, m = 0, y = 1, info = "Back down to the street" },
+		{ name = "Sky Tower Hotel", short = "5", floor = 5, m = 20, y = 30, info = "Hotel · floors 1–8 & 38–39" },
+		{ name = "Sky Tower Residences", short = "12", floor = 12, m = 45, y = 70, info = "Private homes · floors 9–16" },
+		{ name = "Sky Pool", short = "76", floor = 76, m = 280, y = 220, info = "Apartments · floors 19–108" },
+		{ name = "Cloud 122 Restaurant", short = "122", floor = 122, m = 442, y = 340, info = "Dinner 442 m up" },
+		{ name = "Sky Deck · Level 125", short = "125", floor = 125, m = 452, y = 375, info = "Observation deck · 124–125" },
+		{ name = "Sky Deck · Level 148", short = "148", floor = 148, m = 555, y = deckTop, info = "Open-air deck · 555 m" },
+		{ name = "Sky Lounge 154", short = "154", floor = 154, m = 585, y = 480, info = "The highest lounge · 152–154" },
+	}
+	local TOP = 496
+
+	-- the shaft: two steel guide rails up the tower, tied back to the core
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.9, TOP, 0.9), capCF(TOP / 2) * CFrame.new(sx * 5.7, 0, 0), steel, M.Metal)
+	end
+	for y = 22, TOP - 6, 44 do
+		local clear = true
+		for _, st in ipairs(stops) do
+			if y >= st.y - 3 and y <= st.y + 16 then
+				clear = false
+			end
+		end
+		if clear then
+			local coreR = (34 - 20 * math.clamp(y / 22 / 27, 0, 1)) / 2
+			local len = R_CAP - coreR + 1
+			for _, sx in ipairs({ -1, 1 }) do
+				box(f, V(0.7, 0.7, len), capCF(y) * CFrame.new(sx * 5.7, 0, -len / 2), steel, M.Metal)
+			end
+			box(f, V(12.1, 0.5, 0.5), capCF(y), steel, M.Metal)
+		end
+	end
+	box(f, V(13, 2, 3), capCF(TOP + 1), steel, M.Metal)
+	ball(f, 1.6, (capCF(TOP + 2.8)).Position, C(255, 40, 40), M.Neon)
+
+	-- the capsule: marble floor, a glass cylinder all round, gold rings and a cabin light
+	local cap = Instance.new("Model")
+	cap.Name = "Capsule"
+	local c0 = capCF(stops[1].y)
+	local root = box(cap, V(1, 1, 1), c0, white, M.SmoothPlastic, { Transparency = 1, CanCollide = false })
+	root.Name = "Root"
+	local function K(size, off, col, mat, extra)
+		return box(cap, size, c0 * off, col, mat, extra)
+	end
+	local function KC(h, d, y, col, mat, extra)
+		return vcyl(cap, h, d, (c0 * CFrame.new(0, y, 0)).Position, col, mat, extra)
+	end
+	KC(1, 10, -0.5, white, M.Marble)
+	KC(0.06, 6, 0.03, gold, M.Neon, { CanCollide = false })
+	KC(10, 10, 5, glassC, M.Glass, { Transparency = 0.82, Reflectance = 0.12, CanCollide = false })
+	KC(0.5, 10.5, 0.25, gold, M.Metal, { CanCollide = false })
+	KC(0.5, 10.5, 9.75, gold, M.Metal, { CanCollide = false })
+	KC(1, 10.6, 10.5, white, M.Metal)
+	KC(1.4, 6, 11.7, C(200, 205, 212), M.Metal)
+	KC(1.4, 8, -1.7, C(200, 205, 212), M.Metal)
+	KC(1.2, 5, -3, gold, M.Metal)
+	ball(cap, 1, (c0 * CFrame.new(0, 12.7, 0)).Position, C(255, 60, 60), M.Neon)
+	for k = 0, 7 do
+		local a = k * math.pi / 4 + math.pi / 8
+		if math.abs(math.cos(a)) < 0.9 or math.cos(a) > 0 then -- leave the door side (tower side) open
+			K(V(0.25, 3.4, 0.25), CFrame.new(math.sin(a) * 4.5, 1.7, math.cos(a) * 4.5), gold, M.Metal, { CanCollide = false })
+		end
+	end
+	for _, sx in ipairs({ -0.12, 0.12 }) do
+		K(V(0.1, 10, 0.1), CFrame.new(sx, 5, -5.05), gold, M.Metal, { CanCollide = false })
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, yy in ipairs({ 0.5, 9.5 }) do
+			K(V(1.2, 1.4, 1.4), CFrame.new(sx * 5.4, yy, 0), C(60, 62, 68), M.Metal)
+		end
+	end
+	local lamp = K(V(4, 0.2, 4), CFrame.new(0, 9.9, 0), C(255, 245, 225), M.Neon, { CanCollide = false })
+	local pl = Instance.new("PointLight")
+	pl.Range, pl.Brightness, pl.Color = 14, 0.8, C(255, 235, 200)
+	pl.Parent = lamp
+	cap.PrimaryPart = root
+	local ys = {}
+	for i, st in ipairs(stops) do
+		ys[i] = tostring(st.y)
+	end
+	cap:SetAttribute("StopYs", table.concat(ys, ","))
+	cap:SetAttribute("Y0", base.Y)
+	cap.Parent = f
+	CollectionService:AddTag(cap, "SkyCapsule")
+
+	-- a glass landing door with the call button (the prompt)
+	local function landing(i, cf)
+		local st = stops[i]
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(0.8, 11, 0.8), cf * CFrame.new(sx * 5.2, 5.5, 0), gold, M.Metal)
+		end
+		box(f, V(11.2, 1.6, 0.8), cf * CFrame.new(0, 11.8, 0), gold, M.Metal)
+		local door = box(f, V(9.6, 11, 0.3), cf * CFrame.new(0, 5.5, 0), C(200, 225, 235), M.Glass, { Transparency = 0.55 })
+		box(f, V(0.15, 11, 0.4), cf * CFrame.new(0, 5.5, 0), gold, M.Metal, { CanCollide = false })
+		prompt(door, "Ride the Sky Capsule 🚡", st.name, "skyCapsule", i)
+		return door
+	end
+	local function landingCF(y)
+		-- door plane just inside the capsule (r = 60.8), same facing as the capsule (-Z = toward the tower)
+		return CFrame.lookAt(base + dir * 60.8 + V(0, y, 0), base + V(0, y, 0))
+	end
+
+	-- GROUND: capsule station next to the lobby, with a paved path from the entrance
+	vcyl(f, 1, 30, base + dir * 58 + V(0, 0.5, 0), C(235, 232, 225), M.Marble)
+	local sc = CFrame.lookAt(base + dir * 55.25 + V(0, 13, 0), base + V(0, 13, 0))
+	box(f, V(16, 0.8, 10.5), sc, white, M.Metal)
+	box(f, V(16.4, 0.4, 10.9), sc * CFrame.new(0, 0.5, 0), gold, M.Metal)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.8, 12.6, 0.8), sc * CFrame.new(sx * 7, -6.3, -4.4), gold, M.Metal)
+	end
+	local gdoor = landing(1, landingCF(1))
+	label(gdoor, "🚡 SKY CAPSULE\nGlass lift up the OUTSIDE of the tower!", 8, C(255, 220, 120), 18, 3.5)
+	local pa, pb = base + V(-26, 0.45, 104), base + dir * 46 + V(0, 0.45, 0)
+	box(f, V(8, 0.3, (pb - pa).Magnitude), CFrame.lookAt((pa + pb) / 2, pb), C(225, 215, 195), M.Limestone, { CanCollide = false })
+	stops[1].arrive = CFrame.lookAt(base + dir * 53 + V(0, 4, 0), base + V(0, 4, 0))
+
+	-- SKY DECK 148: a short gangway through a gap in the deck railing
+	local gw = CFrame.lookAt(base + dir * 59.6 + V(0, deckY + 0.8, 0), base + V(0, deckY + 0.8, 0))
+	box(f, V(10, 1.6, 3), gw, C(225, 225, 228), M.Marble)
+	landing(7, landingCF(deckTop))
+	stops[7].arrive = CFrame.lookAt(base + dir * 52 + V(0, deckTop + 3, 0), base + V(0, deckTop + 3, 0))
+
+	-- the glass sky rooms (local frame: -Z points at the tower, the door is at +Z)
+	local function npc(pc, x, z, faceOut, wave)
+		local p = (pc * CFrame.new(x, 0, z)).Position
+		local look = faceOut and -pc.LookVector or pc.LookVector
+		addPerson({ zone = zid, cf = CFrame.lookAt(p, p + look), wave = wave })
+	end
+	local function pod(i, floorC, floorM, wallC, signText, lightC)
+		local st = stops[i]
+		local pc = podCF(st.y)
+		local function P(size, x, yy, z, col, mat, extra)
+			return box(f, size, pc * CFrame.new(x, yy, z), col, mat, extra)
+		end
+		P(V(24, 1, 37), 0, -0.5, 0, floorC, floorM)
+		P(V(24.6, 1, 37.6), 0, 13.5, 0, white, M.SmoothPlastic)
+		P(V(24.8, 0.4, 37.8), 0, -1.1, 0, gold, M.Metal)
+		local gx = { Transparency = 0.62, Reflectance = 0.15 }
+		for _, sx in ipairs({ -1, 1 }) do
+			P(V(0.5, 13, 37), sx * 12, 6.5, 0, glassC, M.Glass, gx)
+			P(V(6.6, 13, 0.5), sx * 8.7, 6.5, 18.5, glassC, M.Glass, gx)
+			P(V(0.6, 13, 0.6), sx * 12, 6.5, 18.5, gold, M.Metal)
+			P(V(0.6, 13, 0.6), sx * 12, 6.5, -18.2, gold, M.Metal)
+			P(V(0.3, 1.2, 37), sx * 11.6, 3.6, 0, gold, M.Metal, { CanCollide = false }) -- handrail
+		end
+		P(V(24, 13, 0.8), 0, 6.5, -18.5, wallC, M.SmoothPlastic)
+		P(V(10, 12, 16), 0, 6, -26.5, C(150, 165, 180), M.Glass, { Reflectance = 0.3 }) -- ties the room into the tower
+		sign(f, signText, pc * CFrame.new(0, 9.6, -18.0) * CFrame.Angles(0, math.pi, 0), V(18, 2.6, 0.3), C(20, 20, 24), gold)
+		local lampP = P(V(8, 0.3, 8), 0, 12.85, 0, lightC or C(255, 245, 220), M.Neon, { CanCollide = false })
+		local l = Instance.new("PointLight")
+		l.Range, l.Brightness, l.Color = 26, 1, lightC or C(255, 238, 210)
+		l.Parent = lampP
+		landing(i, pc * CFrame.new(0, 0, 18.3))
+		st.arrive = pc * CFrame.new(0, 3.5, 11)
+		return pc, P
+	end
+	local function plant(pc, x, z)
+		vcyl(f, 2.4, 2.4, (pc * CFrame.new(x, 1.2, z)).Position, C(240, 240, 240), M.Marble)
+		ball(f, 3.4, (pc * CFrame.new(x, 3.6, z)).Position, C(60, 120, 60), M.LeafyGrass, { CanCollide = false })
+	end
+
+	-- 2 · HOTEL
+	do
+		local pc, P = pod(2, C(236, 228, 212), M.Marble, C(70, 50, 35), "SKY TOWER HOTEL · FLOORS 1–8")
+		P(V(12, 0.1, 14), 0, 0.05, 0, C(150, 30, 40), M.Fabric, { CanCollide = false })
+		P(V(12, 3.5, 3), 0, 1.75, -13, C(30, 30, 34), M.Marble)
+		P(V(12.2, 0.3, 3.2), 0, 3.6, -13, gold, M.Metal)
+		for _, sx in ipairs({ -1, 1 }) do
+			P(V(3, 1.6, 9), sx * 9, 0.8, 0, C(235, 225, 205), M.Fabric)
+			P(V(1, 2.6, 9), sx * 10.6, 1.3, 0, C(235, 225, 205), M.Fabric)
+			P(V(3, 1.2, 3), sx * 5, 0.6, 0, C(40, 30, 25), M.Wood)
+			plant(pc, sx * 10, 14)
+		end
+		ball(f, 2.6, (pc * CFrame.new(0, 11, 0)).Position, C(255, 225, 150), M.Neon, { CanCollide = false })
+		npc(pc, 0, -15.5, true)
+		npc(pc, 3, 5, false, true)
+	end
+	-- 3 · RESIDENCES
+	do
+		local pc, P = pod(3, C(95, 70, 50), M.WoodPlanks, C(40, 38, 36), "SKY TOWER RESIDENCES · FLOORS 9–16")
+		P(V(10, 1.6, 3), -4, 0.8, -7, C(230, 220, 200), M.Fabric)
+		P(V(10, 2.6, 1), -4, 1.3, -8.6, C(230, 220, 200), M.Fabric)
+		P(V(3, 1.6, 6), -10, 0.8, -4, C(230, 220, 200), M.Fabric)
+		P(V(5, 1.2, 3), -4, 0.6, -3, C(25, 25, 28), M.Marble)
+		P(V(12, 0.1, 10), -4, 0.05, -4, C(200, 190, 170), M.Fabric, { CanCollide = false })
+		-- grand piano
+		P(V(5, 1.2, 6), 7, 2.8, -8, C(15, 15, 18), M.SmoothPlastic, { Reflectance = 0.2 })
+		P(V(5, 0.3, 1), 7, 2.4, -4.6, white, M.SmoothPlastic)
+		for _, q in ipairs({ { 5, -10 }, { 9, -10 }, { 7, -5.5 } }) do
+			vcyl(f, 2.2, 0.5, (pc * CFrame.new(q[1], 1.1, q[2])).Position, C(15, 15, 18), M.SmoothPlastic)
+		end
+		P(V(3, 1.4, 1.2), 7, 0.7, -2.8, C(15, 15, 18), M.SmoothPlastic)
+		-- art on the wall
+		P(V(5, 4, 0.2), -8, 5, -18, C(200, 120, 60), M.SmoothPlastic)
+		P(V(5, 4, 0.2), 8, 5, -18, C(60, 110, 160), M.SmoothPlastic)
+		plant(pc, -10, 14)
+		plant(pc, 10, 14)
+		npc(pc, 6, 8, true, true)
+	end
+	-- 4 · SKY POOL (apartments)
+	do
+		local pc, P = pod(4, C(245, 245, 245), M.Marble, C(200, 215, 225), "SKY POOL · APARTMENTS FLOORS 19–108")
+		P(V(14, 1.2, 20), 0, 0.6, -4, white, M.Marble)
+		P(V(13, 0.2, 19), 0, 1.25, -4, C(40, 170, 210), M.Glass, { Transparency = 0.25, CanCollide = false })
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, z in ipairs({ -10, -2 }) do
+				P(V(2.4, 0.8, 5), sx * 9.8, 0.6, z, white, M.SmoothPlastic)
+				box(f, V(2.4, 0.4, 2.4), pc * CFrame.new(sx * 9.8, 1.6, z - 3) * CFrame.Angles(math.rad(-50), 0, 0), white, M.SmoothPlastic)
+				P(V(2.2, 0.1, 4), sx * 9.8, 1.05, z, sx > 0 and C(240, 120, 60) or C(60, 160, 220), M.Fabric, { CanCollide = false })
+			end
+		end
+		plant(pc, -10, 14)
+		plant(pc, 10, 14)
+		npc(pc, -4, 9, true)
+		npc(pc, 4, 9, false, true)
+	end
+	-- 5 · CLOUD 122 RESTAURANT
+	do
+		local pc, P = pod(5, C(70, 45, 50), M.Fabric, C(30, 25, 22), "CLOUD 122 · SKY RESTAURANT", C(255, 220, 170))
+		P(V(16, 3.4, 2.5), 0, 1.7, -15.5, C(45, 32, 26), M.Wood)
+		P(V(16.2, 0.3, 2.7), 0, 3.55, -15.5, gold, M.Metal)
+		for _, q in ipairs({ { -6.5, -8 }, { 6.5, -8 }, { -6.5, 0 }, { 6.5, 0 }, { -6.5, 8 }, { 6.5, 8 } }) do
+			local tp = pc * CFrame.new(q[1], 0, q[2])
+			vcyl(f, 0.3, 4, (tp * CFrame.new(0, 3, 0)).Position, white, M.Fabric)
+			vcyl(f, 2.9, 0.5, (tp * CFrame.new(0, 1.45, 0)).Position, C(30, 30, 30), M.Metal)
+			ball(f, 0.5, (tp * CFrame.new(0, 3.4, 0)).Position, C(255, 200, 120), M.Neon, { CanCollide = false })
+			for _, sx in ipairs({ -1, 1 }) do
+				box(f, V(1.6, 1.6, 1.6), tp * CFrame.new(sx * 2.8, 0.8, 0), C(130, 30, 45), M.Fabric)
+				box(f, V(0.4, 2.6, 1.6), tp * CFrame.new(sx * 3.5, 1.9, 0), C(130, 30, 45), M.Fabric)
+			end
+		end
+		npc(pc, 0, -13, true)
+		npc(pc, -9.5, 12, false)
+		npc(pc, 9.5, 12, false, true)
+		local pth = {}
+		for _, q in ipairs({ { 0, -10 }, { 0, 10 }, { -3, 4 }, { 3, -4 } }) do
+			table.insert(pth, (pc * CFrame.new(q[1], 0, q[2])).Position)
+		end
+		addPerson({ zone = zid, path = pth, minY = pc.Position.Y - 20 })
+	end
+	-- 6 · SKY DECK LEVEL 125
+	do
+		local pc, P = pod(6, C(225, 225, 228), M.Marble, C(25, 25, 30), "SKY DECK · LEVEL 125")
+		sign(f, "📍 452 m up · on a clear day you can see about 80 km!", pc * CFrame.new(0, 6.2, -18.0) * CFrame.Angles(0, math.pi, 0), V(18, 1.4, 0.3), C(20, 40, 70), white)
+		for _, sx in ipairs({ -1, 1 }) do
+			local tp = pc * CFrame.new(sx * 9.5, 0, 13)
+			vcyl(f, 3.4, 0.5, (tp * CFrame.new(0, 1.7, 0)).Position, C(60, 60, 65), M.Metal)
+			box(f, V(1.2, 0.9, 2), tp * CFrame.new(0, 3.6, 0), gold, M.Metal)
+			P(V(2, 1, 8), sx * 6, 1, -2, C(120, 85, 55), M.Wood)
+		end
+		npc(pc, -7, 15, false)
+		npc(pc, 7, 15, false)
+		npc(pc, 2, 4, true, true)
+	end
+	-- 8 · SKY LOUNGE 154
+	do
+		local pc, P = pod(8, C(30, 28, 34), M.Marble, C(25, 20, 30), "SKY LOUNGE 154 · 585 m", C(220, 190, 255))
+		P(V(14, 3.4, 2.5), 0, 1.7, -15.5, C(20, 20, 24), M.Marble)
+		P(V(14, 0.2, 0.2), 0, 0.4, -14.2, C(180, 120, 255), M.Neon, { CanCollide = false })
+		P(V(14.2, 0.3, 2.7), 0, 3.55, -15.5, gold, M.Metal)
+		for _, q in ipairs({ { -6, -6 }, { 6, -6 }, { -6, 4 }, { 6, 4 } }) do
+			local tp = pc * CFrame.new(q[1], 0, q[2])
+			vcyl(f, 1.2, 3, (tp * CFrame.new(0, 0.6, 0)).Position, gold, M.Metal)
+			box(f, V(5, 1.4, 2), tp * CFrame.new(0, 0.7, -2.8), C(90, 40, 110), M.Fabric)
+			box(f, V(5, 2.6, 0.8), tp * CFrame.new(0, 1.3, -3.9), C(90, 40, 110), M.Fabric)
+		end
+		npc(pc, 0, -13, true)
+		npc(pc, -8, 12, false, true)
+		npc(pc, 8, 12, false)
+	end
+
+	return { stops = stops, model = cap }
+end
+
+-- DOWNTOWN: extra tall glass towers in the empty plots around the Burj, so the view from the top
+-- looks like the real downtown (a forest of skyscrapers), not a small town.
+WB.downtown = function(z, tp)
+	local f = folder("Downtown", z.folder)
+	local o = z.origin
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { Terrain, TrafficFolder }
+	params.MaxParts = 1
+	local spots = {}
+	for gx = -680, 220, 56 do
+		for gz = -720, 120, 56 do
+			local p = o + V(gx, 0, gz)
+			local dist = (V(p.X, 0, p.Z) - V(tp.X, 0, tp.Z)).Magnitude
+			if dist > 150 and dist < 560 then
+				table.insert(spots, p)
+			end
+		end
+	end
+	-- nearest first, with a little shuffle
+	table.sort(spots, function(a, b)
+		return (a - tp).Magnitude < (b - tp).Magnitude
+	end)
+	local built = 0
+	for _, p in ipairs(spots) do
+		if built >= 16 then
+			break
+		end
+		local w, d = rng:NextNumber(26, 34), rng:NextNumber(26, 34)
+		local free = #workspace:GetPartBoundsInBox(CFrame.new(p + V(0, 160, 0)), V(w + 14, 324, d + 14), params) == 0
+		if free then
+			for _, c in ipairs({ V(0, 0, 0), V(w / 2, 0, d / 2), V(-w / 2, 0, d / 2), V(w / 2, 0, -d / 2), V(-w / 2, 0, -d / 2) }) do
+				local _, mat = groundY(p + c)
+				if mat == nil or mat == M.Water then
+					free = false
+				end
+			end
+		end
+		if free then
+			local H = rng:NextInteger(16, 32) * FLOOR
+			glassTower(f, CFrame.new(p) * CFrame.Angles(0, math.rad(rng:NextInteger(0, 3) * 90), 0), w, d, H, { glass = pick(STYLES.dubai.glassColors), frame = C(220, 220, 225) })
+			built += 1
+		end
+	end
+	print("[WorldBuilder] Dubai downtown towers:", built)
 end
 
 local function buildDubai(z)
@@ -8112,6 +8456,7 @@ local function buildDubai(z)
 	local f = z.folder
 	local tp = o + V(0, 0, -222)
 	WB.burj = megaBurj(f, tp)
+	WB.skyCap = WB.skyCapsule(f, tp, WB.burj.deckY)
 	-- plaza, gardens and a fountain lake around the tower
 	box(f, V(64, 0.3, 62), CFrame.new(tp + V(64, 0.35, 50)), C(40, 120, 150), M.Glass, { Transparency = 0.2, Reflectance = 0.3, CanCollide = false })
 	box(f, V(66, 1.2, 64), CFrame.new(tp + V(64, -0.2, 50)), C(220, 215, 200), M.Limestone)
@@ -8161,6 +8506,7 @@ local function buildDubai(z)
 	waterRect(z, 900, -1500, 1500, 124)
 	waterRect(z, 300, -1500, 900, -900, { "x1" })
 	waterRect(z, 300, -900, 900, 124, { "x1" })
+	WB.downtown(z, tp)
 	-- PALM ISLAND in the sea: trunk, fronds, crescent and a big resort hotel
 	local pc = o + V(900, 0, 0)
 	local function sandStrip(cf, w, l)
@@ -10460,12 +10806,18 @@ end
 local function buildMars(z, f, M0)
 	local rust, rust2, dark = C(178, 92, 56), C(160, 80, 48), C(110, 55, 38)
 	local nc = { CanCollide = false }
-	box(f, V(1000, 8, 1000), CFrame.new(M0 + V(0, -4, 0)), rust, M.Sand)
-	for _, w in ipairs({ { V(1000, 80, 2), V(0, 40, 500) }, { V(1000, 80, 2), V(0, 40, -500) }, { V(2, 80, 1000), V(500, 40, 0) }, { V(2, 80, 1000), V(-500, 40, 0) } }) do
-		box(f, w[1], CFrame.new(M0 + w[2]), rust, SMOOTH, { Transparency = 1, Name = "MarsEdge" })
+	-- a ROUND piece of Mars (not a square slab): the edge curves down in steps like the side of a little planet
+	vcyl(f, 8, 1000, M0 + V(0, -4, 0), rust, M.Sand)
+	vcyl(f, 8, 1030, M0 + V(0, -9, 0), rust2, M.Sand)
+	vcyl(f, 10, 1060, M0 + V(0, -16, 0), C(140, 70, 44), M.Sand)
+	vcyl(f, 14, 1080, M0 + V(0, -27, 0), dark, M.Basalt)
+	for k = 0, 47 do -- an invisible round fence so nobody walks off the edge
+		local a = k / 48 * math.pi * 2
+		local p = M0 + V(math.cos(a) * 497, 40, math.sin(a) * 497)
+		box(f, V(68, 80, 2), CFrame.lookAt(p, M0 + V(0, 40, 0)), rust, SMOOTH, { Transparency = 1, Name = "MarsEdge" })
 	end
 	local function clear(x, zz)
-		return math.abs(x) > 70 or math.abs(zz) > 90
+		return (math.abs(x) > 70 or math.abs(zz) > 90) and (x * x + zz * zz) < 465 * 465
 	end
 	-- dunes (soft, you can walk through them)
 	for _ = 1, 45 do
@@ -10486,7 +10838,7 @@ local function buildMars(z, f, M0)
 		end
 	end
 	-- craters: raised rims of red rock around a darker floor
-	for _, cr in ipairs({ { -260, -180, 40 }, { 300, 260, 28 }, { -320, 280, 22 }, { 180, -120, 18 } }) do
+	for _, cr in ipairs({ { -260, -180, 40 }, { 300, 260, 28 }, { -320, 280, 22 }, { -120, -330, 18 } }) do
 		local c, r = M0 + V(cr[1], 0, cr[2]), cr[3]
 		vcyl(f, 0.3, r * 2, c + V(0, 0.1, 0), rust2:Lerp(C(0, 0, 0), 0.25), M.Sand, nc)
 		for k = 0, 19 do
@@ -10495,8 +10847,8 @@ local function buildMars(z, f, M0)
 		end
 	end
 	-- a giant volcano on the horizon
-	cone(f, M0 + V(260, 0, -330), 300, 150, 14, C(150, 76, 48), C(120, 60, 40))
-	vcyl(f, 2, 40, M0 + V(260, 150, -330), C(70, 35, 25), M.Basalt)
+	cone(f, M0 + V(180, 0, -250), 300, 150, 14, C(150, 76, 48), C(120, 60, 40))
+	vcyl(f, 2, 40, M0 + V(180, 150, -250), C(70, 35, 25), M.Basalt)
 	-- MARS BASE: habitat domes, tunnels, solar panels, antenna, rover, rocket
 	local white, metal = C(235, 235, 235), C(170, 172, 178)
 	local domes = { V(-36, 0, -10), V(0, 0, -30), V(36, 0, -10) }
@@ -10551,10 +10903,19 @@ local function buildMars(z, f, M0)
 	planetKiosk(f, M0 + V(-14, 2.5, 62), "Fly back to the Moon 🌙", "Rocket", "moon", C(190, 200, 255))
 	planetKiosk(f, M0 + V(14, 2.5, 62), "Fly to Jupiter 🪐", "Cloud station", "jupiter", C(255, 200, 140))
 	shipKiosk(f, M0 + V(0, 0, 66))
+	-- 🚁 MARS COPTER: only on Mars, a little helicopter to fly over the dunes and the volcano
+	local ck = box(f, V(6, 5, 3), CFrame.new(M0 + V(50, 2.5, 52)), C(60, 40, 35), M.Metal)
+	box(f, V(5, 1.2, 0.3), CFrame.new(M0 + V(50, 4.7, 50.4)), C(255, 150, 60), M.Neon)
+	label(ck, "🚁 MARS COPTER — fly over Mars!", 5, C(255, 190, 140), 16, 2.5)
+	prompt(ck, "Fly the Mars Copter 🚁", "Free", "marsCopter", nil, 0.3)
+	box(f, V(18, 0.3, 18), CFrame.new(M0 + V(74, 0.15, 74)), C(90, 90, 95), M.DiamondPlate)
+	box(f, V(12, 0.32, 1.2), CFrame.new(M0 + V(74, 0.2, 74)), C(255, 255, 255), SMOOTH, { CanCollide = false })
+	box(f, V(1.2, 0.32, 12), CFrame.new(M0 + V(74, 0.2, 74)), C(255, 255, 255), SMOOTH, { CanCollide = false })
+	WB.copterSpot = CFrame.lookAt(M0 + V(74, 0.5, 74), M0 + V(74, 0.5, 0))
 	local guide = WB.npc(f, "Astronaut Kai", CFrame.new(M0 + V(-26, 0, 50)) * CFrame.Angles(0, math.rad(180), 0), {
 		shirt = Color3.new(1, 1, 1), pants = Color3.new(1, 1, 1), skin = Color3.new(1, 1, 1),
 	})
-	label(guide.PrimaryPart, "🔴 Welcome to MARS!\nThe red planet — its dust is rusty iron.\nGravity is only 38% of Earth's: jump high!", 6.5, C(255, 190, 150), 24, 4.5)
+	label(guide.PrimaryPart, "🔴 Welcome to MARS!\nGravity is only 38% of Earth's: jump high!\nWatch the dust devils — and fly the Mars Copter 🚁", 6.5, C(255, 190, 150), 24, 4.5)
 	WB.planets.mars = { spawn = CFrame.lookAt(M0 + V(0, 5, 48), M0 + V(0, 5, 0)), center = M0, name = "Mars", emoji = "🔴" }
 end
 
@@ -10816,6 +11177,43 @@ local function lander(parent, p)
 	return m
 end
 
+-- Mars Copter (made-up design): small open cockpit pod on four legs, two big stacked rotors on a mast
+function WB.buildCopter(cf)
+	local m = Instance.new("Model")
+	m.Name = "Mars Copter"
+	local root = box(m, V(6, 1, 6), cf * CFrame.new(0, 1.2, 0), C(180, 180, 185), SMOOTH, { Name = "Root", Transparency = 1, CustomPhysicalProperties = PhysicalProperties.new(0.7, 0, 0, 100, 1) })
+	m.PrimaryPart = root
+	local grey, gold, dark = C(170, 172, 178), C(210, 165, 50), C(40, 40, 45)
+	box(m, V(6, 0.6, 7), cf * CFrame.new(0, 1.6, 0), grey, M.Metal)
+	box(m, V(6.2, 2.4, 0.4), cf * CFrame.new(0, 3, -3.4), gold, M.Foil)
+	box(m, V(0.4, 2.4, 7), cf * CFrame.new(-3, 3, 0), gold, M.Foil)
+	box(m, V(0.4, 2.4, 7), cf * CFrame.new(3, 3, 0), gold, M.Foil)
+	box(m, V(5.4, 2.6, 0.3), cf * CFrame.new(0, 5.4, -3.2) * CFrame.Angles(math.rad(-20), 0, 0), C(160, 200, 230), M.Glass, { Transparency = 0.4 })
+	for _, d in ipairs({ { -2.6, -2.6 }, { 2.6, -2.6 }, { -2.6, 2.6 }, { 2.6, 2.6 } }) do
+		box(m, V(0.4, 3, 0.4), cf * CFrame.new(d[1] * 1.15, 0.9, d[2] * 1.15) * CFrame.Angles(math.rad(d[2] * 6), 0, math.rad(-d[1] * 6)), dark, M.Metal)
+		box(m, V(1.4, 0.3, 1.4), cf * CFrame.new(d[1] * 1.3, 0.15, d[2] * 1.3), dark, M.Metal)
+	end
+	local mast = box(m, V(9, 0.6, 0.6), cf * CFrame.new(2.6, 7, 2.6) * CFrame.Angles(0, 0, math.rad(90)), grey, M.Metal)
+	mast.Shape = Enum.PartType.Cylinder
+	for k, y in ipairs({ 10, 11.4 }) do
+		local disc = box(m, V(0.2, 17, 17), cf * CFrame.new(2.6, y, 2.6) * CFrame.Angles(0, 0, math.rad(90)), dark, SMOOTH, { Transparency = 0.6, Name = "Rotor" .. k })
+		disc.Shape = Enum.PartType.Cylinder
+		for _, r in ipairs({ 0, 90 }) do
+			box(m, V(16, 0.25, 0.9), cf * CFrame.new(2.6, y + 0.15, 2.6) * CFrame.Angles(0, math.rad(r + k * 45), 0), C(220, 220, 225), M.Metal)
+		end
+	end
+	box(m, V(3, 0.2, 2), cf * CFrame.new(2.6, 12.4, 2.6), C(25, 40, 90), M.Glass) -- solar panel on top
+	local seat = Instance.new("VehicleSeat")
+	seat.Name = "DriverSeat"
+	seat.Size = V(2, 0.6, 2)
+	seat.CFrame = cf * CFrame.new(-0.8, 2.2, 0.8)
+	seat.Anchored = true
+	seat.Transparency = 1
+	seat.HeadsUpDisplay = false
+	seat.Parent = m
+	return m
+end
+
 -- moon buggy: open frame, two seats, big mesh wheels, antenna dish
 function WB.buildBuggy(cf)
 	local m = Instance.new("Model")
@@ -10856,10 +11254,18 @@ function WB.buildBuggy(cf)
 end
 
 local function buildMoon(z)
-	baseZone(z, M.Slate, 900)
+	baseZone(z, M.Slate, 2)
 	local o = z.origin
 	local f = z.folder
-	fillRect(z, -450, -450, 450, 450, M.Slate, 30)
+	-- a ROUND piece of the Moon (not a square): grey rock whose edge curves down in steps
+	Terrain:FillCylinder(CFrame.new(o + V(0, -15, 0)), 30, 450, M.Slate)
+	Terrain:FillCylinder(CFrame.new(o + V(0, -26, 0)), 14, 472, M.Slate)
+	Terrain:FillCylinder(CFrame.new(o + V(0, -38, 0)), 14, 488, M.Basalt)
+	for k = 0, 47 do -- an invisible round fence at the edge
+		local a = k / 48 * math.pi * 2
+		local p = o + V(math.cos(a) * 455, 40, math.sin(a) * 455)
+		box(f, V(62, 80, 2), CFrame.lookAt(p, o + V(0, 40, 0)), C(150, 149, 146), SMOOTH, { Transparency = 1, Name = "MoonEdge" })
+	end
 	pcall(function()
 		Terrain:SetMaterialColor(M.Slate, C(150, 149, 146))
 		Terrain:SetMaterialColor(M.Basalt, C(118, 117, 114))
@@ -10868,8 +11274,9 @@ local function buildMoon(z)
 	local craters = { { -210, -250, 42 }, { 260, -200, 30 }, { -300, 120, 26 }, { 300, 220, 34 } }
 	for _ = 1, 26 do
 		local x, zz = rng:NextNumber(-400, 400), rng:NextNumber(-400, 400)
-		if math.abs(x) > 150 or math.abs(zz) > 190 then
-			table.insert(craters, { x, zz, rng:NextNumber(6, 22) })
+		local r = rng:NextNumber(6, 22)
+		if (math.abs(x) > 150 or math.abs(zz) > 190) and math.sqrt(x * x + zz * zz) + r * 1.8 < 430 then
+			table.insert(craters, { x, zz, r })
 		end
 	end
 	for i, cr in ipairs(craters) do
@@ -10894,7 +11301,7 @@ local function buildMoon(z)
 	-- small rocks everywhere
 	for _ = 1, 140 do
 		local p = o + V(rng:NextNumber(-420, 420), 0.1, rng:NextNumber(-420, 420))
-		if math.abs(p.X - o.X) > 30 or math.abs(p.Z - o.Z) > 100 then
+		if (math.abs(p.X - o.X) > 30 or math.abs(p.Z - o.Z) > 100) and (p - o).Magnitude < 435 then
 			local s = rng:NextNumber(0.4, 1.6)
 			box(f, V(s, s * 0.6, s * 1.2), CFrame.new(p) * CFrame.Angles(0, rng:NextNumber(0, 6), rng:NextNumber(-0.3, 0.3)), C(130, 128, 124), M.Basalt)
 		end
