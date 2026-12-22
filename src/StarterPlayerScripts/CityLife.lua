@@ -121,13 +121,13 @@ local hidden = {}
 -- every city is far apart, but you could still see the tall towers of the others across the sea: only show the one you're in
 local ZONE_IDS = {
 	home = true, spain = true, usa = true, japan = true, france = true, dubai = true, brazil = true,
-	london = true, egypt = true, india = true, madrid = true, saudi = true, space = true, china = true, australia = true,
+	london = true, egypt = true, india = true, madrid = true, saudi = true, space = true, china = true, australia = true, singapore = true,
 }
 -- where each city is (the Moon is far away up in the sky and is never "flown into")
 local ZONE_AT = {
 	home = { 0, 0 }, spain = { 3000, 0 }, usa = { -3000, 0 }, japan = { 0, 3000 }, france = { 0, -3000 }, dubai = { 3000, 3000 },
 	brazil = { -3000, 3000 }, london = { 3000, -3000 }, egypt = { -3000, -3000 }, india = { 6000, 0 }, madrid = { 6000, 3000 },
-	saudi = { 6000, -3000 }, china = { -6000, 0 }, australia = { -6000, 3000 },
+	saudi = { 6000, -3000 }, china = { -6000, 0 }, australia = { -6000, 3000 }, singapore = { -6000, -3000 },
 }
 local viewZoneId = nil
 local lastZoneSeen, zoneChangedAt = nil, 0

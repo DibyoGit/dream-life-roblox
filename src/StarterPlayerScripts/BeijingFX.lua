@@ -207,6 +207,92 @@ local function makeDragon(parent)
 	return m, oars
 end
 
+-- a Singapore bumboat: a wooden river boat with painted eyes on the bow and a red canopy
+local function makeBumboat(parent)
+	local m = Instance.new("Model")
+	m.Name = "Bumboat"
+	local wood, red, gold = C(120, 75, 45), C(180, 35, 35), C(230, 180, 50)
+	part(m, V(4.2, 1.2, 14), CFrame.new(0, 0, 0), wood, Enum.Material.Wood)
+	part(m, V(4.3, 0.3, 14.1), CFrame.new(0, 0.55, 0), red, Enum.Material.Wood)
+	part(m, V(3.2, 1, 2.4), CFrame.new(0, 0.3, -7.6) * CFrame.Angles(math.rad(-18), 0, 0), wood, Enum.Material.Wood) -- the bow
+	part(m, V(3.4, 0.9, 1.4), CFrame.new(0, 0.3, 7.4), wood, Enum.Material.Wood)
+	for _, sx in ipairs({ -1, 1 }) do
+		local e = part(m, V(0.2, 0.9, 0.9), CFrame.new(sx * 1.62, 0.55, -7.4), C(255, 255, 255))
+		e.Shape = Enum.PartType.Cylinder
+		local pu = part(m, V(0.22, 0.45, 0.45), CFrame.new(sx * 1.66, 0.55, -7.4), C(20, 20, 20))
+		pu.Shape = Enum.PartType.Cylinder
+		for k = -1, 1 do
+			part(m, V(0.25, 3, 0.25), CFrame.new(sx * 1.8, 2.1, k * 4.5), C(60, 50, 40), Enum.Material.Metal) -- canopy posts
+		end
+		part(m, V(0.3, 0.6, 9), CFrame.new(sx * 1.5, 0.95, 0), C(90, 60, 40), Enum.Material.WoodPlanks) -- benches
+	end
+	part(m, V(4.4, 0.3, 10.6), CFrame.new(0, 3.65, 0), red, Enum.Material.Fabric)
+	part(m, V(4.5, 0.4, 0.3), CFrame.new(0, 3.4, -5.3), gold, Enum.Material.Fabric)
+	part(m, V(4.5, 0.4, 0.3), CFrame.new(0, 3.4, 5.3), gold, Enum.Material.Fabric)
+	for k = -4, 4, 2.6 do
+		local l = part(m, V(0.6, 0.8, 0.6), CFrame.new(0, 3.05, k), C(220, 40, 30), Enum.Material.Neon) -- little lanterns
+		l.Shape = Enum.PartType.Ball
+	end
+	m.Parent = parent
+	return m
+end
+
+-- one open safari-tram car; the front car has the driver's cab
+local function makeTramCar(parent, front)
+	local m = Instance.new("Model")
+	m.Name = "TramCar"
+	local green, cream, dark = C(40, 95, 60), C(230, 220, 190), C(35, 35, 38)
+	part(m, V(5, 0.4, 9), CFrame.new(0, 1, 0), green, Enum.Material.Metal)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, zz in ipairs({ -3, 3 }) do
+			local w = part(m, V(0.6, 1.4, 1.4), CFrame.new(sx * 2.1, 0.7, zz), dark, Enum.Material.Rubber)
+			w.Shape = Enum.PartType.Cylinder
+		end
+		part(m, V(0.3, 1, 9), CFrame.new(sx * 2.4, 1.7, 0), green, Enum.Material.Metal)
+		for zz = -4.2, 4.2, 2.8 do
+			part(m, V(0.2, 3.4, 0.2), CFrame.new(sx * 2.4, 3.4, zz), cream, Enum.Material.Metal)
+		end
+	end
+	for zz = -2.4, 3, 2.7 do
+		part(m, V(4.2, 0.5, 1.2), CFrame.new(0, 1.75, zz), C(120, 80, 50), Enum.Material.WoodPlanks)
+		part(m, V(4.2, 1.1, 0.25), CFrame.new(0, 2.4, zz + 0.6), C(120, 80, 50), Enum.Material.WoodPlanks)
+	end
+	part(m, V(5.2, 0.3, 9.4), CFrame.new(0, 5.2, 0), cream, Enum.Material.Fabric)
+	if front then
+		part(m, V(4.6, 2.6, 0.3), CFrame.new(0, 2.6, -4.4), green, Enum.Material.Metal)
+		part(m, V(4, 1.2, 0.15), CFrame.new(0, 4.3, -4.4), C(170, 210, 230), Enum.Material.Glass, 0.5)
+		for _, sx in ipairs({ -1, 1 }) do
+			local hl = part(m, V(0.5, 0.5, 0.2), CFrame.new(sx * 1.6, 1.6, -4.6), C(255, 240, 200), Enum.Material.Neon)
+			hl.Shape = Enum.PartType.Ball
+			local l = Instance.new("SpotLight")
+			l.Face = Enum.NormalId.Front
+			l.Range, l.Brightness, l.Angle, l.Color = 40, 2, 50, C(255, 230, 190)
+			l.Parent = hl
+		end
+	else
+		part(m, V(0.4, 0.4, 1.6), CFrame.new(0, 1, -5.2), dark, Enum.Material.Metal) -- the coupling
+	end
+	m.Parent = parent
+	return m
+end
+
+-- a Flyer capsule: a glass tube along its own Z axis with a floor and a rail
+local function makeCapsule(parent)
+	local m = Instance.new("Model")
+	m.Name = "Capsule"
+	local g = part(m, V(10, 5, 5), CFrame.Angles(0, math.rad(90), 0), C(190, 225, 240), Enum.Material.Glass, 0.6)
+	g.Shape = Enum.PartType.Cylinder
+	part(m, V(3.6, 0.3, 9.4), CFrame.new(0, -2, 0), C(200, 200, 205), Enum.Material.Metal)
+	part(m, V(2, 0.5, 3), CFrame.new(0, -1.6, 0), C(60, 60, 70), Enum.Material.Fabric) -- the bench
+	for _, zz in ipairs({ -5, 5 }) do
+		local r = part(m, V(0.4, 5.3, 5.3), CFrame.new(0, 0, zz) * CFrame.Angles(0, math.rad(90), 0), C(240, 240, 245), Enum.Material.Metal)
+		r.Shape = Enum.PartType.Cylinder
+	end
+	part(m, V(0.6, 3.6, 0.6), CFrame.new(0, 4, 0), C(240, 240, 245), Enum.Material.Metal) -- the hanger
+	m.Parent = parent
+	return m
+end
+
 ------------------------------------------------------------------
 -- 🛷 the toboggan and 🐉 the dragon boat
 ------------------------------------------------------------------
@@ -236,7 +322,12 @@ function BJ.ride(info)
 		return
 	end
 	riding = true
-	local sled = info.kind == "toboggan"
+	local kind = info.kind
+	local sled = kind == "toboggan"
+	local isTram = kind == "tram"
+	local isCap = kind == "capsule"
+	local isBoat = not (sled or isTram or isCap)
+	local dragon = isBoat and kind ~= "bumboat"
 	-- the path, measured
 	local pts = {}
 	for i, p in ipairs(info.pts) do
@@ -263,18 +354,29 @@ function BJ.ride(info)
 		return a:Lerp(b, u), (b - a).Unit
 	end
 	local veh, oars
+	local cars = {}
 	if sled then
 		veh = makeSled(fx())
-	else
+	elseif isTram then
+		veh = makeTramCar(fx(), true)
+		cars = { makeTramCar(fx(), false), makeTramCar(fx(), false) }
+	elseif isCap then
+		veh = makeCapsule(fx())
+	elseif dragon then
 		veh, oars = makeDragon(fx())
+	else
+		veh = makeBumboat(fx())
 	end
+	oars = oars or {}
 	-- speed: the toboggan has 3 modes (brake / normal / fast), the boat 4 rowing speeds
-	local MODES = sled and { 0.45, 1, 1.5 } or { 0.5, 1, 1.6, 2.4 }
+	local MODES = sled and { 0.45, 1, 1.5 } or isCap and { 0.5, 1, 2, 3 } or { 0.5, 1, 1.6, 2.4 }
+	local BASE = isCap and 4 or isTram and 6 or (kind == "bumboat") and 7 or 6
+	local ICON = isCap and "🎡 Speed " or isTram and "🚋 Speed " or dragon and "🐉 Rowing " or "🛶 Speed "
 	local NAMES = sled and { "🐢 Brake", "🛷 Normal", "🚀 Fast" } or nil
 	local si = 2
 	local fr, lab, minus, plus = speedUI()
 	local function show()
-		lab.Text = sled and NAMES[si] or ("🐉 Rowing " .. tostring(MODES[si]) .. "×")
+		lab.Text = sled and NAMES[si] or (ICON .. tostring(MODES[si]) .. "×")
 	end
 	show()
 	minus.Activated:Connect(function()
@@ -297,9 +399,19 @@ function BJ.ride(info)
 		end
 		return Enum.ContextActionResult.Sink
 	end, false, 3000, Enum.KeyCode.Q, Enum.KeyCode.E, Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonR1)
-	hum.Sit = true
-	local seatUp = (hum.RigType == Enum.HumanoidRigType.R15) and (hum.HipHeight * 0.5 + hrp.Size.Y / 2 + 0.2) or 1.5
-	local TIPS = sled and {
+	local r15 = hum.RigType == Enum.HumanoidRigType.R15
+	local seatUp = r15 and (hum.HipHeight * 0.5 + hrp.Size.Y / 2 + 0.2) or 1.5
+	local SEAT
+	if isCap then
+		-- you stand in the capsule to enjoy the view
+		SEAT = CFrame.new(0, -1.85 + (r15 and (hum.HipHeight + hrp.Size.Y / 2) or 3), -2.5)
+	else
+		hum.Sit = true
+		SEAT = sled and CFrame.new(0, 0.5 + seatUp, 0.4) or isTram and CFrame.new(0, 2 + seatUp, 0.3)
+			or dragon and CFrame.new(0, 1 + seatUp, 6.6) or CFrame.new(0, 1.25 + seatUp, 1.5)
+	end
+	local FACE = (typeof(info.face) == "Vector3" and info.face.Magnitude > 0.01) and info.face.Unit or nil
+	local TIPS = (type(info.tips) == "table" and #info.tips > 0) and info.tips or sled and {
 		{ 0.03, "🛷 Hold on tight! Q / L1 to brake, E / R1 to go faster" },
 		{ 0.35, "🧱 Look back: the Great Wall runs along the mountain tops!" },
 		{ 0.65, "🌲 Whoosh through the trees..." },
@@ -311,7 +423,8 @@ function BJ.ride(info)
 		{ 0.8, "⛵ The Marble Boat: a boat made of stone that can never sail!" },
 	}
 	local tipI = 1
-	local s, v = 0, sled and 4 or 0
+	local TRAIL = 10.5
+	local s, v = isTram and TRAIL * 2 or 0, sled and 4 or 0
 	local t0 = os.clock()
 	local done = false
 	local roll = 0
@@ -335,7 +448,7 @@ function BJ.ride(info)
 				v = math.min(v, math.max(3, (total - s) * 0.8))
 			end
 		else
-			local target = 6 * MODES[si]
+			local target = BASE * MODES[si]
 			v = v + math.clamp(target - v, -4 * dt, 2.5 * dt)
 			if s > total - 10 then
 				v = math.min(v, math.max(1, (total - s) * 0.5))
@@ -351,6 +464,19 @@ function BJ.ride(info)
 		local cf
 		if sled then
 			cf = CFrame.lookAt(p, p + d) * CFrame.Angles(0, 0, roll)
+		elseif isCap then
+			-- the capsule always hangs level and looks out across the bay
+			local look = FACE or V(0, 0, 1)
+			cf = CFrame.lookAt(p, p + look) * CFrame.new(0, math.sin(t * 0.9) * 0.04, 0)
+		elseif isTram then
+			local flatD = V(d.X, 0, d.Z).Unit
+			cf = CFrame.lookAt(p, p + flatD) * CFrame.new(0, math.sin(t * 7) * 0.03, 0)
+			for k, car in ipairs(cars) do
+				local pk, dk = at(s - TRAIL * k)
+				local fk = V(dk.X, 0, dk.Z).Unit
+				car:PivotTo(CFrame.lookAt(pk, pk + fk))
+			end
+			at(s)
 		else
 			local flatD = V(d.X, 0, d.Z).Unit
 			cf = CFrame.lookAt(p, p + flatD) * CFrame.new(0, math.sin(t * 1.6) * 0.1, 0) * CFrame.Angles(math.sin(t * 1.1) * 0.02, 0, roll + math.sin(t * 1.3) * 0.03)
@@ -362,7 +488,7 @@ function BJ.ride(info)
 			end
 		end
 		veh:PivotTo(cf)
-		hrp.CFrame = cf * CFrame.new(0, (sled and 0.5 or 1) + seatUp, sled and 0.4 or 6.6)
+		hrp.CFrame = cf * SEAT
 		hrp.AssemblyLinearVelocity = Vector3.zero
 		local frac = s / total
 		if TIPS[tipI] and frac >= TIPS[tipI][1] then
@@ -372,7 +498,7 @@ function BJ.ride(info)
 			end
 			tipI += 1
 		end
-		if not sled and math.random() < dt * 0.5 then
+		if isBoat and math.random() < dt * 0.5 then
 			sound(SPLASH, 0.15, 1.3)
 		end
 		if s >= total - 0.05 then
@@ -386,6 +512,9 @@ function BJ.ride(info)
 	CAS:UnbindAction("BjRideCtl")
 	fr:Destroy()
 	veh:Destroy()
+	for _, car in ipairs(cars) do
+		car:Destroy()
+	end
 	hum.Sit = false
 	riding = false
 	finish()

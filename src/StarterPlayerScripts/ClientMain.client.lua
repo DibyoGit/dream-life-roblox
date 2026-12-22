@@ -51,6 +51,7 @@ local DubaiFX = require(script.Parent:WaitForChild("DubaiFX"))
 local BarcelonaFX = require(script.Parent:WaitForChild("BarcelonaFX"))
 local JungleTrek = require(script.Parent:WaitForChild("JungleTrek"))
 local BeijingFX = require(script.Parent:WaitForChild("BeijingFX"))
+local SingaporeFX = require(script.Parent:WaitForChild("SingaporeFX"))
 Scenery.init()
 
 local state = { cash = 0, followers = 0, subs = 0, cars = {}, autographs = {}, channel = "", zone = "home", totalViews = 0, videos = 0 }
@@ -1863,6 +1864,10 @@ local SKY = {
 	-- Beijing: soft hazy morning light over the mountains; Sydney: bright clear harbour sky
 	china = { clock = 10.5, density = 0.36, haze = 1.9, color = RGB(226, 220, 204), decay = RGB(170, 150, 118), tint = RGB(255, 246, 232), sat = 0.1, cover = 0.4 },
 	australia = { clock = 13, density = 0.18, haze = 0.4, color = RGB(186, 212, 240), decay = RGB(90, 130, 180), tint = RGB(250, 252, 255), sat = 0.25, cover = 0.2 },
+	-- Singapore: warm tropical evening — golden sky, the city lights and the Supertrees just coming on
+	singapore = { clock = 18.05, density = 0.3, haze = 1.5, color = RGB(242, 200, 170), decay = RGB(150, 100, 120), tint = RGB(255, 242, 230), sat = 0.18, cover = 0.35, ambient = RGB(128, 118, 132), bright = 2.6 },
+	-- the Night Zoo (inside Singapore): moonlit night in the rainforest, dark but never black
+	nightzoo = { always = true, clock = 20.3, density = 0.38, haze = 1.1, color = RGB(70, 82, 110), decay = RGB(30, 40, 70), tint = RGB(225, 232, 255), sat = 0.05, cover = 0.3, ambient = RGB(78, 86, 112), bright = 1.4 },
 	saudi = { clock = 15.6, density = 0.4, haze = 2.8, color = RGB(242, 214, 176), decay = RGB(212, 150, 98), tint = RGB(255, 240, 220), sat = 0.06, cover = 0.05 },
 	-- the Amazon rainforest (inside the Brazil zone): humid morning mist, green light, brown river
 	amazon = { clock = 9.4, density = 0.46, haze = 2.4, color = RGB(186, 205, 186), decay = RGB(92, 120, 92), tint = RGB(238, 255, 236), sat = 0.18, cover = 0.75 },
@@ -1879,6 +1884,7 @@ local WATER = {
 	egypt = { RGB(58, 100, 86), 0.25, 0.08, 5, 0.32 }, -- the Nile: green-blue, slow and a little murky
 	-- the Yellow River: thick yellow-brown mud water; Sydney harbour: deep blue
 	china = { RGB(170, 134, 66), 0.05, 0.12, 6, 0.25 }, australia = { RGB(15, 115, 165), 0.6, 0.2, 9, 0.3 },
+	singapore = { RGB(28, 112, 122), 0.5, 0.12, 7, 0.32 }, -- Marina Bay: green-blue, calm
 	-- murky Amazon: dark tea-brown, gentle ripples, a little reflective
 	amazon = { RGB(104, 80, 46), 0.06, 0.1, 5, 0.45 }, -- café-au-lait, murky: you can't see the bottom
 }
@@ -1889,11 +1895,21 @@ local function inAmazon()
 	local hrp = char and char:FindFirstChild("HumanoidRootPart")
 	return player:GetAttribute("Zone") == "brazil" and typeof(c) == "Vector3" and hrp ~= nil and (hrp.Position - c).Magnitude < 800
 end
+-- inside Singapore's Night Zoo it is always night
+local function inNightZoo()
+	local c, r = workspace:GetAttribute("NightZooCenter"), workspace:GetAttribute("NightZooR") or 240
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	return player:GetAttribute("Zone") == "singapore" and typeof(c) == "Vector3" and hrp ~= nil and Vector3.new(hrp.Position.X - c.X, 0, hrp.Position.Z - c.Z).Magnitude < r
+end
 local currentSky = SKY.home
 -- day / night: "day" uses each city's own daytime, "night" is late evening with city lights, "cycle" runs a full day in 12 minutes
 local timeMode = "day"
 local cycleClock = 12
 local function cityClock(sky)
+	if sky.always then
+		return sky.clock -- (the Night Zoo stays dark whatever the time mode)
+	end
 	if timeMode == "night" then
 		return 21.2
 	elseif timeMode == "cycle" then
@@ -1963,7 +1979,8 @@ local function applyZone()
 		Lighting.OutdoorAmbient = Color3.fromRGB(125, 128, 138)
 		Lighting.Brightness = 3
 		local jungle = inAmazon()
-		local sky = jungle and SKY.amazon or SKY[z] or SKY.home
+		local zoo = not jungle and inNightZoo()
+		local sky = jungle and SKY.amazon or (zoo and SKY.nightzoo) or SKY[z] or SKY.home
 		currentSky = sky
 		local terr = workspace.Terrain
 		local w = WATER[jungle and "amazon" or z] or defaultWater
@@ -2001,10 +2018,10 @@ player:GetAttributeChangedSignal("Zone"):Connect(applyZone)
 player:GetAttributeChangedSignal("Planet"):Connect(applyZone)
 -- entering / leaving the Amazon changes the sky and the colour of the river
 task.spawn(function()
-	local was = false
+	local was = 0
 	while true do
 		task.wait(1.5)
-		local now = inAmazon()
+		local now = inAmazon() and 1 or (inNightZoo() and 2 or 0)
 		if now ~= was then
 			was = now
 			applyZone()
@@ -2055,7 +2072,7 @@ UIS.InputBegan:Connect(function(input, gp)
 	end
 end)
 RunService.Heartbeat:Connect(function(dt)
-	if timeMode == "cycle" and player:GetAttribute("Zone") ~= "space" and not AmazonTour.lightingBusy() and not WaterSports.lightingBusy() then
+	if timeMode == "cycle" and player:GetAttribute("Zone") ~= "space" and not currentSky.always and not AmazonTour.lightingBusy() and not WaterSports.lightingBusy() then
 		cycleClock = (cycleClock + dt * 24 / 720) % 24
 		Lighting.ClockTime = cycleClock
 	end
@@ -3050,6 +3067,7 @@ DubaiFX.init(gui, Action)
 BarcelonaFX.init(gui, Action)
 JungleTrek.init(gui, Action)
 BeijingFX.init(gui, Action)
+SingaporeFX.init()
 MapView.init(gui, Action, function()
 	return catalog
 end)

@@ -589,6 +589,14 @@ local STYLES = {
 		awnings = { C(0, 110, 60), C(255, 205, 0), C(30, 60, 120) },
 		traffic = { "car", "car", "bus", "taxi" }, taxiColor = C(245, 245, 245),
 	},
+	-- Singapore: tall glass towers, white and pale stone, palms and rain trees everywhere
+	singapore = {
+		floors = { 10, 40 }, glass = 0.75, big = 0.5, trees = true, palms = true, leftHand = true,
+		walls = { { C(240, 240, 236), M.Concrete }, { C(220, 214, 200), M.Limestone }, { C(200, 205, 210), M.Concrete } },
+		glassColors = { C(90, 150, 170), C(130, 175, 190), C(60, 110, 140), C(110, 160, 150) }, windowGlass = C(55, 80, 95), frame = C(220, 222, 226),
+		awnings = { C(237, 41, 57), C(255, 255, 255), C(40, 120, 90) },
+		traffic = { "car", "car", "taxi", "bus" }, taxiColor = C(30, 100, 200),
+	},
 	riyadh = {
 		floors = { 4, 22 }, glass = 0.45, big = 0.35, palms = true,
 		walls = { { C(214, 190, 150), M.Sandstone }, { C(232, 220, 195), M.Limestone }, { C(196, 160, 115), M.Sandstone }, { C(240, 236, 226), M.Concrete } },
@@ -1658,7 +1666,7 @@ local CITY_PROPS = {
 	london = { "phonebox", "postbox" }, nyc = { "hydrant", "hotdog" }, paris = { "cafe", "morris" },
 	tokyo = { "vending", "lanterns" }, barcelona = { "mosaicbench", "orangetree" }, rio = { "coconut", "hydrant" },
 	cairo = { "spicestall", "spicestall" }, agra = { "chai", "cow" }, madrid = { "cafe", "orangetree" },
-	riyadh = { "coffeecart", "majlis" }, beijing = { "lanterns", "vending" }, sydney = { "cafe", "hydrant" },
+	riyadh = { "coffeecart", "majlis" }, beijing = { "lanterns", "vending" }, sydney = { "cafe", "hydrant" }, singapore = { "vending", "cafe" },
 }
 
 local function cityGrid(z, opts)
@@ -2175,7 +2183,7 @@ local SNACK_LOOK = {
 	india = { C(240, 130, 30), C(255, 255, 255), "CHAAT & CHAI" }, space = { C(40, 45, 60), C(120, 200, 255), "SPACE FOOD" },
 	zoo = { C(60, 120, 50), C(255, 230, 120), "ZOO CAFÉ" },
 	china = { C(172, 34, 28), C(255, 215, 80), "饺子 DUMPLING HOUSE" }, australia = { C(0, 110, 60), C(255, 205, 0), "AUSSIE PIE SHOP" },
-	saudi = { C(0, 108, 53), C(255, 255, 255), "QAHWA & KABSA" }, amazon = { C(40, 90, 40), C(250, 200, 60), "JUNGLE LODGE CAFÉ" },
+	saudi = { C(0, 108, 53), C(255, 255, 255), "QAHWA & KABSA" }, singapore = { C(237, 41, 57), C(255, 255, 255), "HAWKER STALL" }, amazon = { C(40, 90, 40), C(250, 200, 60), "JUNGLE LODGE CAFÉ" },
 }
 
 -- snack counter: walk along it, each food has its own buy button
@@ -2255,6 +2263,7 @@ local HISTORY = {
 	madrid = { "MADRID, SPAIN", "👑 Madrid became the capital of Spain in 1561", "🏰 Its Royal Palace is one of the biggest palaces in Europe", "🖼️ The Prado art museum opened in 1819", "⛰️ At about 650 m high, it is one of the highest capitals in Europe" },
 	china = { "BEIJING, CHINA", "🧱 The Great Wall is over 21,000 km long and was built over 2,000 years", "🏯 The Forbidden City palace has almost 9,000 rooms", "🌊 The Yellow River is named after the yellow mud it carries", "🧭 Paper, the compass and fireworks were invented in China" },
 	australia = { "SYDNEY, AUSTRALIA", "🪃 Aboriginal people have lived in Australia for more than 60,000 years", "🎭 The Opera House opened in 1973 — its roof looks like sails", "🌉 The Harbour Bridge (1932) is nicknamed 'the Coathanger'", "🦘 Kangaroos and koalas live in the wild only in Australia" },
+	singapore = { "SINGAPORE", "🦁 'Singapura' means 'Lion City'", "🏝️ Singapore is an island, a city and a country all at once", "🌳 It's called a 'City in a Garden' — trees and plants grow everywhere, even up the buildings", "🗣️ It has four official languages: English, Malay, Mandarin and Tamil", "🚢 Its port is one of the busiest in the world" },
 	saudi = { "RIYADH, SAUDI ARABIA", "🌴 'Riyadh' means 'the gardens' — it grew around a desert oasis", "🏰 Masmak Fortress, made of mud bricks, was built around 1865", "🇸🇦 The Kingdom of Saudi Arabia was founded in 1932", "🏙️ From a small town it has grown into a city of over 7 million people" },
 }
 local function historyBoard(f, cf, info)
@@ -2593,7 +2602,7 @@ local function airportArea(z)
 		france = { C(20, 50, 140), C(255, 255, 255) }, dubai = { C(20, 20, 24), C(212, 175, 55) }, brazil = { C(20, 140, 60), C(255, 220, 0) },
 		london = { C(170, 20, 30), C(255, 255, 255) }, egypt = { C(30, 30, 30), C(235, 200, 120) }, india = { C(255, 140, 30), C(20, 100, 40) },
 		madrid = { C(245, 245, 245), C(95, 40, 125) }, saudi = { C(0, 108, 53), C(255, 255, 255) },
-		china = { C(190, 20, 30), C(255, 215, 0) }, australia = { C(0, 110, 60), C(255, 205, 0) },
+		china = { C(190, 20, 30), C(255, 215, 0) }, australia = { C(0, 110, 60), C(255, 205, 0) }, singapore = { C(237, 41, 57), C(255, 255, 255) },
 	}
 	local wc = WELCOME[z.id]
 	if wc then
@@ -2634,6 +2643,7 @@ WB.ZONE_LIST = {
 	{ id = "saudi", name = "Riyadh, Saudi Arabia", short = "Riyadh", emoji = "🦅", origin = V(6000, 0, -3000) },
 	{ id = "china", name = "Beijing, China", short = "Beijing", emoji = "🐉", origin = V(-6000, 0, 0) },
 	{ id = "australia", name = "Sydney, Australia", short = "Sydney", emoji = "🦘", origin = V(-6000, 0, 3000) },
+	{ id = "singapore", name = "Singapore", short = "Singapore", emoji = "🦁", origin = V(-6000, 0, -3000) },
 	{ id = "space", name = "The Moon", short = "Moon Base", emoji = "🌙", origin = V(0, 2500, -14000) },
 }
 WB.zones = {}
@@ -3847,15 +3857,23 @@ function WB.animal(kind, s)
 		end
 	end
 
-	if kind == "lion" or kind == "lioness" then
+	if kind == "lion" or kind == "lioness" or kind == "tiger" then
 		local male = kind == "lion"
-		local fur = male and C(196, 148, 84) or C(206, 164, 104)
-		local light, mane, dark = C(232, 205, 160), C(110, 64, 30), C(60, 38, 25)
+		local tiger = kind == "tiger"
+		local fur = tiger and C(214, 116, 38) or (male and C(196, 148, 84) or C(206, 164, 104))
+		local light, mane, dark = tiger and C(246, 240, 228) or C(232, 205, 160), C(110, 64, 30), tiger and C(28, 22, 20) or C(60, 38, 25)
 		-- body: chest, belly and haunches
 		O(V(3.0, 3.0, 6.6), V(0, 4.2, 0.3), fur, M.Fabric)
 		O(V(3.1, 3.3, 3.2), V(0, 4.4, -2.1), fur, M.Fabric)
 		O(V(2.9, 3.0, 3.1), V(0, 4.3, 2.6), fur, M.Fabric)
 		O(V(2.2, 1.2, 4.8), V(0, 3.1, 0.4), light, M.Fabric)
+		if tiger then
+			-- black stripes wrapping round the body and the haunches
+			for i = 0, 8 do
+				local zz = -2.9 + i * 0.72
+				O(V(3.18, 3.12, 0.26), V(0, 4.3, zz), dark, M.Fabric, CFrame.Angles(math.rad(i % 2 == 0 and 8 or -8), 0, 0))
+			end
+		end
 		leg(-0.95, -2.3, 4.1, 1.1, fur, light, 1, "paw")
 		leg(0.95, -2.3, 4.1, 1.1, fur, light, -1, "paw")
 		leg(-1.0, 2.7, 4.3, 1.25, fur, light, -1, "paw")
@@ -3885,7 +3903,15 @@ function WB.animal(kind, s)
 				P(V(1.1, 0.03, 0.03), V(sx * 0.95, hy - 0.45 + w * 0.12, hz - 1.4), C(240, 240, 235), SMOOTH, CFrame.Angles(0, deg(sx * 15), deg(sx * w * 8)), "head") -- whiskers
 			end
 		end
-		tail({ V(0, 4.8, 4.0), V(0, 4.0, 5.2), V(0, 2.6, 5.9), V(0, 1.6, 6.3) }, 0.4, 0.3, fur, dark, 0.55)
+		if tiger then
+			for _, sx in ipairs({ -1, 1 }) do
+				O(V(0.25, 0.9, 1.2), V(sx * 0.98, hy + 0.3, hz - 0.2), dark, M.Fabric, CFrame.Angles(0, 0, sx * 0.3), "head") -- face stripes
+			end
+			O(V(1.4, 0.22, 1.0), V(0, hy + 0.98, hz - 0.3), dark, M.Fabric, nil, "head")
+			tail({ V(0, 4.8, 4.0), V(0, 4.0, 5.2), V(0, 2.6, 5.9), V(0, 1.6, 6.3) }, 0.4, 0.3, fur, dark, 0.45)
+		else
+			tail({ V(0, 4.8, 4.0), V(0, 4.0, 5.2), V(0, 2.6, 5.9), V(0, 1.6, 6.3) }, 0.4, 0.3, fur, dark, 0.55)
+		end
 	elseif kind == "elephant" then
 		local skin, dark, tusk = C(132, 128, 124), C(105, 100, 98), C(242, 236, 220)
 		O(V(6.2, 6.0, 9.6), V(0, 8.0, 0.3), skin, M.Slate)
@@ -20348,6 +20374,905 @@ function Lands.bjArt(z, f)
 	WB.bj.art = CFrame.lookAt(P(910, 3, 20), P(910, 6, 44))
 end
 
+---------------- SINGAPORE: Marina Bay, the Merlion, Gardens by the Bay, the Flyer, the river and the Night Zoo ----------------
+-- round the corners of a path (Chaikin), then cut it into pieces about `step` studs long
+function Lands.smoothPath(wp, iters, step)
+	for _ = 1, iters do
+		local nw = { wp[1] }
+		for i = 1, #wp - 1 do
+			table.insert(nw, wp[i]:Lerp(wp[i + 1], 0.25))
+			table.insert(nw, wp[i]:Lerp(wp[i + 1], 0.75))
+		end
+		table.insert(nw, wp[#wp])
+		wp = nw
+	end
+	local out = {}
+	for i = 1, #wp - 1 do
+		local a, b = wp[i], wp[i + 1]
+		local n = math.max(1, math.floor((b - a).Magnitude / step))
+		for k = 0, n - 1 do
+			table.insert(out, a:Lerp(b, k / n))
+		end
+	end
+	table.insert(out, wp[#wp])
+	return out
+end
+
+-- a waterside railing: posts and a polished top rail from a to b
+function Lands.sgRail(f, a, b, col)
+	col = col or C(235, 236, 240)
+	local nc = { CanCollide = false }
+	local len = (b - a).Magnitude
+	local cf = CFrame.lookAt((a + b) / 2, b)
+	box(f, V(0.35, 0.35, len), cf * CFrame.new(0, 3, 0), col, M.Metal)
+	box(f, V(0.2, 0.2, len), cf * CFrame.new(0, 1.6, 0), col, M.Metal, nc)
+	for k = 0, math.floor(len / 8) do
+		box(f, V(0.4, 3, 0.4), CFrame.new(a:Lerp(b, math.min(1, k * 8 / len)) + V(0, 1.5, 0)), col, M.Metal, nc)
+	end
+end
+
+-- 🦁🐟 the Merlion: a lion's head on a fish's body, rising out of the waves and spouting water.
+-- cf: at its feet, looking along -Z
+function Lands.sgMerlion(f, cf)
+	local W, Wd = C(242, 240, 234), C(222, 220, 214)
+	local nc = { CanCollide = false }
+	local function B(size, pos, col, rot)
+		return Lands.blob(f, size, cf * CFrame.new(pos) * (rot or CFrame.new()), col or W, M.Concrete)
+	end
+	-- the waves it rises from
+	B(V(12, 5, 12), V(0, 2.4, 0.5), C(205, 210, 214))
+	for i = 0, 6 do
+		local a = i / 7 * math.pi * 2
+		B(V(4.4, 3, 4.4), V(math.cos(a) * 5, 3.6 + (i % 2) * 0.8, math.sin(a) * 5 + 0.5), C(215, 220, 224))
+	end
+	-- the fish body with its curling tail
+	B(V(7, 11, 8), V(0, 9.5, 1.2))
+	B(V(5.4, 4.6, 5), V(0, 5.8, 3.4))
+	B(V(3.6, 3.4, 4), V(0, 7.6, 6.2), Wd)
+	B(V(2.6, 3.4, 2.6), V(0, 10.2, 7.2), Wd)
+	B(V(0.8, 4, 3.6), V(0, 12.8, 7.6), W, CFrame.Angles(math.rad(-25), 0, 0)) -- the tail fin
+	for _, sx in ipairs({ -1, 1 }) do
+		B(V(0.7, 4.4, 3.2), V(sx * 3.6, 9.6, 1.6), Wd, CFrame.Angles(math.rad(30), 0, sx * math.rad(20))) -- side fins
+	end
+	for k = 0, 5 do -- rows of scales
+		B(V(6.6 - k * 0.3, 0.5, 7.4 - k * 0.3), V(0, 6.6 + k * 1.4, 1.4), Wd)
+	end
+	-- chest, head and mane
+	B(V(6.6, 7, 6.2), V(0, 13.6, -0.6))
+	B(V(7.4, 7, 7), V(0, 18.6, -1.6))
+	for i = 0, 15 do
+		local a = i / 16 * math.pi * 2
+		B(V(2.8, 2.8, 3.6), V(math.cos(a) * 4.1, 18.6 + math.sin(a) * 4.1, -0.4), i % 2 == 0 and W or Wd)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for k = 0, 2 do
+			B(V(2.4, 3, 2.6), V(sx * (2.6 - k * 0.3), 15.4 - k * 1.6, -0.6 + k * 0.3), Wd) -- the mane flowing down
+		end
+		B(V(1.8, 2.2, 1.2), V(sx * 2.4, 22.2, -1.4)) -- ears
+		ball(f, 0.9, (cf * CFrame.new(sx * 1.5, 19.6, -5)).Position, C(40, 40, 45), M.SmoothPlastic, nc)
+		B(V(1.6, 0.6, 1.2), V(sx * 1.5, 20.5, -4.6), Wd) -- brows
+	end
+	B(V(4.2, 3.2, 3.4), V(0, 17, -5)) -- muzzle
+	box(f, V(1.4, 0.8, 0.8), cf * CFrame.new(0, 18.2, -6.6), C(110, 105, 100), M.Concrete, nc) -- nose
+	box(f, V(2.8, 1.3, 1.4), cf * CFrame.new(0, 15.9, -6), C(70, 60, 60), M.Concrete, nc) -- the open mouth
+	B(V(3.4, 1.2, 2.6), V(0, 15, -5.4)) -- lower jaw
+	-- the jet of water from its mouth, arcing into the bay
+	local mouth = (cf * CFrame.new(0, 16, -6.8)).Position
+	local fwd = cf.LookVector
+	local jet = box(f, V(0.4, 0.4, 0.4), CFrame.lookAt(mouth, mouth + fwd + V(0, 0.28, 0)), W, M.Concrete, { Transparency = 1, CanCollide = false, CanQuery = false })
+	local pe = Instance.new("ParticleEmitter")
+	pe.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	pe.EmissionDirection = Enum.NormalId.Front
+	pe.Rate = 140
+	pe.Speed = NumberRange.new(30, 34)
+	pe.Lifetime = NumberRange.new(1.4, 1.6)
+	pe.Acceleration = V(0, -46, 0)
+	pe.SpreadAngle = Vector2.new(3, 3)
+	pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 2.6) })
+	pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.25), NumberSequenceKeypoint.new(0.8, 0.5), NumberSequenceKeypoint.new(1, 1) })
+	pe.Color = ColorSequence.new(C(235, 245, 255), C(200, 225, 240))
+	pe.LightEmission = 0.15
+	pe.Parent = jet
+	return jet
+end
+
+-- 🎭 one of the Esplanade's two "durian" domes: a big rounded shell covered in pointed sunshades
+function Lands.sgDurian(f, c, sx, sy, sz)
+	local shell = box(f, V(sx, sy * 2, sz), CFrame.new(c), C(150, 146, 132), M.Metal)
+	local m = Instance.new("SpecialMesh")
+	m.MeshType = Enum.MeshType.Sphere
+	m.Parent = shell
+	local n = 46
+	for i = 0, n - 1 do
+		local y = 0.08 + (i + 0.5) / n * 0.9 -- (upper half only)
+		local r = math.sqrt(1 - y * y)
+		local a = i * 2.39996
+		local u = V(math.cos(a) * r, y, math.sin(a) * r)
+		local p = c + V(u.X * sx / 2, u.Y * sy, u.Z * sz / 2)
+		local nrm = V(u.X / sx, u.Y / sy, u.Z / sz).Unit
+		box(f, V(2.6, 2.6, 1.4), CFrame.lookAt(p, p + nrm) * CFrame.Angles(0, 0, math.rad(45)), C(120, 116, 104), M.Metal, { CanCollide = false })
+	end
+end
+
+-- 🌊 MARINA BAY: the waterside promenade, the Merlion, the Esplanade, the ArtScience lotus, Boat Quay's
+-- old shophouses and the river cruise, and the light-and-water show in front of the towers
+function Lands.sgBay(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local stone = C(214, 208, 198)
+	local function walk(cx, cz, sx, sz)
+		box(f, V(sx, 0.5, sz), CFrame.new(P(cx, LIFT + 0.05, cz)), stone, M.Granite, nc)
+	end
+	walk(412, -398, 16, 52)
+	walk(412, -252, 16, 184)
+	walk(556, -428, 296, 16)
+	walk(556, -152, 296, 16)
+	-- railings along the water
+	Lands.sgRail(f, P(420, 0, -420), P(420, 0, -374))
+	Lands.sgRail(f, P(420, 0, -342), P(420, 0, -162))
+	Lands.sgRail(f, P(422, 0, -420), P(700, 0, -420))
+	Lands.sgRail(f, P(422, 0, -160), P(700, 0, -160))
+	Lands.sgRail(f, P(346, 0, -374), P(404, 0, -374))
+	Lands.sgRail(f, P(346, 0, -342), P(404, 0, -342))
+	-- lamps and rain trees on the land side of the promenades
+	for zz = -410, -170, 34 do
+		if zz < -380 or zz > -336 then
+			streetLamp(f, P(405, 0, zz), V(1, 0, 0))
+			tree(f, P(398, 0, zz + 17), C(70, 128, 58), 13)
+		end
+	end
+	for x = 440, 690, 36 do
+		streetLamp(f, P(x, 0, -435), V(0, 0, 1))
+		tree(f, P(x + 18, 0, -444), C(70, 128, 58), 13)
+		streetLamp(f, P(x, 0, -145), V(0, 0, -1))
+	end
+	-- the arched footbridge over the mouth of the river (boats pass underneath)
+	local N = 12
+	for k = 0, N - 1 do
+		local u0, u1 = k / N, (k + 1) / N
+		local a = P(412, 0.6 + math.sin(u0 * math.pi) * 7.4, -378 + u0 * 40)
+		local b = P(412, 0.6 + math.sin(u1 * math.pi) * 7.4, -378 + u1 * 40)
+		local cf = CFrame.lookAt((a + b) / 2, b)
+		local len = (b - a).Magnitude
+		box(f, V(14, 0.8, len + 0.2), cf, stone, M.Granite)
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(0.4, 0.4, len + 0.1), cf * CFrame.new(sx * 6.8, 3, 0), C(235, 236, 240), M.Metal, nc)
+			box(f, V(0.4, 3, 0.4), cf * CFrame.new(sx * 6.8, 1.5, -len / 2), C(235, 236, 240), M.Metal, nc)
+		end
+	end
+	-- 🦁 MERLION PARK: a stone pier out into the bay
+	box(f, V(26, 1.2, 34), CFrame.new(P(431, 0.3, -296)), stone, M.Granite)
+	Lands.sgRail(f, P(444, 0.9, -313), P(444, 0.9, -279))
+	Lands.sgRail(f, P(420, 0.9, -313), P(444, 0.9, -313))
+	Lands.sgRail(f, P(420, 0.9, -279), P(444, 0.9, -279))
+	Lands.sgMerlion(f, CFrame.lookAt(P(436, 0.9, -296), P(500, 0.9, -296)))
+	local ms = box(f, V(4, 1.6, 0.4), CFrame.new(P(424, 1.8, -283)), C(30, 60, 90), M.Metal)
+	WB.label(ms, "🦁🐟 THE MERLION\nHalf lion, half fish — the symbol of Singapore, the 'Lion City'", 3, C(255, 240, 210), 20, 3.4)
+	addPerson({ zone = z.id, cf = CFrame.lookAt(P(426, 0.9, -288), P(436, 14, -296)), wave = true })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(P(428, 0.9, -304), P(436, 14, -296)) })
+	-- 🎭 THE ESPLANADE: two spiky domes by the bay
+	Lands.sgDurian(f, P(462, 0, -478), 46, 19, 56)
+	Lands.sgDurian(f, P(526, 0, -472), 38, 16, 46)
+	local es = sign(f, "🎭 ESPLANADE · Theatres on the Bay", CFrame.lookAt(P(494, 4, -446), P(494, 4, -430)), V(24, 2.6, 0.4), C(40, 40, 44), C(255, 255, 255))
+	box(f, V(0.6, 3, 0.6), CFrame.new(P(494, 1.5, -446)), C(60, 60, 60), M.Metal)
+	-- 🪷 THE ARTSCIENCE MUSEUM: a white lotus with its "petals" reaching up and out
+	local lc = P(456, 0, -118)
+	box(f, V(44, 0.3, 40), CFrame.new(lc + V(0, 0.35, 0)), C(70, 140, 160), M.Glass, { Transparency = 0.2, CanCollide = false })
+	vcyl(f, 7, 13, lc + V(0, 3.5, 0), C(236, 236, 234), M.Concrete)
+	for i = 0, 9 do
+		local ang = math.rad(-90 + (i - 4.5) * 19)
+		local pcf = CFrame.new(lc + V(0, 9, 0)) * CFrame.Angles(0, ang, 0) * CFrame.new(0, 0, -9) * CFrame.Angles(math.rad(28 + (i % 2) * 8), 0, 0)
+		Lands.blob(f, V(6, 3, 22), pcf, C(244, 244, 242), M.Concrete)
+		ball(f, 1.6, (pcf * CFrame.new(0, 0.6, -10.4)).Position, C(160, 200, 220), M.Glass, { Transparency = 0.2, CanCollide = false })
+	end
+	local as = box(f, V(3, 1.2, 0.3), CFrame.new(lc + V(0, 1.4, -21)), C(40, 40, 44), M.Metal)
+	WB.label(as, "🪷 ARTSCIENCE MUSEUM — shaped like a lotus flower", 3, C(255, 255, 255), 16, 2)
+	-- 🏮 BOAT QUAY: rows of colourful old shophouses on both banks of the river
+	local PAST = { C(244, 190, 120), C(160, 210, 200), C(240, 160, 150), C(250, 225, 140), C(190, 200, 240), C(230, 170, 200) }
+	for _, bank in ipairs({ { -383, 1 }, { -333, -1 } }) do
+		for i = 0, 4 do
+			local x = 350 + i * 9.6 + 4.8
+			local cf = CFrame.lookAt(P(x, 0, bank[1]), P(x, 0, bank[1] + bank[2] * 10))
+			local col = PAST[(i + (bank[2] > 0 and 0 or 3)) % #PAST + 1]
+			box(f, V(9.4, 12, 14), cf * CFrame.new(0, 6, 1), col, M.Plaster)
+			box(f, V(9.4, 4, 2.6), cf * CFrame.new(0, 2, -6.6), C(60, 50, 45), M.Wood, nc) -- the shady arcade
+			for _, sx in ipairs({ -1, 1 }) do
+				box(f, V(0.8, 4, 0.8), cf * CFrame.new(sx * 4.2, 2, -6.4), C(250, 248, 240), M.Plaster)
+				for fl = 0, 1 do
+					box(f, V(2.2, 2.8, 0.3), cf * CFrame.new(sx * 2.2, 6.6 + fl * 3.4, -6.05), C(40, 110, 90), M.Wood, nc) -- shutters
+				end
+			end
+			box(f, V(10, 0.6, 15.6), cf * CFrame.new(0, 12.2, 1), C(250, 248, 240), M.Plaster)
+			Lands.cnRoof(f, cf * CFrame.new(0, 12.4, 1), 8.6, 13, 3, C(190, 90, 60))
+			if bank[2] < 0 and i % 2 == 0 then -- riverside café umbrellas
+				local up = (cf * CFrame.new(0, 0, -8.8)).Position
+				vcyl(f, 4.4, 0.25, up + V(0, 2.2, 0), C(240, 240, 240), M.Metal)
+				vcyl(f, 0.4, 6, up + V(0, 4.4, 0), i % 4 == 0 and C(200, 40, 40) or C(250, 250, 250), M.Fabric, nc)
+				box(f, V(2.4, 1.6, 2.4), CFrame.new(up + V(0, 0.8, 0)), C(120, 80, 50), M.Wood)
+			end
+		end
+	end
+	for x = 352, 396, 11 do
+		Lands.cnLantern(f, P(x, 7, -376))
+	end
+	-- the river-cruise quay (south bank)
+	box(f, V(12, 0.6, 4), CFrame.new(P(378, 0.4, -346)), C(150, 115, 80), M.WoodPlanks)
+	local qb = box(f, V(1.6, 4, 1.6), CFrame.new(P(372, 2.6, -340)), C(30, 90, 160), M.Metal)
+	prompt(qb, "River cruise 🛶", "Bumboat round Marina Bay", "bjRide", "bumboat")
+	WB.label(qb, "🛶 RIVER CRUISE · round Marina Bay", 4, C(200, 235, 255), 14, 2)
+	local wp = {}
+	for _, q in ipairs({ { 372, -358 }, { 404, -358 }, { 430, -358 }, { 462, -350 }, { 470, -310 }, { 474, -260 }, { 486, -210 }, { 520, -184 }, { 600, -184 },
+		{ 670, -188 }, { 688, -222 }, { 688, -300 }, { 678, -380 }, { 620, -400 }, { 540, -402 }, { 480, -396 }, { 452, -372 }, { 430, -358 }, { 404, -358 }, { 372, -358 } }) do
+		table.insert(wp, P(q[1], 0.25, q[2]))
+	end
+	local quayCf = CFrame.lookAt(P(386, 3.6, -341), P(400, 3.6, -341))
+	WB.bjRides = WB.bjRides or {}
+	WB.bjRides.bumboat = {
+		zone = z.id, kind = "bumboat", name = "Marina Bay River Cruise", pts = Lands.smoothPath(wp, 2, 4), arrive = quayCf, xp = 40,
+		msg = "🛶 Back at Boat Quay — what a cruise round Marina Bay!",
+		post = "Cruised round Marina Bay on a bumboat 🛶🦁 — saw the Merlion spouting water!",
+		tips = {
+			{ 0.03, "🛶 Bumboats used to carry goods up this river — now they carry visitors!" },
+			{ 0.2, "🦁 On your left: the Merlion, spouting water into the bay" },
+			{ 0.4, "🪷 The ArtScience Museum — it looks like a lotus flower" },
+			{ 0.52, "🏙️ Look up: a garden and a pool on top of three towers!" },
+			{ 0.75, "🎡 The Singapore Flyer, one of the biggest wheels in the world" },
+			{ 0.88, "🎭 The Esplanade — people call it 'the durians' after the spiky fruit" },
+		},
+	}
+	-- the light-and-water show in front of the towers (the players' screens run it at night: tag SgFountain)
+	for i = 0, 7 do
+		local fp = box(f, V(1.4, 0.4, 1.4), CFrame.new(P(556 + i * 18, 0.1, -172)), C(60, 60, 65), M.Metal, { CanCollide = false })
+		local pe = Instance.new("ParticleEmitter")
+		pe.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		pe.EmissionDirection = Enum.NormalId.Top
+		pe.Rate = 70
+		pe.Speed = NumberRange.new(34, 40)
+		pe.Lifetime = NumberRange.new(1.6, 1.9)
+		pe.Acceleration = V(0, -40, 0)
+		pe.SpreadAngle = Vector2.new(6, 6)
+		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 3) })
+		pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+		pe.LightEmission = 0.8
+		pe.Enabled = false
+		pe.Parent = fp
+		local l = Instance.new("PointLight")
+		l.Range, l.Brightness, l.Enabled = 26, 2, false
+		l.Parent = fp
+		fp:SetAttribute("Idx", i)
+		CollectionService:AddTag(fp, "SgFountain")
+	end
+	WB.sg = WB.sg or {}
+	WB.sg.merlion = CFrame.lookAt(P(426, 4, -290), P(436, 14, -296))
+end
+
+
+-- 🏙️ THE SKY TOWERS: three tall towers holding up a long garden "ship" on the roof, with an infinity pool
+-- that looks out over the bay (a lift takes you up), and a curved-roof shopping mall at their feet
+function Lands.sgSkyPark(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local H, TZ = 190, -105
+	local glass, band = C(150, 178, 196), C(236, 238, 240)
+	for _, tx in ipairs({ 560, 610, 660 }) do
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(11, H, 18), CFrame.new(P(tx + sx * 6, H / 2, TZ)), glass, M.Glass, { Reflectance = 0.12 })
+		end
+		box(f, V(1.4, H, 18.4), CFrame.new(P(tx, H / 2, TZ)), C(60, 70, 80), M.Glass) -- the dark seam between the legs
+		-- the west leg leans out at the bottom
+		box(f, V(9, 70, 17), CFrame.new(P(tx - 13, 33, TZ)) * CFrame.Angles(0, 0, math.rad(-9)), glass, M.Glass, { Reflectance = 0.12 })
+		for y = 12, H - 6, 12 do
+			local b = box(f, V(23.6, 0.5, 18.6), CFrame.new(P(tx, y, TZ)), band, M.Concrete, nc)
+			b:SetAttribute("NightColor", C(255, 228, 180))
+			CollectionService:AddTag(b, "NightGlow")
+		end
+	end
+	-- the SkyPark: a long ship-shaped deck across all three roofs, pointing out over the east end
+	local top = H + 5
+	box(f, V(160, 5, 34), CFrame.new(P(612, H + 2.5, TZ)), C(232, 232, 230), M.Concrete)
+	for _, sz in ipairs({ -1, 1 }) do
+		box(f, V(44, 5, 18), CFrame.new(P(704, H + 2.5, TZ + sz * 6)) * CFrame.Angles(0, sz * math.rad(14), 0), C(232, 232, 230), M.Concrete)
+	end
+	local strip = box(f, V(206, 0.8, 34.6), CFrame.new(P(624, H + 0.4, TZ)), C(70, 80, 95), M.Metal)
+	strip:SetAttribute("NightColor", C(150, 200, 255))
+	CollectionService:AddTag(strip, "NightGlow")
+	box(f, V(150, 0.4, 32), CFrame.new(P(610, top + 0.2, TZ)), C(200, 190, 170), M.WoodPlanks, nc)
+	-- the infinity pool along the bay side
+	box(f, V(122, 0.8, 9), CFrame.new(P(606, top + 0.5, TZ - 11)), C(60, 175, 220), M.Glass, { Transparency = 0.15, CanCollide = false })
+	box(f, V(124, 1, 0.6), CFrame.new(P(606, top + 0.6, TZ - 6.3)), C(245, 245, 245), M.Marble)
+	-- glass railings round the edge
+	for _, e in ipairs({ { 612, TZ - 16.8, 160, 0.3 }, { 612, TZ + 16.8, 160, 0.3 }, { 532, TZ, 0.3, 34 } }) do
+		box(f, V(e[3], 3.4, e[4]), CFrame.new(P(e[1], top + 1.7, e[2])), C(200, 225, 235), M.Glass, { Transparency = 0.55 })
+	end
+	for _, sz in ipairs({ -1, 1 }) do
+		box(f, V(44, 3.4, 0.3), CFrame.new(P(704, top + 1.7, TZ + sz * 14.6)) * CFrame.Angles(0, sz * math.rad(14), 0), C(200, 225, 235), M.Glass, { Transparency = 0.55 })
+	end
+	-- palms, sun loungers and a view deck
+	for x = 548, 676, 16 do
+		palm(f, P(x, top + 0.4, TZ + 12))
+		box(f, V(1.8, 0.6, 4.2), CFrame.new(P(x + 6, top + 0.7, TZ - 3)), C(250, 250, 248), M.Fabric)
+	end
+	-- the lift up from the promenade
+	local lb = box(f, V(2, 4, 2), CFrame.new(P(585, 2, TZ - 18)), C(40, 50, 60), M.Metal)
+	prompt(lb, "Lift to the SkyPark 🏊", "Top of the Sky Towers", "towerLift", "skypark:0:1")
+	WB.label(lb, "🏙️ LIFT · SKYPARK & INFINITY POOL", 4, C(200, 235, 255), 14, 2)
+	local tb = box(f, V(2, 4, 2), CFrame.new(P(560, top + 2, TZ + 6)), C(40, 50, 60), M.Metal)
+	prompt(tb, "Lift back down 🛗", "Marina Bay promenade", "towerLift", "skypark:1:0")
+	WB.lifts.skypark = {
+		zone = z.id, heights = { [0] = 0, [1] = top }, icon = "🏊",
+		names = { [0] = "the bay promenade", [1] = "the SKYPARK" },
+		spots = {
+			[0] = CFrame.lookAt(P(585, 3, TZ - 26), P(585, 3, TZ - 60)),
+			[1] = CFrame.lookAt(P(600, top + 3.4, TZ - 3), P(560, top - 20, TZ - 160)),
+		},
+		msg = { [1] = "🏊 The SkyPark! A pool on the roof, 57 floors up — the whole bay below you" },
+		xp = "SkyPark", post = "Up on the SkyPark above Marina Bay 🏊🏙️ — a swimming pool in the sky!",
+	}
+	local ts = sign(f, "🏙️ MARINA BAY SKY TOWERS", CFrame.lookAt(P(610, 16, TZ - 9.6), P(610, 16, TZ - 30)), V(40, 4, 0.4), C(30, 36, 44), C(255, 255, 255))
+	ts.CanCollide = false
+	-- the mall at their feet: a long building with a wavy glass roof
+	box(f, V(150, 11, 28), CFrame.new(P(610, 5.5, -62)), C(230, 232, 234), M.Concrete)
+	box(f, V(150.4, 7, 0.4), CFrame.new(P(610, 5, -76.1)), C(120, 160, 180), M.Glass, { Transparency = 0.3 })
+	local roof = box(f, V(150, 18, 18), CFrame.new(P(610, 11, -62)), C(200, 215, 225), M.Glass, { Transparency = 0.25 })
+	roof.Shape = Enum.PartType.Cylinder
+	local ms = sign(f, "THE SHOPPES · MALL", CFrame.lookAt(P(610, 13, -76.5), P(610, 13, -90)), V(26, 2.4, 0.4), C(30, 36, 44), C(255, 230, 170))
+	ms.CanCollide = false
+	for k = 0, 3 do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(P(560 + k * 10, top + 0.4, TZ - 4), P(560 + k * 10, top, TZ - 40)), wave = k == 1 })
+	end
+	addPerson({ zone = z.id, path = { P(430, 0.4, -152), P(690, 0.4, -152) }, minY = o.Y - 20 })
+	WB.sg = WB.sg or {}
+	WB.sg.skypark = WB.lifts.skypark.spots[1]
+end
+
+-- 🌳 a Supertree: a tall "tree" of steel covered in plants, with a big open canopy that lights up at night
+function Lands.sgSupertree(f, b, H, idx)
+	local nc = { CanCollide = false }
+	local plants = { C(110, 60, 130), C(70, 130, 70), C(150, 80, 140), C(90, 150, 80) }
+	local hT = H * 0.84
+	vcyl(f, H * 0.3, 3.6, b + V(0, H * 0.15, 0), C(170, 165, 160), M.Concrete)
+	local n = 6
+	for k = 0, n - 1 do
+		local u = (k + 0.5) / n
+		local d = 3.8 + u ^ 1.7 * 9
+		vcyl(f, hT / n + 0.1, d, b + V(0, (k + 0.5) * hT / n, 0), plants[(k + idx) % #plants + 1], M.LeafyGrass)
+	end
+	-- the steel branches spiralling up the trunk
+	for k = 0, 5 do
+		local a0 = k / 6 * math.pi * 2
+		local p0 = b + V(math.cos(a0) * 2.6, 0, math.sin(a0) * 2.6)
+		local p1 = b + V(math.cos(a0 + 1.3) * 7.2, hT, math.sin(a0 + 1.3) * 7.2)
+		local len = (p1 - p0).Magnitude
+		box(f, V(0.6, 0.6, len), CFrame.lookAt((p0 + p1) / 2, p1), C(120, 85, 70), M.Metal, nc)
+	end
+	-- the canopy: spokes, a rim and the lights
+	local R = H * 0.33
+	vcyl(f, 1.2, 14, b + V(0, hT, 0), C(120, 85, 70), M.Metal, nc)
+	vcyl(f, 0.4, R * 2, b + V(0, H - 0.6, 0), C(90, 60, 100), M.Metal, { CanCollide = false, Transparency = 0.55 })
+	local NS = 8
+	for k = 0, NS - 1 do
+		local a = k / NS * math.pi * 2
+		local p0 = b + V(math.cos(a) * 6.5, hT, math.sin(a) * 6.5)
+		local p1 = b + V(math.cos(a) * R, H, math.sin(a) * R)
+		local a2 = (k + 1) / NS * math.pi * 2
+		local p2 = b + V(math.cos(a2) * R, H, math.sin(a2) * R)
+		box(f, V(0.6, 0.6, (p1 - p0).Magnitude), CFrame.lookAt((p0 + p1) / 2, p1), C(120, 85, 70), M.Metal, nc)
+		local rim = box(f, V(0.8, 0.8, (p2 - p1).Magnitude), CFrame.lookAt((p1 + p2) / 2, p2), C(120, 85, 70), M.Metal, nc)
+		rim:SetAttribute("Tree", idx)
+		rim:SetAttribute("K", k)
+		CollectionService:AddTag(rim, "SgShow")
+		local l = ball(f, 1.4, p1 + V(0, 0.4, 0), C(120, 85, 70), M.Metal, nc)
+		l:SetAttribute("Tree", idx)
+		l:SetAttribute("K", k)
+		CollectionService:AddTag(l, "SgShow")
+	end
+end
+
+-- 🌳 GARDENS BY THE BAY: the Supertree Grove with a skyway between the tallest trees, the Flower Dome and
+-- the Cloud Forest (a misty mountain with a waterfall inside a glass dome). Every night: the light show.
+function Lands.sgGardens(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	-- winding garden paths
+	for _, seg in ipairs({ { 400, -20, 600, -20 }, { 416, -20, 416, 100 }, { 400, 100, 610, 100 }, { 560, -20, 560, 100 } }) do
+		local a, b = P(seg[1], 0, seg[2]), P(seg[3], 0, seg[4])
+		box(f, V(6, 0.4, (b - a).Magnitude + 6), CFrame.lookAt((a + b) / 2 + V(0, LIFT + 0.05, 0), b + V(0, LIFT + 0.05, 0)), C(205, 195, 175), M.Pavement, nc)
+	end
+	-- the grove
+	local GC = P(480, 0, 45)
+	local trees = { { 470, 32, 72 }, { 500, 58, 66 }, { 446, 64, 60 } }
+	for i = 0, 8 do
+		local a = i / 9 * math.pi * 2 + 0.3
+		table.insert(trees, { 480 + math.cos(a) * 46, 45 + math.sin(a) * 38, 40 + (i * 7) % 18 })
+	end
+	for i, t in ipairs(trees) do
+		Lands.sgSupertree(f, P(t[1], 0, t[2]), t[3], i)
+	end
+	-- the skyway: a walkway hung between the three tallest trees
+	local SY = 44
+	local route = { P(470, SY, 32), P(500, SY, 58), P(446, SY, 64) }
+	for i = 1, #route - 1 do
+		local a, b = route[i], route[i + 1]
+		local d = (b - a).Unit
+		a, b = a + d * 6, b - d * 6
+		local cf = CFrame.lookAt((a + b) / 2, b)
+		local len = (b - a).Magnitude
+		box(f, V(4.6, 0.5, len), cf, C(200, 200, 205), M.DiamondPlate)
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(0.3, 3, len), cf * CFrame.new(sx * 2.3, 1.6, 0), C(210, 230, 235), M.Glass, { Transparency = 0.5 })
+		end
+		box(f, V(5.4, 0.5, 12.4), CFrame.new(route[i] + V(0, 0, 0)) * CFrame.Angles(0, math.rad(i * 40), 0), C(200, 200, 205), M.DiamondPlate) -- landing round the trunk
+	end
+	box(f, V(5.4, 0.5, 12.4), CFrame.new(route[3]), C(200, 200, 205), M.DiamondPlate)
+	local lb = box(f, V(2, 4, 2), CFrame.new(P(476, 2, 24)), C(40, 50, 60), M.Metal)
+	prompt(lb, "Up to the Skyway 🌳", "Walk between the Supertrees", "towerLift", "skyway:0:1")
+	WB.label(lb, "🌳 SKYWAY — walk between the Supertrees", 4, C(220, 255, 220), 14, 2)
+	local d1 = (route[2] - route[1]).Unit
+	local r1 = V(-d1.Z, 0, d1.X)
+	local tb = box(f, V(1.4, 3, 1.4), CFrame.new(route[1] + d1 * 8 + r1 * 1.4 + V(0, 1.75, 0)), C(40, 50, 60), M.Metal)
+	prompt(tb, "Back down 🌿", "The garden", "towerLift", "skyway:1:0")
+	WB.lifts.skyway = {
+		zone = z.id, heights = { [0] = 0, [1] = SY }, icon = "🌳",
+		names = { [0] = "the garden", [1] = "the SKYWAY" },
+		spots = { [0] = CFrame.lookAt(P(476, 3, 18), P(476, 3, 0)), [1] = CFrame.lookAt(route[1] + d1 * 10 - r1 * 0.8 + V(0, 3.2, 0), route[2] + V(0, 3.2, 0)) },
+		msg = { [1] = "🌳 On the Skyway, high among the Supertrees! Come back at night for the light show" },
+		xp = "Supertree Skyway", post = "Walking the Skyway between the Supertrees in Singapore 🌳✨",
+	}
+	local gs = box(f, V(3, 1.4, 0.3), CFrame.new(P(470, 1.4, -14)), C(40, 70, 40), M.Wood)
+	WB.label(gs, "🌳 GARDENS BY THE BAY\nThe Supertrees light up for a light show every night 🌙✨", 4, C(220, 255, 220), 20, 3.4)
+	-- the two glass domes (you can walk inside)
+	local function dome(c, sx, sy, sz)
+		local g = box(f, V(sx, sy * 2, sz), CFrame.new(c), C(200, 225, 235), M.Glass, { Transparency = 0.6, CanCollide = false, CastShadow = false })
+		local m = Instance.new("SpecialMesh")
+		m.MeshType = Enum.MeshType.Sphere
+		m.Parent = g
+		local fr = box(f, V(sx + 0.6, sy * 2 + 0.6, sz + 0.6), CFrame.new(c), C(235, 240, 245), M.ForceField, { CanCollide = false, CastShadow = false })
+		local m2 = m:Clone()
+		m2.Parent = fr
+		vcyl(f, 1.2, math.min(sx, sz) * 0.9, c + V(0, 0.4, 0), C(190, 180, 165), M.Pavement, nc)
+	end
+	-- the Flower Dome: flower beds, olive trees and fat baobabs
+	local fd = P(645, 0, 10)
+	dome(fd, 76, 28, 54)
+	for _ = 1, 30 do
+		local a, r = rng:NextNumber(0, math.pi * 2), rng:NextNumber(4, 22)
+		ball(f, rng:NextNumber(1.6, 2.6), fd + V(math.cos(a) * r * 1.3, 0.9, math.sin(a) * r * 0.9), pick({ C(240, 80, 120), C(250, 200, 40), C(230, 60, 60), C(250, 250, 250), C(170, 100, 220), C(255, 140, 60) }), M.Grass, nc)
+	end
+	for _, q in ipairs({ { -14, 4 }, { 16, -6 } }) do
+		local bp = fd + V(q[1], 0, q[2])
+		vcyl(f, 9, 4.6, bp + V(0, 4.5, 0), C(150, 125, 100), M.Wood)
+		for k = 0, 4 do
+			local a = k / 5 * math.pi * 2
+			box(f, V(0.7, 4, 0.7), CFrame.new(bp + V(math.cos(a) * 1.6, 10, math.sin(a) * 1.6)) * CFrame.Angles(math.cos(a) * 0.6, 0, math.sin(a) * 0.6), C(140, 115, 90), M.Wood, nc)
+			ball(f, 3, bp + V(math.cos(a) * 3, 12.4, math.sin(a) * 3), C(110, 150, 70), M.LeafyGrass, nc)
+		end
+	end
+	-- the Cloud Forest: a tall misty mountain covered in plants, with a waterfall pouring down it
+	local cfc = P(645, 0, 84)
+	dome(cfc, 58, 40, 46)
+	for k = 0, 7 do
+		vcyl(f, 4, 26 - k * 2.4, cfc + V(0, 2 + k * 4, 0), k % 2 == 0 and C(70, 120, 70) or C(110, 105, 95), k % 2 == 0 and M.LeafyGrass or M.Rock)
+	end
+	for _ = 1, 16 do
+		local a, y = rng:NextNumber(0, math.pi * 2), rng:NextNumber(4, 30)
+		local r = 13 - y * 0.27
+		ball(f, rng:NextNumber(1.6, 3), cfc + V(math.cos(a) * r, y, math.sin(a) * r), C(60, 140, 70):Lerp(C(200, 60, 120), rng:NextNumber() < 0.2 and 1 or 0), M.LeafyGrass, nc)
+	end
+	box(f, V(4, 30, 0.6), CFrame.new(cfc + V(0, 17, -8.4)) * CFrame.Angles(math.rad(-14), 0, 0), C(200, 230, 245), M.Glass, { Transparency = 0.35, CanCollide = false })
+	local mist = Instance.new("ParticleEmitter")
+	mist.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	mist.Rate = 18
+	mist.Lifetime = NumberRange.new(2, 3)
+	mist.Speed = NumberRange.new(1, 3)
+	mist.SpreadAngle = Vector2.new(60, 60)
+	mist.Size = NumberSequence.new(4, 9)
+	mist.Transparency = NumberSequence.new(0.75, 1)
+	mist.Color = ColorSequence.new(C(240, 248, 255))
+	mist.Parent = box(f, V(6, 1, 6), CFrame.new(cfc + V(0, 1, -12)), C(80, 150, 170), M.Glass, { Transparency = 0.2, CanCollide = false })
+	for _, q in ipairs({ { fd, "🌸 FLOWER DOME" }, { cfc, "☁️ CLOUD FOREST" } }) do
+		local s = box(f, V(3, 1.4, 0.3), CFrame.new(q[1] + V(-40, 1.4, 0)), C(40, 70, 40), M.Wood)
+		WB.label(s, q[2], 3, C(230, 255, 230), 12, 2)
+	end
+	-- people out for an evening walk in the garden
+	addPerson({ zone = z.id, path = { P(470, 0.4, -16), P(470, 0.4, 96), P(556, 0.4, 96), P(556, 0.4, -16) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { P(420, 0.4, 100), P(690, 0.4, 100) }, minY = o.Y - 20 })
+	for k = 1, 3 do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(route[1] + d1 * (12 + k * 5) + V(0, 0.25, 0), GC + V(0, 50, 0)), wave = k == 2 })
+	end
+	WB.sg = WB.sg or {}
+	WB.sg.gardens = CFrame.lookAt(P(470, 3, -12), GC + V(0, 30, 0))
+	WB.sg.skyway = WB.lifts.skyway.spots[1]
+end
+
+-- 🎡 THE SINGAPORE FLYER: a giant observation wheel with glass capsules, and a ride round it
+function Lands.sgFlyer(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local HUB, R = P(640, 88, -505), 72
+	local white = C(240, 242, 245)
+	-- the terminal buildings either side, and the boarding deck under the lowest capsule
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(40, 10, 30), CFrame.new(P(640 + sx * 32, 5, -505)), C(225, 230, 235), M.Concrete)
+		box(f, V(40.4, 6, 0.4), CFrame.new(P(640 + sx * 32, 4, -489.8)), C(110, 150, 175), M.Glass, { Transparency = 0.3 })
+	end
+	box(f, V(24, 0.6, 14), CFrame.new(P(640, 9.6, -505)), C(200, 200, 205), M.DiamondPlate)
+	for k = 1, 12 do
+		box(f, V(6, 0.8, 1.2), CFrame.new(P(640, 9.6 - k * 0.8, -497.4 + k * 1.2)), C(190, 190, 195), M.Concrete)
+	end
+	-- the legs (an A-frame on each side)
+	for _, sz in ipairs({ -1, 1 }) do
+		for _, sx in ipairs({ -1, 1 }) do
+			local a, b = P(640 + sx * 38, 0, -505 + sz * 16), HUB + V(0, 0, sz * 3)
+			box(f, V(2.4, 2.4, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), white, M.Metal)
+		end
+	end
+	local hub = box(f, V(7, 8, 8), CFrame.new(HUB) * CFrame.Angles(0, math.rad(90), 0), white, M.Metal)
+	hub.Shape = Enum.PartType.Cylinder
+	-- the rim, an inner truss, the spokes and the capsules
+	local NR = 40
+	for k = 0, NR - 1 do
+		local a1, a2 = k / NR * math.pi * 2, (k + 1) / NR * math.pi * 2
+		local p1, p2 = HUB + V(math.cos(a1) * R, math.sin(a1) * R, 0), HUB + V(math.cos(a2) * R, math.sin(a2) * R, 0)
+		local rim = box(f, V(1.6, 1.6, (p2 - p1).Magnitude + 0.3), CFrame.lookAt((p1 + p2) / 2, p2), white, M.Metal)
+		rim:SetAttribute("NightColor", C(130, 190, 255))
+		CollectionService:AddTag(rim, "NightGlow")
+		if k % 2 == 0 then
+			local q1, q2 = HUB + V(math.cos(a1) * (R - 3.4), math.sin(a1) * (R - 3.4), 0), HUB + V(math.cos(a2 + math.pi * 2 / NR) * (R - 3.4), math.sin(a2 + math.pi * 2 / NR) * (R - 3.4), 0)
+			box(f, V(0.8, 0.8, (q2 - q1).Magnitude), CFrame.lookAt((q1 + q2) / 2, q2), white, M.Metal, nc)
+			for _, sz in ipairs({ -1, 1 }) do
+				local h = HUB + V(0, 0, sz * 3.4)
+				box(f, V(0.25, 0.25, (p1 - h).Magnitude), CFrame.lookAt((p1 + h) / 2, p1), C(200, 200, 205), M.Metal, nc)
+			end
+		end
+	end
+	for k = 0, 27 do
+		local a = k / 28 * math.pi * 2
+		local c = HUB + V(math.cos(a) * (R + 4), math.sin(a) * (R + 4), 0)
+		local cap = box(f, V(9, 4.4, 4.4), CFrame.new(c) * CFrame.Angles(0, math.rad(90), 0), C(190, 225, 240), M.Glass, { Transparency = 0.35, CanCollide = false })
+		cap.Shape = Enum.PartType.Cylinder
+		box(f, V(0.6, 3.4, 0.6), CFrame.lookAt(c, HUB) * CFrame.new(0, 0, -2.4) * CFrame.Angles(math.rad(90), 0, 0), white, M.Metal, nc)
+	end
+	local fs = sign(f, "🎡 SINGAPORE FLYER", CFrame.lookAt(P(640, 12.6, -497.6), P(640, 12.6, -480)), V(22, 2.4, 0.4), C(30, 60, 110), C(255, 255, 255))
+	fs.CanCollide = false
+	local pb = box(f, V(1.6, 4, 1.6), CFrame.new(P(646, 11.9, -500)), C(30, 60, 110), M.Metal)
+	prompt(pb, "Ride the Flyer 🎡", "A capsule all the way round", "bjRide", "flyer")
+	WB.label(pb, "🎡 RIDE THE FLYER", 4, C(200, 225, 255), 12, 2)
+	-- the ride: a capsule all the way round, from the bottom
+	local pts = {}
+	for k = 0, 72 do
+		local a = -math.pi / 2 + k / 72 * math.pi * 2
+		table.insert(pts, HUB + V(math.cos(a) * (R + 4), math.sin(a) * (R + 4), 0))
+	end
+	local deck = CFrame.lookAt(P(636, 13, -502), P(636, 13, -480))
+	WB.bjRides = WB.bjRides or {}
+	WB.bjRides.flyer = {
+		zone = z.id, kind = "capsule", name = "Singapore Flyer", pts = pts, arrive = deck, face = V(0, 0, 1), xp = 40,
+		msg = "🎡 Back on the ground after a whole turn of the Flyer!",
+		post = "Rode the Singapore Flyer 🎡 — I could see the whole bay, the Supertrees and the ships at sea!",
+		tips = {
+			{ 0.05, "🎡 Going up! The Flyer is about 165 m tall — that's like 40 houses on top of each other" },
+			{ 0.3, "🏙️ Down there: Marina Bay, the Merlion and the Sky Towers" },
+			{ 0.48, "🌳 Spot the Supertrees in Gardens by the Bay!" },
+			{ 0.62, "🚢 Out to sea: dozens of ships waiting — Singapore is one of the world's busiest ports" },
+			{ 0.85, "⬇️ On the way back down..." },
+		},
+	}
+	WB.sg = WB.sg or {}
+	WB.sg.flyer = deck
+end
+
+
+-- a three-storey shophouse (pastel walls, wooden shutters, a shady five-foot-way arcade); front = -Z of cf
+function Lands.sgShophouse(f, cf, col)
+	local nc = { CanCollide = false }
+	box(f, V(9.4, 12, 14), cf * CFrame.new(0, 6, 1), col, M.Plaster)
+	box(f, V(9.4, 4, 2.6), cf * CFrame.new(0, 2, -6.6), C(60, 50, 45), M.Wood, nc)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.8, 4, 0.8), cf * CFrame.new(sx * 4.2, 2, -6.4), C(250, 248, 240), M.Plaster)
+		for fl = 0, 1 do
+			box(f, V(2.2, 2.8, 0.3), cf * CFrame.new(sx * 2.2, 6.6 + fl * 3.4, -6.05), C(40, 110, 90), M.Wood, nc)
+		end
+	end
+	box(f, V(9.6, 0.4, 0.5), cf * CFrame.new(0, 4.4, -6.2), C(250, 248, 240), M.Plaster, nc)
+	box(f, V(10, 0.6, 15.6), cf * CFrame.new(0, 12.2, 1), C(250, 248, 240), M.Plaster)
+	Lands.cnRoof(f, cf * CFrame.new(0, 12.4, 1), 8.6, 13, 3, C(190, 90, 60))
+end
+
+-- 🍜 CHINATOWN: rows of colourful shophouses round a busy hawker centre full of food stalls
+function Lands.sgChinatown(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	box(f, V(86, 0.4, 86), CFrame.new(P(-275, LIFT, -55)), C(170, 110, 90), M.Brick, nc)
+	local PAST = { C(244, 190, 120), C(160, 210, 200), C(240, 160, 150), C(250, 225, 140), C(190, 200, 240), C(230, 170, 200), C(200, 230, 170) }
+	for _, side in ipairs({ -1, 1 }) do
+		for k = 0, 7 do
+			local zz = -93 + k * 10.6
+			local cf = CFrame.lookAt(P(-275 + side * 36, 0, zz), P(-275, 0, zz))
+			Lands.sgShophouse(f, cf, PAST[(k + (side > 0 and 3 or 0)) % #PAST + 1])
+			if k % 2 == 0 then
+				Lands.cnLantern(f, (cf * CFrame.new(0, 4.6, -8)).Position)
+			end
+		end
+	end
+	-- the hawker centre: an open hall with a big roof, fans, tables and food stalls
+	local hc = P(-275, 0, -55)
+	box(f, V(42, 0.4, 32), CFrame.new(hc + V(0, LIFT + 0.25, 0)), C(200, 195, 185), M.Concrete, nc)
+	for _, x in ipairs({ -19, -6.3, 6.3, 19 }) do
+		for _, zz in ipairs({ -14, 0, 14 }) do
+			vcyl(f, 9, 1.2, hc + V(x, 4.5, zz), C(240, 240, 235), M.Concrete)
+		end
+	end
+	for _, sz in ipairs({ -1, 1 }) do
+		box(f, V(46, 0.8, 19), CFrame.new(hc + V(0, 11.2, sz * 8.4)) * CFrame.Angles(sz * math.rad(18), 0, 0), C(80, 110, 100), M.Slate)
+	end
+	box(f, V(46, 0.6, 1.4), CFrame.new(hc + V(0, 14.2, 0)), C(60, 90, 80), M.Slate, nc)
+	box(f, V(42, 0.5, 32), CFrame.new(hc + V(0, 9.2, 0)), C(245, 242, 235), M.Concrete, nc)
+	for _, q in ipairs({ { -10, -6 }, { 10, -6 }, { -10, 6 }, { 10, 6 } }) do
+		local fp = hc + V(q[1], 8.4, q[2])
+		vcyl(f, 0.8, 0.3, fp + V(0, 0.4, 0), C(80, 80, 80), M.Metal, nc)
+		box(f, V(5, 0.1, 0.6), CFrame.new(fp) * CFrame.Angles(0, math.rad(20), 0), C(240, 240, 240), M.SmoothPlastic, nc)
+		box(f, V(0.6, 0.1, 5), CFrame.new(fp) * CFrame.Angles(0, math.rad(20), 0), C(240, 240, 240), M.SmoothPlastic, nc)
+		local l = Instance.new("PointLight")
+		l.Range, l.Brightness, l.Color = 16, 0.8, C(255, 235, 200)
+		l.Parent = box(f, V(1, 0.3, 1), CFrame.new(fp + V(2, -0.2, 2)), C(255, 250, 235), M.Neon, nc)
+	end
+	for _, q in ipairs({ { -12, -1 }, { 0, 3 }, { 12, -1 }, { -6, 8 }, { 6, -8 } }) do
+		local tp = hc + V(q[1], 0, q[2])
+		vcyl(f, 0.3, 3.6, tp + V(0, 2.6, 0), C(240, 240, 235), M.Marble)
+		vcyl(f, 2.4, 0.5, tp + V(0, 1.4, 0), C(120, 120, 125), M.Metal)
+		for k = 0, 3 do
+			local a = k / 4 * math.pi * 2 + 0.4
+			vcyl(f, 1.6, 1.2, tp + V(math.cos(a) * 2.6, 0.9, math.sin(a) * 2.6), C(240, 120, 60), M.SmoothPlastic)
+		end
+	end
+	snackStand(f, hc + V(-10, 0, -13), hc + V(-10, 0, 0), "singapore")
+	snackStand(f, hc + V(10, 0, -13), hc + V(10, 0, 0), "singapore")
+	snackStand(f, hc + V(-10, 0, 13), hc + V(-10, 0, 0), "singapore")
+	snackStand(f, hc + V(10, 0, 13), hc + V(10, 0, 0), "singapore")
+	local hs = sign(f, "🍜 CHINATOWN HAWKER CENTRE", CFrame.new(hc + V(0, 10.4, 16.3)) * CFrame.Angles(0, math.pi, 0), V(22, 2.2, 0.3), C(170, 30, 30), C(255, 230, 150))
+	hs.CanCollide = false
+	-- lanterns strung across the street
+	for zz = -90, -20, 14 do
+		box(f, V(72, 0.15, 0.15), CFrame.new(P(-275, 10, zz)), C(60, 40, 30), M.Fabric, nc)
+		for x = -30, 30, 10 do
+			if math.abs(x) > 22 then
+				Lands.cnLantern(f, P(-275 + x, 8.6, zz))
+			end
+		end
+	end
+	addPerson({ zone = z.id, path = { P(-292, 0.4, -94), P(-292, 0.4, -16), P(-258, 0.4, -16), P(-258, 0.4, -94) }, minY = o.Y - 20 })
+	for _, q in ipairs({ { -12, 2.6 }, { 0, -1.6 }, { 12, 2.6 } }) do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(hc + V(q[1] + 1.5, 0.6, q[2] - 2), hc + V(q[1], 0.6, q[2] + 1)) })
+	end
+	addPerson({ zone = z.id, cf = CFrame.lookAt(hc + V(-10, 0.6, -8), hc + V(-10, 0.6, -13)), wave = true })
+	WB.sg = WB.sg or {}
+	WB.sg.hawker = CFrame.lookAt(P(-275, 3, -32), hc + V(0, 3, 0))
+end
+
+-- 🌙 THE NIGHT ZOO: a rainforest where it's always night-time (the players' screens make it dark here),
+-- lit by lanterns and moonlight; a tram rolls round past elephants, tigers, lions, crocodiles and flamingos
+function Lands.sgZoo(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local ZC, A, B = P(-700, 0, -790), 150, 110
+	fillRect(z, -900, -940, -500, -630, M.LeafyGrass)
+	local function E(t, k)
+		k = k or 1
+		return ZC + V(math.cos(t) * A * k, 0, math.sin(t) * B * k)
+	end
+	-- the tram road
+	local NP = 64
+	for i = 0, NP - 1 do
+		local a, b = E(i / NP * math.pi * 2), E((i + 1) / NP * math.pi * 2)
+		box(f, V(9, 0.4, (b - a).Magnitude + 0.6), CFrame.lookAt((a + b) / 2 + V(0, LIFT + 0.05, 0), b + V(0, LIFT + 0.05, 0)), C(120, 96, 72), M.Ground, nc)
+		if i % 4 == 0 then
+			-- a lantern post on the outside of the road (warm, soft light: only at night)
+			local lp = E(i / NP * math.pi * 2, 1.06)
+			vcyl(f, 5, 0.4, lp + V(0, 2.5, 0), C(70, 55, 40), M.Wood)
+			Lands.blob(f, V(1.2, 1.5, 1.2), CFrame.new(lp + V(0, 5.4, 0)), C(255, 200, 120), M.Neon, nc)
+			WB.bcnNight(f, lp + V(0, 5.4, 0), 22, 0.9, C(255, 190, 120))
+		end
+	end
+	-- the enclosures, inside the loop
+	local PENS = {
+		{ kind = "elephant", t = 0.9, n = 2, scale = 0.85, speed = 2, ground = M.Ground, title = "🐘 ASIAN ELEPHANTS", fact = "Asian elephants have smaller ears than African elephants" },
+		{ kind = "tiger", t = 2.0, n = 2, speed = 3, ground = M.LeafyGrass, title = "🐅 TIGERS", fact = "No two tigers have the same stripes — like fingerprints!" },
+		{ kind = "lion", t = 3.1, n = 1, extra = "lioness", extraN = 2, speed = 3, ground = M.Sand, title = "🦁 LIONS", fact = "Lions sleep up to 20 hours a day... and hunt at night" },
+		{ kind = "crocodile", t = 4.2, n = 3, speed = 1.2, ground = M.Mud, pool = true, title = "🐊 CROCODILES", fact = "A crocodile can hold its breath for an hour underwater" },
+		{ kind = "flamingo", t = 5.3, n = 7, speed = 1.3, ground = M.Mud, pool = true, title = "🦩 FLAMINGOS", fact = "Flamingos sleep standing on one leg" },
+	}
+	local tips = { { 0.02, "🚋 Welcome to the Night Zoo! Lots of animals wake up at night — look left!" } }
+	local penAt = {}
+	for _, pen in ipairs(PENS) do
+		local t = math.pi / 2 + pen.t
+		local pc = E(t, 0.62)
+		table.insert(penAt, pc)
+		local rel = pc - o
+		fillRect(z, rel.X - 17, rel.Z - 17, rel.X + 17, rel.Z + 17, pen.ground)
+		if pen.pool then
+			box(f, V(18, 0.4, 12), CFrame.new(pc + V(4, 0.15 + LIFT, 3)), C(50, 80, 70), M.Glass, { Transparency = 0.2, CanCollide = false })
+		end
+		-- rocks and logs round the edge (no fences: a hidden moat keeps them in)
+		for k = 0, 9 do
+			local a = k / 10 * math.pi * 2
+			local rp = pc + V(math.cos(a) * 19, 0, math.sin(a) * 19)
+			local r = ball(f, rng:NextNumber(3, 5.5), rp + V(0, 0.6, 0), C(95, 90, 80):Lerp(C(70, 75, 60), rng:NextNumber()), M.Rock)
+			r.Shape = Enum.PartType.Block
+			r.Size = V(r.Size.X, r.Size.X * 0.55, r.Size.X * 0.8)
+			r.CFrame = r.CFrame * CFrame.Angles(0, a, 0)
+		end
+		-- moonlight on the animals
+		WB.bcnNight(f, pc + V(14, 22, 14), 60, 1.3, C(190, 205, 255), pc)
+		local penF = folder("AnimalPen", f)
+		penF:SetAttribute("Zone", z.id)
+		penF:SetAttribute("Center", pc + V(0, LIFT, 0))
+		penF:SetAttribute("HX", 11)
+		penF:SetAttribute("HZ", 11)
+		penF:SetAttribute("Speed", pen.speed)
+		local function add(kind, sc, k)
+			local a = WB.animal(kind, sc)
+			a:PivotTo(CFrame.new(pc + V(rng:NextNumber(-9, 9), LIFT, rng:NextNumber(-9, 9))) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0))
+			a.Name = kind .. k
+			a.Parent = penF
+		end
+		for k = 1, pen.n do
+			add(pen.kind, pen.scale or 1, k)
+		end
+		for k = 1, pen.extraN or 0 do
+			add(pen.extra, 1, 10 + k)
+		end
+		-- the sign by the road
+		local sp = E(t, 0.9)
+		local s = sign(f, pen.title .. "\n" .. pen.fact, CFrame.lookAt(sp + V(0, 3, 0), E(t, 1.2) + V(0, 3, 0)), V(10, 3.4, 0.3), C(40, 60, 35), C(255, 245, 210))
+		s.CanCollide = false
+		box(f, V(0.4, 1.6, 0.4), CFrame.new(sp + V(0, 0.8, 0)), C(80, 60, 40), M.Wood)
+		table.insert(tips, { pen.t / (math.pi * 2) - 0.035, pen.title .. " — " .. pen.fact })
+	end
+	-- the rainforest all round
+	local stationP = E(math.pi / 2)
+	local function clear(p)
+		local rel = V((p.X - ZC.X) / A, 0, (p.Z - ZC.Z) / B).Magnitude
+		if math.abs(rel - 1) < 0.09 or (p - stationP).Magnitude < 26 then
+			return false
+		end
+		for _, pc in ipairs(penAt) do
+			if (p - pc).Magnitude < 25 then
+				return false
+			end
+		end
+		return true
+	end
+	local forest = folder("Forest", f)
+	local placed = 0
+	for _ = 1, 260 do
+		if placed >= 95 then
+			break
+		end
+		local t, k = rng:NextNumber(0, math.pi * 2), rng:NextNumber(0.15, 1.32)
+		local p = E(t, k)
+		if clear(p) then
+			placed += 1
+			if placed % 5 == 0 then
+				palm(forest, p)
+			else
+				tree(forest, p, C(34, 78, 42):Lerp(C(52, 100, 50), rng:NextNumber()), rng:NextNumber(14, 24))
+			end
+			if placed % 2 == 0 then
+				ball(forest, rng:NextNumber(3, 5), p + V(rng:NextNumber(-4, 4), 1, rng:NextNumber(-4, 4)), C(40, 90, 45), M.LeafyGrass, nc)
+			end
+		end
+	end
+	-- fireflies drifting in the dark
+	for i = 1, 8 do
+		local fp = E(i / 8 * math.pi * 2 + 0.3, 0.82)
+		local host = box(f, V(16, 4, 16), CFrame.new(fp + V(0, 3, 0)), C(0, 0, 0), M.SmoothPlastic, { Transparency = 1, CanCollide = false, CanQuery = false })
+		local pe = Instance.new("ParticleEmitter")
+		pe.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		pe.Color = ColorSequence.new(C(210, 255, 120))
+		pe.LightEmission = 1
+		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.35), NumberSequenceKeypoint.new(1, 0) })
+		pe.Lifetime = NumberRange.new(3, 5)
+		pe.Rate = 4
+		pe.Speed = NumberRange.new(0.3, 1)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.Parent = host
+	end
+	-- the gate and the tram station (south side of the loop)
+	local gate = P(-700, 0, -652)
+	for _, sx in ipairs({ -1, 1 }) do
+		local r = ball(f, 7, gate + V(sx * 9, 5, 0), C(90, 85, 75), M.Rock)
+		r.Shape = Enum.PartType.Block
+		r.Size = V(6, 12, 6)
+	end
+	box(f, V(24, 2.6, 1), CFrame.new(gate + V(0, 11.6, 0)), C(90, 65, 45), M.Wood)
+	local gs = sign(f, "🌙 NIGHT ZOO", CFrame.new(gate + V(0, 11.6, 0.6)) * CFrame.Angles(0, math.pi, 0), V(18, 2.2, 0.2), C(30, 40, 60), C(255, 230, 160))
+	gs.CanCollide = false
+	WB.bcnNight(f, gate + V(0, 2, 10), 30, 1.2, C(255, 200, 130), gate + V(0, 10, 0))
+	box(f, V(30, 1, 8), CFrame.new(stationP + V(0, 0.5, 9)), C(130, 110, 90), M.WoodPlanks)
+	for _, x in ipairs({ -13, 13 }) do
+		for _, zz in ipairs({ 6, 12 }) do
+			box(f, V(0.8, 7, 0.8), CFrame.new(stationP + V(x, 4, zz)), C(80, 60, 40), M.Wood)
+		end
+	end
+	Lands.cnRoof(f, CFrame.new(stationP + V(0, 7.4, 9)), 30, 9, 2, C(110, 90, 50))
+	local ts = sign(f, "🚋 NIGHT ZOO TRAM", CFrame.new(stationP + V(0, 10.6, 9)), V(14, 1.8, 0.3), C(30, 40, 60), C(255, 230, 160))
+	ts.CanCollide = false
+	local pb = box(f, V(1.6, 4, 1.6), CFrame.new(stationP + V(-6, 3, 10)), C(40, 90, 50), M.Wood)
+	prompt(pb, "Ride the tram 🚋", "All round the Night Zoo", "bjRide", "tram")
+	WB.label(pb, "🚋 NIGHT ZOO TRAM", 4, C(255, 230, 170), 12, 2)
+	local pts = {}
+	for i = 0, 96 do
+		table.insert(pts, E(math.pi / 2 + i / 96 * math.pi * 2) + V(0, 0.45 + LIFT, 0))
+	end
+	local platform = CFrame.lookAt(stationP + V(4, 4, 9), stationP + V(4, 4, -10))
+	WB.bjRides = WB.bjRides or {}
+	table.insert(tips, { 0.92, "🌙 Nearly back at the station... did you spot every animal?" })
+	WB.bjRides.tram = {
+		zone = z.id, kind = "tram", name = "Night Zoo Tram", pts = pts, arrive = platform, xp = 40, tips = tips,
+		msg = "🚋 Back at the station — what a night at the zoo!",
+		post = "Took the tram through the Night Zoo in Singapore 🌙🐅 — the tigers were awake!",
+	}
+	addPerson({ zone = z.id, cf = CFrame.lookAt(stationP + V(8, 1, 10), stationP + V(0, 1, 10)), wave = true })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(gate + V(4, 0.4, 6), gate + V(4, 0.4, 20)) })
+	workspace:SetAttribute("NightZooCenter", ZC)
+	workspace:SetAttribute("NightZooR", 240)
+	WB.sg = WB.sg or {}
+	WB.sg.zoo = platform
+end
+
+function Lands.buildSingapore(z)
+	baseZone(z, M.Grass)
+	local o, f = z.origin, z.folder
+	cityGrid(z, {
+		style = "singapore",
+		reserved = { R(344, -560, 700, 124), R(-318, -98, -232, -12) },
+		water = { { 700, -1450, 1450, 1450, { "x1" } }, { 420, -420, 700, -160, { "x1", "z1", "z2" } }, { 342, -372, 420, -344, { "z1", "z2" } } },
+	})
+	fillRect(z, 344, -40, 700, 118, M.Grass)
+	fillRect(z, 560, -560, 700, -421, M.Pavement)
+	fillRect(z, 560, -159, 700, -40, M.Pavement)
+	for _, b in ipairs({ { "sgBay", "MarinaBay" }, { "sgSkyPark", "SkyTowers" }, { "sgGardens", "GardensByTheBay" }, { "sgFlyer", "SingaporeFlyer" },
+		{ "sgChinatown", "Chinatown" }, { "sgZoo", "NightZoo" } }) do
+		local bf = folder(b[2], f)
+		local okB, errB = pcall(Lands[b[1]], z, bf)
+		if not okB then
+			warn("[WorldBuilder] " .. b[1] .. " failed: " .. tostring(errB))
+		end
+		task.wait()
+	end
+	local zf = f:FindFirstChild("NightZoo")
+	zf = zf and zf:FindFirstChild("Forest")
+	if zf then
+		zf:SetAttribute("NearCenter", o + V(-700, 0, -790))
+		zf:SetAttribute("NearRadius", 520)
+		CollectionService:AddTag(zf, "NearOnly")
+	end
+	seaTraffic(z, {
+		{ "ferry", V(740, 0, -60), V(1300, 0, -60), 4, { name = "ISLAND FERRY", color = C(200, 30, 40) } },
+		{ "cruise", V(1150, 0, 1250), V(1150, 0, -1250), 5 },
+		{ "sail", V(800, 0, 250), V(1050, 0, 700), 4 },
+		{ "sail", V(900, 0, -700), V(1000, 0, -200), 4, { sail = C(237, 41, 57) } },
+	})
+end
+
 function Lands.buildChina(z)
 	baseZone(z, M.Grass)
 	local o, f = z.origin, z.folder
@@ -24092,7 +25017,7 @@ function WB.build(catalog)
 		home = buildHome, spain = buildSpain, usa = buildUSA, japan = buildJapan,
 		france = buildFrance, dubai = buildDubai, brazil = buildBrazil, space = buildMoon,
 		london = buildLondon, egypt = buildEgypt, india = buildIndia, madrid = buildMadrid,
-		saudi = buildSaudi, china = Lands.buildChina, australia = Lands.buildAustralia,
+		saudi = buildSaudi, china = Lands.buildChina, australia = Lands.buildAustralia, singapore = Lands.buildSingapore,
 	}
 	for _, z in ipairs(WB.ZONE_LIST) do
 		local ok, err = pcall(builders[z.id], z, catalog)
@@ -24329,6 +25254,16 @@ function WB.build(catalog)
 			{ "🏮 Lantern Market", V(-165, 0, -8), "Red lanterns and food stalls" },
 			{ "🗼 The Pagoda", V(165, 0, -116), "Five-storey pagoda in a cherry-blossom park" },
 		},
+		singapore = {
+			{ "🦁 The Merlion", V(410, 0, -296), "Half lion, half fish, spouting water into Marina Bay" },
+			{ "🏙️ Sky Towers & SkyPark", V(585, 0, -130), "Three towers with a pool on the roof — take the lift up!" },
+			{ "🌳 Gardens by the Bay", V(470, 0, -14), "The Supertrees, the glass domes and the night light show" },
+			{ "🎡 Singapore Flyer", V(640, 0, -470), "The giant wheel — ride a glass capsule" },
+			{ "🎭 Esplanade", V(494, 0, -440), "The spiky 'durian' theatres by the bay" },
+			{ "🛶 Boat Quay river cruise", V(386, 0, -340), "Old shophouses, and bumboats round the bay" },
+			{ "🍜 Chinatown hawker centre", V(-275, 0, -30), "Chicken rice, laksa and kaya toast" },
+			{ "🌙 Night Zoo", V(-700, 0, -640), "Tigers, elephants and lions — by night, on a tram" },
+		},
 		australia = {
 			{ "🎭 Opera House", V(300, 0, -200), "White sail roofs out on the harbour" },
 			{ "🌉 Harbour Bridge", V(165, 0, -420), "Walk over the big steel arch to Wildlife Island" },
@@ -24407,6 +25342,18 @@ function WB.build(catalog)
 	end
 	if WB.greatWall and WB.zones.china and WB.zones.china.taxi then
 		table.insert(WB.zones.china.taxi, 3, { name = "🏯 On top of the Great Wall", cf = WB.greatWall.top, desc = "Straight up to a watchtower high on the wall" })
+	end
+	if WB.sg and WB.zones.singapore and WB.zones.singapore.taxi then
+		for _, e in ipairs({
+			{ "skypark", "🏊 SkyPark (top of the towers)", "The rooftop pool high above the bay" },
+			{ "skyway", "🌳 Supertree Skyway", "The walkway between the Supertrees" },
+			{ "flyer", "🎡 Flyer boarding deck", "Ride a capsule round the wheel" },
+			{ "zoo", "🚋 Night Zoo tram station", "The tram round the zoo" },
+		}) do
+			if WB.sg[e[1]] then
+				table.insert(WB.zones.singapore.taxi, { name = e[2], cf = WB.sg[e[1]], desc = e[3] })
+			end
+		end
 	end
 	if WB.bj and WB.zones.china and WB.zones.china.taxi then
 		for _, e in ipairs({

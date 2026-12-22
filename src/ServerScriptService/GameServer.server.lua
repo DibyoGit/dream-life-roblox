@@ -209,6 +209,11 @@ local CATALOG = {
 			{ name = "Noodles", emoji = "🍜", price = 10, shape = "bowl", color = Color3.fromRGB(235, 200, 120) },
 			{ name = "Jasmine Tea", emoji = "🍵", price = 4, shape = "cup", color = Color3.fromRGB(200, 210, 130) },
 		},
+		singapore = {
+			{ name = "Chicken Rice", emoji = "🍗", price = 9, shape = "bowl", color = Color3.fromRGB(245, 230, 190) },
+			{ name = "Laksa", emoji = "🍜", price = 10, shape = "bowl", color = Color3.fromRGB(230, 140, 60) },
+			{ name = "Kaya Toast", emoji = "🍞", price = 5, shape = "slice", color = Color3.fromRGB(220, 170, 90) },
+		},
 		australia = {
 			{ name = "Meat Pie", emoji = "🥧", price = 9, shape = "slice", color = Color3.fromRGB(200, 140, 60) },
 			{ name = "Lamington", emoji = "🍰", price = 6, shape = "box", color = Color3.fromRGB(120, 70, 40) },
@@ -3601,7 +3606,7 @@ promptHandlers.bjRide = function(plr, arg)
 	local ride = { id = arg }
 	s.bjRide = ride
 	s.lift = true
-	ClientRE:FireClient(plr, "bjRide", { id = arg, kind = R.kind, pts = R.pts, arrive = R.arrive })
+	ClientRE:FireClient(plr, "bjRide", { id = arg, kind = R.kind, pts = R.pts, arrive = R.arrive, tips = R.tips, face = R.face })
 	task.delay(240, function()
 		if s.bjRide == ride then
 			s.bjRide = nil
