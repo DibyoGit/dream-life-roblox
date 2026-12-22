@@ -9846,7 +9846,7 @@ function Lands.yamuna(z, f)
 		box(f, V(440, 0.3, 9), CFrame.new(o + V(cx, LIFT + 0.05, -347)), stone, M.Sandstone, nc)
 		-- (open where the ghat steps go down to the water)
 		for x = cx - 215, cx + 203, 12 do
-			if math.abs(math.abs(x) - 300) > 22 and math.abs(math.abs(x + 12) - 300) > 22 then
+			if math.abs(math.abs(x) - 300) > 22 and math.abs(math.abs(x + 12) - 300) > 22 and math.abs(x + 160) > 8 and math.abs(x + 172) > 8 then
 				box(f, V(0.6, 3, 0.6), CFrame.new(o + V(x, 1.5, -351.2)), SAND, M.Sandstone)
 				box(f, V(12, 0.5, 0.7), CFrame.new(o + V(x + 6, 3, -351.2)), SAND, M.Sandstone)
 			end
@@ -9920,7 +9920,7 @@ function Lands.yamuna(z, f)
 	local mbs = sign(f, "🌙 MEHTAB BAGH — the Moonlight Garden", CFrame.lookAt(o + V(0, 6, -484), o + V(0, 6, -300)), V(30, 3.4, 0.4), C(30, 60, 40), C(255, 235, 170))
 	mbs.CanCollide = false
 	for x = -1400, 1400, 70 do
-		if math.abs(x) > 130 then
+		if math.abs(x) > 130 and math.abs(x + 160) > 40 then
 			local zz = -500 - rng:NextNumber(0, 40)
 			if rng:NextNumber() < 0.35 then
 				palm(f, o + V(x + rng:NextNumber(-15, 15), 0, zz))
@@ -9942,6 +9942,58 @@ function Lands.yamuna(z, f)
 		box(f, V(10, 6, 8), CFrame.new(o + V(hx, 3, hz)), C(200, 160, 120), M.Brick)
 		wedge(f, V(11, 3, 5), CFrame.new(o + V(hx, 7.5, hz - 2)) * CFrame.Angles(0, math.pi, 0), C(150, 100, 60), M.Wood)
 		wedge(f, V(11, 3, 5), CFrame.new(o + V(hx, 7.5, hz + 2)), C(150, 100, 60), M.Wood)
+	end
+	-- 🌉 A FOOTBRIDGE over the Yamuna (just west of the Taj) to the Moonlight Garden
+	do
+		local BX, Z0, Z1, RISE, N = -160, -342, -496, 20, 20
+		local deckC, railC = C(190, 110, 80), C(160, 80, 56)
+		local pts = {}
+		for i = 0, N do
+			local t = i / N
+			pts[i] = o + V(BX, 0.4 + math.sin(t * math.pi) * RISE, Z0 + (Z1 - Z0) * t)
+		end
+		for i = 0, N - 1 do
+			local A, B = pts[i], pts[i + 1]
+			local cf = CFrame.lookAt((A + B) / 2, B)
+			local len = (B - A).Magnitude + 0.3
+			box(f, V(10, 1, len), cf, deckC, M.Sandstone)
+			box(f, V(8, 3, len), cf * CFrame.new(0, -2, 0), SAND_DARK, M.Sandstone, nc)
+			for _, sx in ipairs({ -1, 1 }) do
+				box(f, V(0.6, 2.2, len), cf * CFrame.new(sx * 4.9, 1.6, 0), railC, M.Sandstone)
+				box(f, V(0.9, 0.4, len), cf * CFrame.new(sx * 4.9, 2.8, 0), WHITE, M.Marble, nc)
+			end
+			if i % 3 == 0 and i > 0 then
+				for _, sx in ipairs({ -1, 1 }) do
+					vcyl(f, 3.4, 1, A + V(sx * 4.9, 2.2, 0), railC, M.Sandstone)
+					ball(f, 1.3, A + V(sx * 4.9, 4.2, 0), WHITE, M.Marble, nc)
+				end
+			end
+		end
+		-- stone piers standing in the river (the boats sail through the big middle arch)
+		for _, t in ipairs({ 0.2, 0.8 }) do
+			local p = o + V(BX, 0, Z0 + (Z1 - Z0) * t)
+			local top = 0.4 + math.sin(t * math.pi) * RISE - 1.5
+			box(f, V(7, top + 40, 9), CFrame.new(p + V(0, (top - 40) / 2, 0)), SAND_DARK, M.Sandstone)
+		end
+		-- gateway posts with lanterns at both ends
+		for _, e in ipairs({ { Z0 + 3, 1 }, { Z1 - 3, -1 } }) do
+			for _, sx in ipairs({ -1, 1 }) do
+				local gp = o + V(BX + sx * 6.5, 0, e[1])
+				vcyl(f, 9, 2.2, gp + V(0, 4.5, 0), SAND, M.Sandstone)
+				ball(f, 2.4, gp + V(0, 9.8, 0), WHITE, M.Marble)
+				local lan = ball(f, 1.2, gp + V(0, 11.4, 0), C(255, 190, 90), M.Neon, nc)
+				local pl = Instance.new("PointLight")
+				pl.Color, pl.Range, pl.Brightness = C(255, 200, 130), 18, 0.8
+				pl.Parent = lan
+			end
+		end
+		local bs = sign(f, "🌉 To MEHTAB BAGH — the Moonlight Garden", CFrame.lookAt(o + V(BX, 13, Z0 + 3), o + V(BX, 13, Z0 + 20)), V(13, 2.2, 0.4), C(120, 30, 30), C(255, 225, 150))
+		bs.CanCollide = false
+		box(f, V(13, 0.6, 0.6), CFrame.new(o + V(BX, 11.6, Z0 + 3)), SAND, M.Sandstone)
+		-- path from the far end of the bridge into the garden
+		box(f, V(166, 0.3, 7), CFrame.new(o + V(BX / 2 - 3, LIFT + 0.05, -500)), SAND, M.Sandstone, nc)
+		addPerson({ zone = z.id, path = { o + V(BX - 2, 0, -336), o + V(BX - 2, 0, -502), o + V(-10, 0, -502), o + V(-10, 0, -560) }, minY = o.Y - 5 })
+		addPerson({ zone = z.id, path = { o + V(10, 0, -560), o + V(10, 0, -498), o + V(BX + 2, 0, -498), o + V(BX + 2, 0, -336) }, minY = o.Y - 5 })
 	end
 	-- boats on the river
 	seaTraffic(z, {
@@ -12751,6 +12803,7 @@ function WB.build(catalog)
 			{ "🕌 Taj Mahal (Great Gate)", V(0, 0, -8), "Walk through the red gate to the garden and the Taj" },
 			{ "📸 Taj photo spot", V(0, 0, -96), "The fountain in the middle of the garden — best view!" },
 			{ "🌊 Yamuna riverbank", V(0, 2, -338), "Behind the Taj: the river, ghats and boats" },
+			{ "🌙 Mehtab Bagh (across the bridge)", V(0, 0, -540), "Moonlight Garden: the best view of the Taj across the river" },
 		},
 		china = {
 			{ "🧱 The Great Wall", V(0, 0, -604), "Climb the stairs at the gate and walk the wall over the mountains" },
