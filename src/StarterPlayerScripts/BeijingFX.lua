@@ -276,6 +276,71 @@ local function makeTramCar(parent, front)
 	return m
 end
 
+-- a Thai long-tail boat: a long narrow hull, a bow wrapped in bright ribbons and flowers,
+-- a little canopy, and a car engine on a long pole at the back
+local function makeLongtail(parent)
+	local m = Instance.new("Model")
+	m.Name = "Longtail"
+	local wood, dark = C(120, 78, 45), C(80, 52, 30)
+	part(m, V(3.4, 1.2, 20), CFrame.new(0, 0, 0), wood, Enum.Material.Wood)
+	part(m, V(3.5, 0.3, 20.1), CFrame.new(0, 0.6, 0), C(40, 110, 170), Enum.Material.Wood)
+	part(m, V(2.4, 1, 3), CFrame.new(0, 0.9, -11) * CFrame.Angles(math.rad(25), 0, 0), wood, Enum.Material.Wood)
+	part(m, V(1.2, 1, 2), CFrame.new(0, 1.9, -12.3) * CFrame.Angles(math.rad(45), 0, 0), dark, Enum.Material.Wood)
+	for k, col in ipairs({ C(230, 40, 60), C(250, 200, 40), C(60, 170, 80) }) do
+		part(m, V(1.3, 0.25, 1.8), CFrame.new(0, 1.5 + k * 0.3, -12 + k * 0.3) * CFrame.Angles(math.rad(45), 0, 0), col, Enum.Material.Fabric) -- ribbons
+	end
+	local g = part(m, V(0.9, 0.9, 0.9), CFrame.new(0, 2.6, -12.9), C(255, 170, 40), Enum.Material.Fabric) -- the flower garland
+	g.Shape = Enum.PartType.Ball
+	for z = -5, 5, 3.4 do
+		part(m, V(3, 0.4, 1.2), CFrame.new(0, 0.85, z), C(160, 120, 75), Enum.Material.WoodPlanks) -- benches
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, z in ipairs({ -6, 6 }) do
+			part(m, V(0.2, 3.2, 0.2), CFrame.new(sx * 1.55, 2.2, z), C(90, 90, 95), Enum.Material.Metal)
+		end
+	end
+	part(m, V(3.6, 0.2, 13), CFrame.new(0, 3.85, 0), C(40, 110, 170), Enum.Material.Fabric) -- canopy
+	-- the engine on its pole, the long shaft trailing into the water
+	part(m, V(1.6, 1.3, 2), CFrame.new(0, 1.6, 9.4), C(70, 70, 75), Enum.Material.Metal)
+	part(m, V(1.7, 0.4, 2.1), CFrame.new(0, 2.3, 9.4), C(200, 40, 40), Enum.Material.Metal)
+	part(m, V(0.3, 0.3, 9), CFrame.new(0, 0.2, 14.2) * CFrame.Angles(math.rad(14), 0, 0), C(170, 170, 175), Enum.Material.Metal)
+	part(m, V(0.15, 1.2, 1.2), CFrame.new(0, -0.9, 18.5), C(200, 200, 205), Enum.Material.Metal) -- propeller
+	m.Parent = parent
+	return m
+end
+
+-- a tuk-tuk: three wheels, a bench in the back and a bright canopy
+local function makeTukTuk(parent)
+	local m = Instance.new("Model")
+	m.Name = "TukTuk"
+	local col, dark, chrome = C(40, 120, 200), C(30, 30, 34), C(210, 210, 215)
+	for _, q in ipairs({ { 0, -3 }, { -1.9, 2 }, { 1.9, 2 } }) do
+		local w = part(m, V(0.7, 1.6, 1.6), CFrame.new(q[1], 0.8, q[2]), dark, Enum.Material.Rubber)
+		w.Shape = Enum.PartType.Cylinder
+	end
+	part(m, V(1.4, 1.4, 2.8), CFrame.new(0, 1.6, -2.6), col)
+	part(m, V(4.4, 0.6, 5.6), CFrame.new(0, 1.7, 1), col)
+	part(m, V(1.6, 0.5, 1.4), CFrame.new(0, 2.4, -1.4), dark, Enum.Material.Fabric)
+	part(m, V(3.8, 0.7, 1.8), CFrame.new(0, 2.4, 2.2), C(200, 40, 40), Enum.Material.Fabric)
+	part(m, V(3.8, 1.6, 0.4), CFrame.new(0, 3.2, 3.2), C(200, 40, 40), Enum.Material.Fabric)
+	part(m, V(1.8, 0.15, 0.6), CFrame.new(0, 3.6, -2.6), chrome, Enum.Material.Metal)
+	for _, sx in ipairs({ -1, 1 }) do
+		part(m, V(0.25, 4.6, 0.25), CFrame.new(sx * 2.05, 4.1, -2.2), chrome, Enum.Material.Metal)
+		part(m, V(0.25, 4.6, 0.25), CFrame.new(sx * 2.05, 4.1, 3.3), chrome, Enum.Material.Metal)
+	end
+	part(m, V(4.8, 0.4, 7), CFrame.new(0, 6.5, 0.5), col)
+	part(m, V(5, 0.3, 7.2), CFrame.new(0, 6.25, 0.5), C(250, 210, 40))
+	-- the driver
+	part(m, V(1.6, 1.8, 0.9), CFrame.new(0, 3.5, -1.4), C(240, 160, 40), Enum.Material.Fabric)
+	local hd = part(m, V(1.1, 1.1, 1.1), CFrame.new(0, 4.9, -1.4), C(200, 150, 110))
+	hd.Shape = Enum.PartType.Ball
+	part(m, V(1.2, 0.4, 1.2), CFrame.new(0, 5.4, -1.4), C(30, 30, 30), Enum.Material.Fabric)
+	local hl = part(m, V(0.7, 0.7, 0.3), CFrame.new(0, 2, -4.05), C(255, 240, 200), Enum.Material.Neon)
+	hl.Shape = Enum.PartType.Ball
+	m.Parent = parent
+	return m
+end
+
 -- a Flyer capsule: a glass tube along its own Z axis with a floor and a rail
 local function makeCapsule(parent)
 	local m = Instance.new("Model")
@@ -325,9 +390,12 @@ function BJ.ride(info)
 	local kind = info.kind
 	local sled = kind == "toboggan"
 	local isTram = kind == "tram"
+	local isTuk = kind == "tuktuk"
+	local isLand = isTram or isTuk
 	local isCap = kind == "capsule"
-	local isBoat = not (sled or isTram or isCap)
-	local dragon = isBoat and kind ~= "bumboat"
+	local isBoat = not (sled or isLand or isCap)
+	local longtail = kind == "longtail"
+	local dragon = kind == "boat"
 	-- the path, measured
 	local pts = {}
 	for i, p in ipairs(info.pts) do
@@ -362,6 +430,10 @@ function BJ.ride(info)
 		cars = { makeTramCar(fx(), false), makeTramCar(fx(), false) }
 	elseif isCap then
 		veh = makeCapsule(fx())
+	elseif isTuk then
+		veh = makeTukTuk(fx())
+	elseif longtail then
+		veh = makeLongtail(fx())
 	elseif dragon then
 		veh, oars = makeDragon(fx())
 	else
@@ -369,9 +441,9 @@ function BJ.ride(info)
 	end
 	oars = oars or {}
 	-- speed: the toboggan has 3 modes (brake / normal / fast), the boat 4 rowing speeds
-	local MODES = sled and { 0.45, 1, 1.5 } or isCap and { 0.5, 1, 2, 3 } or { 0.5, 1, 1.6, 2.4 }
-	local BASE = isCap and 4 or isTram and 6 or (kind == "bumboat") and 7 or 6
-	local ICON = isCap and "🎡 Speed " or isTram and "🚋 Speed " or dragon and "🐉 Rowing " or "🛶 Speed "
+	local MODES = sled and { 0.45, 1, 1.5 } or isCap and { 0.5, 1, 2, 3 } or isTuk and { 0.75, 1, 1.5, 2 } or { 0.5, 1, 1.6, 2.4 }
+	local BASE = isCap and 4 or isTram and 6 or (isTuk or longtail) and 15 or (kind == "bumboat") and 7 or 6
+	local ICON = isCap and "🎡 Speed " or isTram and "🚋 Speed " or isTuk and "🛺 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or "🛶 Speed "
 	local NAMES = sled and { "🐢 Brake", "🛷 Normal", "🚀 Fast" } or nil
 	local si = 2
 	local fr, lab, minus, plus = speedUI()
@@ -408,6 +480,7 @@ function BJ.ride(info)
 	else
 		hum.Sit = true
 		SEAT = sled and CFrame.new(0, 0.5 + seatUp, 0.4) or isTram and CFrame.new(0, 2 + seatUp, 0.3)
+			or isTuk and CFrame.new(0, 2.75 + seatUp, 2.2) or longtail and CFrame.new(0, 1.05 + seatUp, 1.6)
 			or dragon and CFrame.new(0, 1 + seatUp, 6.6) or CFrame.new(0, 1.25 + seatUp, 1.5)
 	end
 	local FACE = (typeof(info.face) == "Vector3" and info.face.Magnitude > 0.01) and info.face.Unit or nil
@@ -468,9 +541,9 @@ function BJ.ride(info)
 			-- the capsule always hangs level and looks out across the bay
 			local look = FACE or V(0, 0, 1)
 			cf = CFrame.lookAt(p, p + look) * CFrame.new(0, math.sin(t * 0.9) * 0.04, 0)
-		elseif isTram then
+		elseif isLand then
 			local flatD = V(d.X, 0, d.Z).Unit
-			cf = CFrame.lookAt(p, p + flatD) * CFrame.new(0, math.sin(t * 7) * 0.03, 0)
+			cf = CFrame.lookAt(p, p + flatD) * CFrame.new(0, math.sin(t * (isTuk and 11 or 7)) * (isTuk and 0.05 or 0.03), 0) * CFrame.Angles(0, 0, isTuk and roll * 0.5 or 0)
 			for k, car in ipairs(cars) do
 				local pk, dk = at(s - TRAIL * k)
 				local fk = V(dk.X, 0, dk.Z).Unit

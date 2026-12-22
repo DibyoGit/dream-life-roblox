@@ -214,6 +214,11 @@ local CATALOG = {
 			{ name = "Laksa", emoji = "🍜", price = 10, shape = "bowl", color = Color3.fromRGB(230, 140, 60) },
 			{ name = "Kaya Toast", emoji = "🍞", price = 5, shape = "slice", color = Color3.fromRGB(220, 170, 90) },
 		},
+		thailand = {
+			{ name = "Pad Thai", emoji = "🍜", price = 9, shape = "bowl", color = Color3.fromRGB(230, 170, 90) },
+			{ name = "Mango Sticky Rice", emoji = "🥭", price = 7, shape = "bowl", color = Color3.fromRGB(250, 200, 60) },
+			{ name = "Thai Iced Tea", emoji = "🧋", price = 4, shape = "cup", color = Color3.fromRGB(230, 130, 60) },
+		},
 		australia = {
 			{ name = "Meat Pie", emoji = "🥧", price = 9, shape = "slice", color = Color3.fromRGB(200, 140, 60) },
 			{ name = "Lamington", emoji = "🍰", price = 6, shape = "box", color = Color3.fromRGB(120, 70, 40) },
@@ -348,7 +353,7 @@ local function defaults()
 		followers = 0, autographs = {}, collectorBonus = false, footballWins = 0, haircutsDone = 0,
 		pets = {}, pet = "", outfits = { "default" }, outfit = "default", accs = {}, accOn = {},
 		pilotFlights = 0, trainings = 0, penaltyWins = 0,
-		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
+		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
 		homeCity = "home", -- the city you start in when you join (pick it in 📱 Travel)
 		stamps = {}, badges = {}, daily = {}, -- 🛂 World Passport stamps / city badges, today's challenges
 	}
@@ -3636,6 +3641,89 @@ actions.bjRideDone = function(plr)
 		addXP(plr, R.xp or 40, R.name)
 		createPost(plr, R.post)
 	end
+end
+
+-- 🛶 Bangkok floating market: take a sampan and paddle orders to the numbered canal houses (cash for each one)
+local BK_ITEMS = { "🥭 mangoes", "🥥 coconuts", "🍜 boat noodles", "🍌 bananas", "🌸 orchids", "🍍 a pineapple", "🐟 fresh fish", "🍉 a watermelon" }
+local BK_DROPS, BK_TIME, BK_PAY = 5, 300, 60
+promptHandlers.bkDeliver = function(plr)
+	local s, d = Session[plr], Data[plr]
+	local M = WB.bkMarket
+	local root, hum = getRoot(plr)
+	if not (M and root and hum and d) or s.zone ~= M.zone or s.tour or s.race or s.parasail or s.bkDel or s.bjRide then
+		return
+	end
+	if (root.Position - M.spawn.Position).Magnitude > 80 then
+		return
+	end
+	local model = WB.buildSampan(M.spawn)
+	launchCraft(plr, model, 30, "Paddle 🛶")
+	local pool = table.clone(M.stops)
+	local order = {}
+	for _ = 1, math.min(BK_DROPS, #pool) do
+		table.insert(order, table.remove(pool, math.random(#pool)))
+	end
+	local del = { order = order, i = 1, t0 = os.clock(), model = model, item = BK_ITEMS[math.random(#BK_ITEMS)] }
+	s.bkDel = del
+	local function tell(extra)
+		local st = order[del.i]
+		local info = { i = del.i, n = #order, timeLeft = math.max(0, BK_TIME - (os.clock() - del.t0)) }
+		if st then
+			info.stop, info.house, info.item = st.pos, st.num, del.item
+		end
+		for k, v in pairs(extra or {}) do
+			info[k] = v
+		end
+		ClientRE:FireClient(plr, "bkDeliver", info)
+	end
+	notify(plr, "🛶 Your sampan is loaded! Paddle with W/S and A/D (controller: triggers + left stick). Follow the glowing marker to each house.", "good")
+	tell()
+	task.spawn(function()
+		local away = 0
+		while s.bkDel == del and Session[plr] == s do
+			task.wait(0.25)
+			local seat = model.Parent and model:FindFirstChild("DriverSeat")
+			local _, h = getRoot(plr)
+			if seat and h and seat.Occupant == h then
+				away = 0
+			else
+				away += 0.25
+			end
+			if not model.Parent or s.vehicle ~= model or s.zone ~= M.zone or away > 10 or os.clock() - del.t0 > BK_TIME then
+				s.bkDel = nil
+				tell({ done = true, ok = false, delivered = del.i - 1 })
+				if del.i > 1 then
+					addCash(plr, (del.i - 1) * BK_PAY)
+					notify(plr, "🛶 Deliveries over: " .. (del.i - 1) .. " delivered, $" .. (del.i - 1) * BK_PAY .. " earned!", "good")
+				else
+					notify(plr, "🛶 No deliveries this time — try again at the floating market!", "bad")
+				end
+				break
+			end
+			local st = order[del.i]
+			local pos = model.PrimaryPart and model.PrimaryPart.Position
+			if st and pos and Vector3.new(pos.X - st.pos.X, 0, pos.Z - st.pos.Z).Magnitude < 16 then
+				notify(plr, "📦 Delivered " .. del.item .. " to house " .. st.num .. "! (" .. del.i .. "/" .. #order .. ")", "good")
+				del.i += 1
+				del.item = BK_ITEMS[math.random(#BK_ITEMS)]
+				if del.i > #order then
+					s.bkDel = nil
+					local secs = math.floor(os.clock() - del.t0)
+					local bonus = math.max(0, math.floor((BK_TIME - secs) / 3))
+					addCash(plr, #order * BK_PAY + bonus)
+					tell({ done = true, ok = true, delivered = #order, secs = secs, cash = #order * BK_PAY + bonus })
+					notify(plr, "🏆 All " .. #order .. " deliveries done in " .. secs .. "s! $" .. (#order * BK_PAY + bonus) .. " earned (with a speed bonus)", "good")
+					if not d.bkDelivery then
+						d.bkDelivery = true
+						addXP(plr, 80, "Floating market deliveries")
+						createPost(plr, "Delivered fruit by boat round the floating market canals in Bangkok 🛶🥭 in " .. secs .. "s!")
+					end
+					break
+				end
+				tell()
+			end
+		end
+	end)
 end
 
 actions.cableDone = function(plr)

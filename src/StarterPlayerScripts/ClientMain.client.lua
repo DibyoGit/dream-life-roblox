@@ -52,6 +52,7 @@ local BarcelonaFX = require(script.Parent:WaitForChild("BarcelonaFX"))
 local JungleTrek = require(script.Parent:WaitForChild("JungleTrek"))
 local BeijingFX = require(script.Parent:WaitForChild("BeijingFX"))
 local SingaporeFX = require(script.Parent:WaitForChild("SingaporeFX"))
+local BangkokFX = require(script.Parent:WaitForChild("BangkokFX"))
 Scenery.init()
 
 local state = { cash = 0, followers = 0, subs = 0, cars = {}, autographs = {}, channel = "", zone = "home", totalViews = 0, videos = 0 }
@@ -1865,6 +1866,7 @@ local SKY = {
 	china = { clock = 10.5, density = 0.36, haze = 1.9, color = RGB(226, 220, 204), decay = RGB(170, 150, 118), tint = RGB(255, 246, 232), sat = 0.1, cover = 0.4 },
 	australia = { clock = 13, density = 0.18, haze = 0.4, color = RGB(186, 212, 240), decay = RGB(90, 130, 180), tint = RGB(250, 252, 255), sat = 0.25, cover = 0.2 },
 	-- Singapore: warm tropical evening — golden sky, the city lights and the Supertrees just coming on
+	thailand = { clock = 16.3, density = 0.26, haze = 1.1, color = RGB(236, 212, 178), decay = RGB(170, 125, 95), tint = RGB(255, 243, 226), sat = 0.2, cover = 0.4, ambient = RGB(122, 114, 108), bright = 2.7 },
 	singapore = { clock = 18.05, density = 0.3, haze = 1.5, color = RGB(242, 200, 170), decay = RGB(150, 100, 120), tint = RGB(255, 242, 230), sat = 0.18, cover = 0.35, ambient = RGB(128, 118, 132), bright = 2.6 },
 	-- the Night Zoo (inside Singapore): moonlit night in the rainforest, dark but never black
 	nightzoo = { always = true, clock = 20.3, density = 0.38, haze = 1.1, color = RGB(70, 82, 110), decay = RGB(30, 40, 70), tint = RGB(225, 232, 255), sat = 0.05, cover = 0.3, ambient = RGB(78, 86, 112), bright = 1.4 },
@@ -1884,7 +1886,8 @@ local WATER = {
 	egypt = { RGB(58, 100, 86), 0.25, 0.08, 5, 0.32 }, -- the Nile: green-blue, slow and a little murky
 	-- the Yellow River: thick yellow-brown mud water; Sydney harbour: deep blue
 	china = { RGB(170, 134, 66), 0.05, 0.12, 6, 0.25 }, australia = { RGB(15, 115, 165), 0.6, 0.2, 9, 0.3 },
-	singapore = { RGB(28, 112, 122), 0.5, 0.12, 7, 0.32 }, -- Marina Bay: green-blue, calm
+	singapore = { RGB(28, 112, 122), 0.5, 0.12, 7, 0.32 },
+	thailand = { RGB(118, 104, 66), 0.06, 0.1, 5, 0.3 }, -- the Chao Phraya and the canals: muddy green-brown -- Marina Bay: green-blue, calm
 	-- murky Amazon: dark tea-brown, gentle ripples, a little reflective
 	amazon = { RGB(104, 80, 46), 0.06, 0.1, 5, 0.45 }, -- café-au-lait, murky: you can't see the bottom
 }
@@ -2959,6 +2962,8 @@ ToClient.OnClientEvent:Connect(function(kind, a, b, c, e)
 	elseif kind == "raftRide" then
 		closePhone()
 		task.spawn(JungleTrek.raft, a)
+	elseif kind == "bkDeliver" then
+		BangkokFX.deliver(a)
 	elseif kind == "bjRide" then
 		closePhone()
 		task.spawn(BeijingFX.ride, a)
@@ -3068,6 +3073,7 @@ BarcelonaFX.init(gui, Action)
 JungleTrek.init(gui, Action)
 BeijingFX.init(gui, Action)
 SingaporeFX.init()
+BangkokFX.init(gui)
 MapView.init(gui, Action, function()
 	return catalog
 end)
