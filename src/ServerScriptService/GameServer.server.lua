@@ -157,6 +157,18 @@ local CATALOG = {
 			{ name = "Kleija cookies", emoji = "🍪", price = 3, shape = "round", color = Color3.fromRGB(180, 120, 60) },
 			{ name = "Sobia (sweet drink)", emoji = "🥤", price = 3, shape = "cup", color = Color3.fromRGB(240, 200, 170) },
 		},
+		tapas = {
+			{ name = "Patatas Bravas", emoji = "🥔", price = 5, shape = "bowl", color = Color3.fromRGB(230, 150, 60) },
+			{ name = "Pa amb Tomàquet (tomato bread)", emoji = "🍅", price = 4, shape = "slice", color = Color3.fromRGB(220, 90, 60) },
+			{ name = "Seafood Paella", emoji = "🥘", price = 14, shape = "round", color = Color3.fromRGB(240, 190, 60) },
+			{ name = "Tortilla Española", emoji = "🍳", price = 6, shape = "slice", color = Color3.fromRGB(245, 210, 110) },
+			{ name = "Ham Croquetas", emoji = "🧆", price = 5, shape = "round", color = Color3.fromRGB(200, 140, 70) },
+			{ name = "Gazpacho", emoji = "🥣", price = 5, shape = "bowl", color = Color3.fromRGB(210, 70, 50) },
+			{ name = "Churros con Chocolate", emoji = "🍫", price = 6, shape = "cup", color = Color3.fromRGB(110, 60, 35) },
+			{ name = "Crema Catalana", emoji = "🍮", price = 6, shape = "round", color = Color3.fromRGB(240, 200, 110) },
+			{ name = "Fresh Orange Juice", emoji = "🍊", price = 3, shape = "cup", color = Color3.fromRGB(250, 160, 40) },
+			{ name = "Horchata", emoji = "🥛", price = 3, shape = "cup", color = Color3.fromRGB(245, 240, 225) },
+		},
 		cairocafe = {
 			{ name = "Mint Tea", emoji = "🍵", price = 3, shape = "cup", color = Color3.fromRGB(140, 180, 90) },
 			{ name = "Koshari", emoji = "🍲", price = 9, shape = "bowl", color = Color3.fromRGB(190, 90, 50) },
@@ -3501,6 +3513,53 @@ actions.wheelDone = function(plr)
 	end
 end
 
+-- Barcelona cable cars 🚡: the ride itself plays on the player's screen (BarcelonaFX)
+promptHandlers.cableCar = function(plr, arg)
+	local s = Session[plr]
+	if type(arg) ~= "string" or not s or s.lift or s.traveling or s.cableRide then
+		return
+	end
+	local id, dir = arg:match("^(%a+):(%d)$")
+	local R = id and WB.cableRides and WB.cableRides[id]
+	dir = tonumber(dir)
+	if not (R and s.zone == R.zone and (dir == 1 or dir == 2)) then
+		return
+	end
+	s.lift = true
+	local ride = { id = id, dir = dir }
+	s.cableRide = ride
+	ClientRE:FireClient(plr, "cableRide", { line = id, dir = dir, arrive = R.arrive[dir] })
+	task.delay(150, function()
+		if s.cableRide == ride then
+			s.cableRide = nil
+			s.lift = false
+			if Data[plr] then
+				teleport(plr, R.arrive[dir])
+			end
+		end
+	end)
+end
+
+actions.cableDone = function(plr)
+	local s = Session[plr]
+	local ride = s and s.cableRide
+	if not ride then
+		return
+	end
+	s.cableRide = nil
+	task.delay(0.5, function()
+		s.lift = false
+	end)
+	local R = WB.cableRides[ride.id]
+	notify(plr, R.msg[ride.dir], "good")
+	s.cableXP = s.cableXP or {}
+	if not s.cableXP[ride.id] then
+		s.cableXP[ride.id] = true
+		addXP(plr, 40, R.name)
+		createPost(plr, R.post)
+	end
+end
+
 actions.skyCapsuleDone = function(plr)
 	local s = Session[plr]
 	local ride = s and s.capsuleRide
@@ -4359,7 +4418,7 @@ local PASSPORT = {
 		{ id = "video", text = "🎬 Record a TubeStar video", need = 1 },
 		{ id = "race", text = "🏁 Finish a street race", need = 1 },
 		{ id = "post", text = "🐦 Post on Chirp", need = 1 },
-		{ id = "fun", text = "🎢 Finish a fun ride (parasail, dune buggy, big wheel, sky capsule, jungle boat or gift catch)", need = 1 },
+		{ id = "fun", text = "🎢 Finish a fun ride (cable car, parasail, dune buggy, big wheel, sky capsule, jungle boat or gift catch)", need = 1 },
 	},
 }
 
@@ -4573,4 +4632,5 @@ do
 	hookDaily(actions, "skyCapsuleDone", "fun", sflag("capsuleRide"), wasOn)
 	hookDaily(actions, "amazonDone", "fun", sflag("tour"), wasOn)
 	hookDaily(actions, "catchDone", "fun", sflag("catch"), wasOn)
+	hookDaily(actions, "cableDone", "fun", sflag("cableRide"), wasOn)
 end

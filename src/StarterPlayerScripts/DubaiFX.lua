@@ -53,7 +53,7 @@ end
 ------------------------------------------------------------------
 local SHOW_EVERY, SHOW_LEN = 150, 48
 local spray
-local function fountainStep(t, active, center, maxH)
+local function fountainStep(t, active, center, maxH, rainbow)
 	local jets = CollectionService:GetTagged("FountainJet")
 	for _, j in ipairs(jets) do
 		local base = j:GetAttribute("Base")
@@ -74,6 +74,12 @@ local function fountainStep(t, active, center, maxH)
 				end
 				local fade = math.min(1, t / 2, (SHOW_LEN - t) / 2)
 				h = math.max(0.6, w * maxH * fade)
+			end
+			if rainbow then
+				-- the Magic Fountain: every jet glows and the colours roll round the rings
+				local row, idx = j:GetAttribute("Row") or 1, j:GetAttribute("Idx") or 0
+				j.Material = Enum.Material.Neon
+				j.Color = Color3.fromHSV((t * 0.07 + idx / 15 + row * 0.18) % 1, 0.55, 1)
 			end
 			j.Size = V(h, 1.4, 1.4)
 			j.CFrame = CFrame.new(base + V(0, h / 2, 0)) * CFrame.Angles(0, 0, math.rad(90))
@@ -102,7 +108,7 @@ local function fountainLoop()
 			local t = workspace:GetServerTimeNow() % SHOW_EVERY
 			local active = t < SHOW_LEN
 			if active then
-				fountainStep(t, true, center, maxH)
+				fountainStep(t, true, center, maxH, fold:GetAttribute("Rainbow") == true)
 				if not was then
 					was = true
 					toast(fold:GetAttribute("Msg") or "⛲ The Dancing Fountain show is starting on Burj Lake!", 5)

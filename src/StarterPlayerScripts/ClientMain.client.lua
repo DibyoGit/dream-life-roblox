@@ -48,6 +48,7 @@ local SkyCapsule = require(script.Parent:WaitForChild("SkyCapsule"))
 local LondonFX = require(script.Parent:WaitForChild("LondonFX"))
 local Restaurant = require(script.Parent:WaitForChild("Restaurant"))
 local DubaiFX = require(script.Parent:WaitForChild("DubaiFX"))
+local BarcelonaFX = require(script.Parent:WaitForChild("BarcelonaFX"))
 Scenery.init()
 
 local state = { cash = 0, followers = 0, subs = 0, cars = {}, autographs = {}, channel = "", zone = "home", totalViews = 0, videos = 0 }
@@ -2933,6 +2934,9 @@ ToClient.OnClientEvent:Connect(function(kind, a, b, c, e)
 	elseif kind == "duneRide" then
 		closePhone()
 		task.spawn(DubaiFX.duneRide, a)
+	elseif kind == "cableRide" then
+		closePhone()
+		task.spawn(BarcelonaFX.ride, a)
 	elseif kind == "wheelRide" then
 		closePhone()
 		task.spawn(LondonFX.wheelRide, a)
@@ -3035,6 +3039,7 @@ SkyCapsule.init(gui, Action)
 LondonFX.init(gui, Action)
 Restaurant.init(gui, Action)
 DubaiFX.init(gui, Action)
+BarcelonaFX.init(gui, Action)
 MapView.init(gui, Action, function()
 	return catalog
 end)
