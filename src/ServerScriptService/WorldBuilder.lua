@@ -1186,6 +1186,7 @@ local function attach(model, partName, size, offset, color, mat, shape)
 	w.Part1 = p
 	w.Parent = p
 	p.Parent = model
+	return p
 end
 
 local function makePerson()
@@ -1369,6 +1370,8 @@ function WB.spawnPeople()
 		local model, hum = makePerson()
 		if model and spec.zone == "saudi" then
 			pcall(saudiDress, model)
+		elseif model and spec.zone == "india" and WB.sareeDress and rng:NextNumber() < 0.45 then
+			pcall(WB.sareeDress, model)
 		end
 		if model then
 			local hrp = model:FindFirstChild("HumanoidRootPart")
@@ -1394,6 +1397,35 @@ function WB.spawnPeople()
 			else
 				if spec.steward then
 					attach(model, "UpperTorso", V(2.1, 1.7, 1.1), CFrame.new(), C(215, 255, 40), M.Fabric)
+				end
+				if spec.guard then
+					-- airport security: navy uniform, cap, and SECURITY on the back of the vest
+					local navy = C(25, 35, 62)
+					local vest = attach(model, "UpperTorso", V(2.15, 1.9, 1.15), CFrame.new(), navy, M.Fabric)
+					attach(model, "UpperTorso", V(2.18, 0.3, 1.18), CFrame.new(0, -0.35, 0), C(230, 200, 40), M.Fabric)
+					attach(model, "Head", V(1.4, 0.45, 1.4), CFrame.new(0, 0.66, 0), navy, M.Fabric)
+					attach(model, "Head", V(1.2, 0.15, 0.7), CFrame.new(0, 0.48, -0.9), C(15, 15, 20), M.Fabric)
+					for _, leg in ipairs({ "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" }) do
+						local lp = model:FindFirstChild(leg)
+						if lp then
+							attach(model, leg, lp.Size + V(0.05, 0, 0.05), CFrame.new(), C(20, 22, 30), M.Fabric)
+						end
+					end
+					if vest then
+						local sg = Instance.new("SurfaceGui")
+						sg.Face = Enum.NormalId.Back
+						sg.CanvasSize = Vector2.new(200, 100)
+						local t = Instance.new("TextLabel")
+						t.Size = UDim2.fromScale(1, 0.5)
+						t.Position = UDim2.fromScale(0, 0.12)
+						t.BackgroundTransparency = 1
+						t.Text = "SECURITY"
+						t.TextScaled = true
+						t.Font = Enum.Font.GothamBlack
+						t.TextColor3 = C(240, 210, 60)
+						t.Parent = sg
+						sg.Parent = vest
+					end
 				end
 				if spec.photographer then
 					local dark = C(25, 25, 28)
@@ -2189,7 +2221,7 @@ local function historyBoard(f, cf, info)
 	for _, sx in ipairs({ -10, 10 }) do
 		box(f, V(0.8, 17, 0.8), cf * CFrame.new(sx, 8.5, 0.6), frame, M.Wood)
 	end
-	box(f, V(22, 13, 0.5), cf * CFrame.new(0, 11, 0.4), frame, M.Wood)
+	local back = box(f, V(22, 13, 0.5), cf * CFrame.new(0, 11, 0.4), frame, M.Wood)
 	local panel = box(f, V(21, 12, 0.3), cf * CFrame.new(0, 11, 0), C(245, 235, 210), M.SmoothPlastic)
 	box(f, V(23, 1.2, 2), cf * CFrame.new(0, 17.9, 0.4), wood, M.Wood) -- little roof
 	local sg = Instance.new("SurfaceGui")
@@ -2219,6 +2251,40 @@ local function historyBoard(f, cf, info)
 	for i = 2, #info do
 		L(info[i], 0.2 + (i - 2) * 0.195, 0.18, 34)
 	end
+	return back
+end
+
+-- text on the BACK of a board or sign (so it says something from both sides)
+local function backText(part, lines, bg, fg)
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Back
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 25
+	local fr = Instance.new("Frame")
+	fr.Size = UDim2.fromScale(1, 1)
+	fr.BackgroundColor3 = bg or C(25, 30, 45)
+	fr.BorderSizePixel = 0
+	fr.Parent = sg
+	local list = Instance.new("UIListLayout")
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.VerticalAlignment = Enum.VerticalAlignment.Center
+	list.Parent = fr
+	for i, line in ipairs(lines) do
+		local t = Instance.new("TextLabel")
+		t.BackgroundTransparency = 1
+		t.Size = UDim2.new(0.94, 0, i == 1 and 0.2 or (0.78 / math.max(1, #lines - 1)), 0)
+		t.Text = line
+		t.TextScaled = true
+		t.Font = i == 1 and Enum.Font.GothamBlack or Enum.Font.GothamMedium
+		t.TextColor3 = i == 1 and C(255, 210, 80) or (fg or C(240, 240, 245))
+		t.LayoutOrder = i
+		t.Parent = fr
+		local lim = Instance.new("UITextSizeConstraint")
+		lim.MaxTextSize = i == 1 and 70 or 40
+		lim.Parent = t
+	end
+	sg.Parent = part
+	return sg
 end
 
 local function airportArea(z)
@@ -2392,6 +2458,23 @@ local function airportArea(z)
 		box(f, V(4, 2, 4), CFrame.new(o + p + V(0, 1, 0)), C(150, 150, 150), M.Concrete, nc)
 		tree(f, o + p + V(0, 2, 0), C(80, 140, 60), 7)
 	end
+	-- ENTRY / EXIT signs over the two front doors, and security guards beside them
+	local white2 = C(255, 255, 255)
+	local en = sign(f, "➜ ENTRY • DEPARTURES 🛫", CFrame.new(o + V(0, 12.5, Z1 - 0.9)), V(17, 2.6, 0.3), C(20, 140, 60), white2)
+	en.CanCollide = false
+	backText(en, { "🛫 DEPARTURES", "Check-in, flights and the pilot job are inside" }, C(20, 140, 60))
+	local ex = sign(f, "⛔ EXIT ONLY • ARRIVALS 🛬", CFrame.new(o + V(exitX, 12.5, Z1 - 0.9)), V(17, 2.6, 0.3), C(190, 35, 35), white2)
+	ex.CanCollide = false
+	backText(ex, { "🚪 EXIT ➜ CITY", "Taxis and the city are outside" }, C(190, 35, 35))
+	for _, gx in ipairs({ -9, 9, exitX - 8, exitX + 8 }) do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(o + V(gx, 0.4, Z1 - 4), o + V(gx, 0.4, Z1 - 20)), guard = true })
+	end
+	-- FUN FLIGHT: hop in a small plane and fly it yourself, for free
+	local fun = box(f, V(6, 4, 3), CFrame.new(o + V(30, 2, Z1 + 22)), C(230, 120, 20), M.Metal)
+	box(f, V(5, 1, 0.3), CFrame.new(o + V(30, 4.8, Z1 + 20.4)), C(120, 220, 255), M.Neon)
+	label(fun, "✈ FLY A PLANE — FREE!\nTake the controls for a fun flight", 6, C(255, 220, 150), 15, 3.5)
+	prompt(fun, "Fun Flight ✈", "Fly a plane yourself", "funFlight", nil, 0.3)
+
 	-- flight booking (check-in desk) and the pilot job desk
 	local kiosk = box(f, V(8, 4, 3), CFrame.new(o + V(12, 2, Z1 + 22)), C(30, 90, 190), M.Metal)
 	box(f, V(7, 3, 0.3), CFrame.new(o + V(12, 6, Z1 + 23.5)), C(10, 10, 20), M.Neon)
@@ -2474,14 +2557,15 @@ local function airportArea(z)
 	local wc = WELCOME[z.id]
 	if wc then
 		-- you walk out of the arrivals door straight under it
-		sign(f, "WELCOME TO " .. string.upper(z.short) .. " " .. (z.emoji or ""), CFrame.new(o + V(exitX - 2, 12, 128)) * CFrame.Angles(0, math.pi, 0), V(40, 7, 1.2), wc[1], wc[2])
+		local ws = sign(f, "WELCOME TO " .. string.upper(z.short) .. " " .. (z.emoji or ""), CFrame.new(o + V(exitX - 2, 12, 128)) * CFrame.Angles(0, math.pi, 0), V(40, 7, 1.2), wc[1], wc[2])
+		backText(ws, { "✈ " .. string.upper(z.short) .. " AIRPORT", "Flying home? DEPARTURES door ➜ check-in inside", "Thank you for visiting! " .. (z.emoji or "") }, wc[1], wc[2])
 		box(f, V(1.5, 12, 1.5), CFrame.new(o + V(exitX - 23, 6, 128)), C(70, 70, 75), M.Metal)
 		box(f, V(1.5, 12, 1.5), CFrame.new(o + V(exitX + 19, 6, 128)), C(70, 70, 75), M.Metal)
 	end
 	if HISTORY[z.id] then
 		-- just outside the arrivals door, turned towards you as you come out
 		local bp = o + V(exitX + 38, 0, 129) -- next to the WELCOME sign
-		historyBoard(f, CFrame.lookAt(bp, bp + V(0, 0, 1)), HISTORY[z.id])
+		z.boardBack = historyBoard(f, CFrame.lookAt(bp, bp + V(0, 0, 1)), HISTORY[z.id])
 	end
 	z.airport = kiosk.Position
 	z.spawn = CFrame.lookAt(o + V(exitX, 4, 138), o + V(exitX, 4, 120))
@@ -8504,36 +8588,13 @@ local function buildEgypt(z)
 	})
 end
 
+-- China, Australia and the Taj Mahal live in one table (this file is near Luau's 200-locals limit)
+local Lands = {}
+
 ---------------- INDIA ----------------
 local function buildIndia(z)
 	baseZone(z, M.Ground)
 	local o, f = z.origin, z.folder
-	local marble = C(248, 246, 240)
-	local pc = o + V(0, 0, -240)
-	box(f, V(120, 4, 120), CFrame.new(pc + V(0, 2, 0)), marble, M.Marble)
-	box(f, V(64, 44, 64), CFrame.new(pc + V(0, 26, 0)), marble, M.Marble)
-	box(f, V(18, 30, 1), CFrame.new(pc + V(0, 19, 32.2)), C(90, 70, 60), M.Marble)
-	vcyl(f, 8, 30, pc + V(0, 52, 0), marble, M.Marble)
-	ball(f, 40, pc + V(0, 64, 0), marble, M.Marble)
-	vcyl(f, 10, 1.2, pc + V(0, 88, 0), C(230, 190, 60), M.Metal)
-	for _, x in ipairs({ -24, 24 }) do
-		for _, zz in ipairs({ -24, 24 }) do
-			vcyl(f, 6, 10, pc + V(x, 51, zz), marble, M.Marble)
-			ball(f, 12, pc + V(x, 56, zz), marble, M.Marble)
-		end
-	end
-	for _, x in ipairs({ -55, 55 }) do
-		for _, zz in ipairs({ -55, 55 }) do
-			vcyl(f, 70, 5, pc + V(x, 39, zz), marble, M.Marble)
-			ball(f, 7, pc + V(x, 76, zz), marble, M.Marble)
-		end
-	end
-	box(f, V(14, 0.5, 150), CFrame.new(o + V(0, 0.1, -95)), C(60, 130, 170), M.Glass, { Transparency = 0.1, Reflectance = 0.4 })
-	for zz = -160, -30, 20 do
-		for _, x in ipairs({ -16, 16 }) do
-			vcyl(f, 14, 3, o + V(x, 7, zz), C(40, 95, 45), M.LeafyGrass)
-		end
-	end
 	for i = 1, 8 do
 		local mp = o + V(130 + (i % 4) * 16, 0, -40 - math.floor(i / 4) * 20)
 		box(f, V(8, 3, 4), CFrame.new(mp + V(0, 1.5, 0)), C(150, 90, 50), M.Wood)
@@ -8550,12 +8611,14 @@ local function buildIndia(z)
 	end
 	cityGrid(z, {
 		style = "agra",
-		reserved = { R(-72, -314, 72, -14, M.Grass), R(110, -104, 200, -16), R(-242, -132, -98, 12, M.Grass) },
+		reserved = { R(-97, -316, 97, -14, M.Grass), R(110, -104, 200, -16), R(-242, -132, -98, 12, M.Grass) },
 	})
+	local ok, err = pcall(Lands.tajMahal, z, folder("TajMahal", f))
+	if not ok then
+		warn("[WorldBuilder] Taj Mahal failed: " .. tostring(err))
+	end
 end
 
--- China and Australia live in one table (this file is near Luau's 200-locals limit)
-local Lands = {}
 ---------------- shared: a stretched sphere (animals, lanterns) ----------------
 function Lands.blob(parent, size, cf, color, mat, extra)
 	local p = box(parent, size, cf, color, mat or M.Fabric, extra)
@@ -9183,6 +9246,788 @@ function Lands.buildAustralia(z)
 	end
 	local ss = box(f, V(8, 2, 0.4), CFrame.new(sc + V(0, 8, -4)), C(230, 40, 40), SMOOTH)
 	label(ss, "🏄 SURF CLUB", 2, C(255, 255, 255), 10, 2)
+end
+
+---------------- 🕌 THE TAJ MAHAL (Agra) ----------------
+-- white marble mausoleum you can walk inside: pointed-arch iwans, an onion dome, four minarets,
+-- the red sandstone great gate, mosque and guest house, and the long garden pools lined with cypress trees
+function Lands.tajMahal(z, f)
+	local o = z.origin
+	local WHITE, SHADE, BLACK = C(251, 249, 244), C(233, 225, 211), C(30, 28, 32)
+	local RED_INLAY, GREEN_INLAY, GOLD = C(165, 30, 38), C(28, 120, 72), C(222, 178, 64)
+	local SAND, SAND_DARK = C(176, 84, 56), C(120, 52, 36)
+	local MARBLE = M.Marble
+	local shine = { Reflectance = 0.06 }
+	local gold = { Reflectance = 0.35 }
+	local nc = { CanCollide = false }
+	local function mb(size, cf, color, extra)
+		return box(f, size, cf, color or WHITE, MARBLE, extra or shine)
+	end
+
+	-- pointed (Mughal) arch outline: two posts and two slanted strips meeting at the apex
+	-- cf: on a wall's surface, at the arch's foot, looking out of the wall
+	local function archRim(cf, w, spring, apex, th, color, zOff)
+		zOff = zOff or -0.3
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(th, spring, 0.5), cf * CFrame.new(sx * w / 2, spring / 2, zOff), color, MARBLE, nc)
+			local dy = apex - spring
+			local len = math.sqrt((w / 2) ^ 2 + dy * dy)
+			box(f, V(th, len + th * 0.5, 0.5), cf * CFrame.new(sx * w / 4, (spring + apex) / 2, zOff) * CFrame.Angles(0, 0, math.atan2(sx * w / 2, dy)), color, MARBLE, nc)
+		end
+	end
+	-- an arched niche: shaded panel (from y0 up) with a pointed top and a rim
+	local function archNiche(cf, w, spring, apex, fill, fillMat, rimColor, rimTh, y0)
+		y0 = y0 or 0
+		local function P(x, y)
+			return (cf * CFrame.new(x, y, -0.15)).Position
+		end
+		if spring - y0 > 0.1 then
+			box(f, V(w - 0.4, spring - y0, 0.3), cf * CFrame.new(0, (y0 + spring) / 2, -0.15), fill, fillMat, nc)
+		end
+		tri(f, P(-w / 2 + 0.2, spring), P(w / 2 - 0.2, spring), P(0, apex - 0.4), 0.3, fill, fillMat, nc)
+		archRim(cf, w, spring, apex, rimTh, rimColor)
+	end
+	-- small domed kiosk (chhatri) on eight slim columns
+	local function chhatri(p, s)
+		vcyl(f, 1.5 * s, 10 * s, p + V(0, 0.75 * s, 0), WHITE, MARBLE)
+		for k = 0, 7 do
+			local a = k * math.pi / 4
+			vcyl(f, 7 * s, 0.8 * s, p + V(math.sin(a) * 4 * s, 5 * s, math.cos(a) * 4 * s), WHITE, MARBLE)
+		end
+		vcyl(f, 1.2 * s, 11 * s, p + V(0, 9.1 * s, 0), SHADE, MARBLE)
+		ball(f, 9 * s, p + V(0, 12.4 * s, 0), WHITE, MARBLE, shine)
+		vcyl(f, 2 * s, 4 * s, p + V(0, 16.6 * s, 0), WHITE, MARBLE)
+		vcyl(f, 1.5 * s, 1.6 * s, p + V(0, 18 * s, 0), WHITE, MARBLE)
+		ball(f, 0.9 * s, p + V(0, 19.2 * s, 0), GOLD, M.Metal, gold)
+		vcyl(f, 3 * s, 0.4 * s, p + V(0, 20.2 * s, 0), GOLD, M.Metal, gold)
+	end
+
+	---------------- the terrace and the great marble plinth ----------------
+	local Mc = o + V(0, 7.5, -247) -- floor of the tomb (top of the plinth)
+	box(f, V(194, 1.5, 130), CFrame.new(o + V(0, 0.75, -247)), SAND, M.Sandstone)
+	mb(V(120, 6, 120), CFrame.new(o + V(0, 4.5, -247)))
+	for k = 0, 3 do
+		local a = k * math.pi / 2
+		local dir = V(math.sin(a), 0, math.cos(a))
+		local c0 = o + V(0, 0, -247)
+		local fcf = CFrame.lookAt(c0 + dir * 60, c0 + dir * 61)
+		for i = 0, 9 do
+			local x = -54 + i * 12
+			if not (k == 0 and math.abs(x) < 12) then
+				archNiche(fcf * CFrame.new(x, 2.4, 0), 8, 2.8, 4.6, SHADE, MARBLE, BLACK, 0.3)
+			end
+		end
+		box(f, V(120.4, 0.6, 0.6), fcf * CFrame.new(0, 7.2, -0.2), SHADE, MARBLE, nc)
+		box(f, V(120.4, 0.4, 0.5), fcf * CFrame.new(0, 2, -0.2), BLACK, MARBLE, nc)
+	end
+	-- the grand staircase at the front
+	for k = 1, 12 do
+		local h = 7.5 - (k - 1) * 0.5
+		mb(V(18, h, 1.2), CFrame.new(o + V(0, h / 2, -186.4 + (k - 1) * 1.2)))
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(1.2, 2, 15.4), CFrame.new(o + V(sx * 9.6, 5.8, -179.8)) * CFrame.Angles(math.atan2(6, 14.4), 0, 0), WHITE, MARBLE)
+	end
+
+	---------------- the tomb: an octagon with four great arches ----------------
+	local H, T = 44, 4
+	local a, cch = 28, 12
+	local DW, DH = 12, 20
+	local function wallFace(cf, w, main)
+		local function slab(x1, x2, y1, y2)
+			mb(V(x2 - x1, y2 - y1, T), cf * CFrame.new((x1 + x2) / 2, (y1 + y2) / 2, T / 2))
+		end
+		if main then
+			slab(-w / 2, -DW / 2, 0, H)
+			slab(DW / 2, w / 2, 0, H)
+			slab(-DW / 2, DW / 2, DH, H)
+			-- pointed top of the doorway
+			for _, sx in ipairs({ -1, 1 }) do
+				tri(f, (cf * CFrame.new(sx * DW / 2, DH - 6, T / 2)).Position, (cf * CFrame.new(sx * DW / 2, DH, T / 2)).Position, (cf * CFrame.new(0, DH, T / 2)).Position, T, WHITE, MARBLE)
+			end
+		else
+			slab(-w / 2, w / 2, 0, H)
+		end
+		mb(V(w, 1.4, 1.2), cf * CFrame.new(0, H - 0.7, -0.4), SHADE)
+		mb(V(w, 2.2, 0.8), cf * CFrame.new(0, H + 4.1, 0.4)) -- parapet on the roof edge
+		for _, side in ipairs({ 1, -1 }) do
+			local fc = side == 1 and cf or cf * CFrame.new(0, 0, T) * CFrame.Angles(0, math.pi, 0)
+			if main then
+				-- the great arch (pishtaq), framed by black marble calligraphy bands
+				local fw, fh = 26, 40
+				for _, sx in ipairs({ -1, 1 }) do
+					box(f, V(0.5, fh, 0.4), fc * CFrame.new(sx * fw / 2, fh / 2, -0.2), BLACK, MARBLE, nc)
+					box(f, V(0.5, fh - 2.6, 0.4), fc * CFrame.new(sx * (fw / 2 - 1.3), fh / 2 - 1.3, -0.2), BLACK, MARBLE, nc)
+					for y = 3, fh - 4, 2.4 do -- "letters" inside the band
+						box(f, V(0.35, rng:NextNumber(0.6, 1.5), 0.3), fc * CFrame.new(sx * (fw / 2 - 0.65) + rng:NextNumber(-0.2, 0.2), y, -0.15), BLACK, MARBLE, nc)
+					end
+				end
+				box(f, V(fw + 0.5, 0.5, 0.4), fc * CFrame.new(0, fh, -0.2), BLACK, MARBLE, nc)
+				box(f, V(fw - 2.1, 0.5, 0.4), fc * CFrame.new(0, fh - 1.3, -0.2), BLACK, MARBLE, nc)
+				for x = -fw / 2 + 2.5, fw / 2 - 2.5, 2.2 do
+					box(f, V(rng:NextNumber(0.6, 1.4), 0.35, 0.3), fc * CFrame.new(x, fh - 0.65, -0.15), BLACK, MARBLE, nc)
+				end
+				-- the deep arch: shaded above and beside the door, jali window, white rim with a black line
+				local aw, spring, apex = 20, 24, 35
+				archNiche(fc, aw, spring, apex, SHADE, MARBLE, WHITE, 0.9, DH)
+				archRim(fc, aw - 1.6, spring, apex - 1.1, 0.25, BLACK, -0.35)
+				for _, sx in ipairs({ -1, 1 }) do
+					box(f, V((aw - DW) / 2 - 0.5, DH, 0.3), fc * CFrame.new(sx * (DW / 2 + ((aw - DW) / 2 - 0.5) / 2), DH / 2, -0.15), SHADE, MARBLE, nc)
+				end
+				box(f, V(6, 6, 0.3), fc * CFrame.new(0, 28, -0.3), C(150, 140, 128), MARBLE, nc)
+				for _, x in ipairs({ -1.5, 0, 1.5 }) do
+					box(f, V(0.25, 6, 0.35), fc * CFrame.new(x, 28, -0.35), WHITE, MARBLE, nc)
+				end
+				for _, y in ipairs({ 26.5, 28, 29.5 }) do
+					box(f, V(6, 0.25, 0.35), fc * CFrame.new(0, y, -0.35), WHITE, MARBLE, nc)
+				end
+				archRim(fc, DW + 1, 14, 21, 0.6, BLACK, -0.3) -- outline of the doorway
+				-- pietra dura: inlaid flowers of red and green stone in the corners above the arch
+				for _, sx in ipairs({ -1, 1 }) do
+					local fp = fc * CFrame.new(sx * 9.6, 36.6, -0.25)
+					ball(f, 1, fp.Position, RED_INLAY, MARBLE, nc)
+					for _, d in ipairs({ { -0.9, -0.5 }, { 0.9, -0.5 }, { 0, -1.2 } }) do
+						Lands.blob(f, V(0.5, 0.9, 0.2), fp * CFrame.new(d[1], d[2], 0) * CFrame.Angles(0, 0, math.rad(d[1] * 40)), GREEN_INLAY, MARBLE, nc)
+					end
+				end
+				-- two levels of small niches beside the great arch
+				for _, sx in ipairs({ -1, 1 }) do
+					for _, y0 in ipairs({ 3, 23 }) do
+						archNiche(fc * CFrame.new(sx * 15, y0, 0), 3, 9, 13, SHADE, MARBLE, BLACK, 0.3)
+					end
+				end
+			else
+				-- chamfered corner: two stacked arched niches
+				for _, y0 in ipairs({ 3, 24 }) do
+					archNiche(fc * CFrame.new(0, y0, 0), w - 6, 12, 17, SHADE, MARBLE, WHITE, 0.7)
+					archRim(fc * CFrame.new(0, y0, 0), w - 7.4, 12, 16.2, 0.25, BLACK, -0.35)
+				end
+			end
+		end
+	end
+	for i = 0, 3 do
+		local ang = i * math.pi / 2
+		local out = V(math.sin(ang), 0, math.cos(ang))
+		local p = Mc + out * a
+		wallFace(CFrame.lookAt(p, p + out), 2 * (a - cch), true)
+		local ang2 = ang + math.pi / 4
+		local out2 = V(math.sin(ang2), 0, math.cos(ang2))
+		local p2 = Mc + out2 * ((2 * a - cch) / math.sqrt(2))
+		wallFace(CFrame.lookAt(p2, p2 + out2), cch * math.sqrt(2), false)
+	end
+	-- slender pinnacles on every corner of the octagon
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			for _, p in ipairs({ V(sx * (a - cch), 0, sz * a), V(sx * a, 0, sz * (a - cch)) }) do
+				local b = Mc + p
+				vcyl(f, H + 8, 3.6, b + V(0, (H + 8) / 2, 0), WHITE, MARBLE, shine)
+				for y = 8, H, 9 do
+					vcyl(f, 0.5, 3.8, b + V(0, y, 0), BLACK, MARBLE)
+				end
+				ball(f, 3, b + V(0, H + 9, 0), WHITE, MARBLE)
+				vcyl(f, 2.5, 0.5, b + V(0, H + 11.5, 0), GOLD, M.Metal, gold)
+			end
+		end
+	end
+	-- the roof (an octagon made of two crossed slabs and four corner pieces)
+	local RY = H + 1.5
+	mb(V(2 * a, 3, 2 * (a - cch)), CFrame.new(Mc + V(0, RY, 0)))
+	mb(V(2 * (a - cch), 3, 2 * a), CFrame.new(Mc + V(0, RY, 0)))
+	for k = 0, 3 do
+		local ang = math.pi / 4 + k * math.pi / 2
+		local dir = V(math.sin(ang), 0, math.cos(ang))
+		local cdist = (2 * a - cch) / math.sqrt(2)
+		mb(V(cch * math.sqrt(2), 3, 10), CFrame.lookAt(Mc + dir * (cdist - 5) + V(0, RY, 0), Mc + dir * (cdist + 5) + V(0, RY, 0)))
+		chhatri(Mc + V(math.sin(ang) * 27, H + 3, math.cos(ang) * 27), 1)
+	end
+
+	---------------- the drum, the great onion dome and its golden finial ----------------
+	local DB = Mc + V(0, H + 3, 0)
+	vcyl(f, 12, 34, DB + V(0, 6, 0), WHITE, MARBLE, shine)
+	vcyl(f, 1, 35, DB + V(0, 11.5, 0), SHADE, MARBLE)
+	vcyl(f, 0.5, 34.3, DB + V(0, 3, 0), BLACK, MARBLE)
+	for k = 0, 15 do
+		local ang = k * math.pi / 8
+		local dir = V(math.sin(ang), 0, math.cos(ang))
+		box(f, V(2.4, 5, 0.4), CFrame.lookAt(DB + dir * 17 + V(0, 7, 0), DB + dir * 18 + V(0, 7, 0)), SHADE, MARBLE, nc)
+	end
+	local D0 = DB + V(0, 12, 0)
+	local Hd = 46
+	ball(f, 42, D0 + V(0, 13.2, 0), WHITE, MARBLE, shine)
+	local prof = { { 0.55, 17.8 }, { 0.6, 16.5 }, { 0.66, 14.5 }, { 0.72, 12 }, { 0.78, 9.5 }, { 0.84, 7 }, { 0.9, 4.2 }, { 0.95, 2.2 }, { 1, 1 } }
+	for i = 1, #prof - 1 do
+		local t1, r1, t2, r2 = prof[i][1], prof[i][2], prof[i + 1][1], prof[i + 1][2]
+		for s2 = 0, 2 do
+			local u = (s2 + 0.5) / 3
+			vcyl(f, (t2 - t1) * Hd / 3 + 0.05, (r1 + (r2 - r1) * u) * 2, D0 + V(0, (t1 + (t2 - t1) * u) * Hd, 0), WHITE, MARBLE, shine)
+		end
+	end
+	for k = 0, 15 do -- lotus petals round the top of the dome
+		local ang = k * math.pi / 8
+		local dir = V(math.sin(ang), 0, math.cos(ang))
+		local pp = D0 + V(0, 0.86 * Hd, 0) + dir * 5.4
+		Lands.blob(f, V(2, 0.35, 3.6), CFrame.lookAt(pp, pp + dir + V(0, -1.2, 0)), SHADE, MARBLE, nc)
+	end
+	local top = D0 + V(0, Hd, 0)
+	vcyl(f, 1.5, 2.6, top + V(0, 0.6, 0), GOLD, M.Metal, gold)
+	ball(f, 2.8, top + V(0, 2.6, 0), GOLD, M.Metal, gold)
+	ball(f, 2, top + V(0, 4.6, 0), GOLD, M.Metal, gold)
+	ball(f, 1.4, top + V(0, 6.2, 0), GOLD, M.Metal, gold)
+	vcyl(f, 6, 0.5, top + V(0, 9.5, 0), GOLD, M.Metal, gold)
+	box(f, V(0.3, 2.4, 1.6), CFrame.new(top + V(0, 13.2, 0)), GOLD, M.Metal, gold) -- crescent tip
+	box(f, V(0.3, 0.6, 1.6), CFrame.new(top + V(0, 12, -0.5)) * CFrame.Angles(math.rad(30), 0, 0), GOLD, M.Metal, gold)
+
+	---------------- INSIDE: the octagonal hall, marble screen, the two tombs and a hanging lamp ----------------
+	for ix = -4, 3 do
+		for iz = -4, 3 do
+			local x, zz = (ix + 0.5) * 6, (iz + 0.5) * 6
+			if math.abs(x) + math.abs(zz) <= 36 then
+				box(f, V(5.9, 0.2, 5.9), CFrame.new(Mc + V(x, 0.1, zz)), (ix + iz) % 2 == 0 and WHITE or C(226, 218, 204), MARBLE, { CanCollide = false, Reflectance = 0.08 })
+				box(f, V(1.2, 0.22, 1.2), CFrame.new(Mc + V(x, 0.11, zz)) * CFrame.Angles(0, math.rad(45), 0), (ix + iz) % 2 == 0 and C(200, 170, 110) or BLACK, MARBLE, nc)
+			end
+		end
+	end
+	local R = 11
+	local pw = 2 * R * math.tan(math.pi / 8)
+	for k = 0, 7 do
+		local ang = k * math.pi / 4
+		local dir = V(math.sin(ang), 0, math.cos(ang))
+		local pcf = CFrame.lookAt(Mc + dir * R, Mc + dir * (R + 1))
+		box(f, V(0.7, 7.6, 0.7), pcf * CFrame.new(pw / 2, 3.8, 0), WHITE, MARBLE)
+		ball(f, 1, (pcf * CFrame.new(pw / 2, 8, 0)).Position, GOLD, M.Metal, gold)
+		if k ~= 0 then -- the front panel is the way in
+			box(f, V(pw, 0.6, 0.6), pcf * CFrame.new(0, 0.3, 0), WHITE, MARBLE)
+			box(f, V(pw, 0.6, 0.6), pcf * CFrame.new(0, 7, 0), WHITE, MARBLE)
+			box(f, V(pw - 0.6, 6.2, 0.2), pcf * CFrame.new(0, 3.7, 0), C(246, 240, 228), MARBLE, { Transparency = 0.45 })
+			for _, x in ipairs({ -pw / 4, 0, pw / 4 }) do
+				box(f, V(0.2, 6.2, 0.35), pcf * CFrame.new(x, 3.7, 0), WHITE, MARBLE, nc)
+			end
+			for _, y in ipairs({ 2, 3.7, 5.4 }) do
+				box(f, V(pw - 0.6, 0.2, 0.35), pcf * CFrame.new(0, y, 0), WHITE, MARBLE, nc)
+			end
+		end
+	end
+	local function cenotaph(p, s)
+		mb(V(4.6 * s, 1, 9 * s), CFrame.new(p + V(0, 0.5, 0)))
+		mb(V(3.4 * s, 1.6, 7.6 * s), CFrame.new(p + V(0, 1.8, 0)))
+		mb(V(2.2 * s, 1.2, 6.6 * s), CFrame.new(p + V(0, 3.2, 0)))
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(0.1, 0.4, 7 * s), CFrame.new(p + V(sx * 1.72 * s, 1.5, 0)), GREEN_INLAY, MARBLE, nc)
+			for zz = -3, 3, 1.5 do
+				ball(f, 0.5, p + V(sx * 1.72 * s, 2.1, zz * s), RED_INLAY, MARBLE, nc)
+			end
+		end
+	end
+	cenotaph(Mc + V(0, 0, -1), 1)
+	cenotaph(Mc + V(-5.3, 0, -1), 1.1)
+	-- the painted ceiling and a big brass lamp on a long chain
+	vcyl(f, 0.4, 30, Mc + V(0, H - 0.2, 0), SHADE, MARBLE)
+	vcyl(f, 0.3, 31, Mc + V(0, H - 0.45, 0), GOLD, M.Metal, gold)
+	vcyl(f, 0.4, 12, Mc + V(0, H - 0.6, 0), C(200, 170, 110), MARBLE)
+	for k = 0, 7 do
+		box(f, V(0.3, 0.3, 14), CFrame.new(Mc + V(0, H - 0.75, 0)) * CFrame.Angles(0, k * math.pi / 8, 0), BLACK, MARBLE, nc)
+	end
+	vcyl(f, H - 17, 0.3, Mc + V(0, (H + 17) / 2, 0), GOLD, M.Metal, nc)
+	local lamp = Lands.blob(f, V(3, 4, 3), CFrame.new(Mc + V(0, 15, 0)), GOLD, M.Metal, { CanCollide = false, Reflectance = 0.3 })
+	Lands.blob(f, V(2.2, 2.6, 2.2), CFrame.new(Mc + V(0, 14.6, 0)), C(255, 200, 120), M.Neon, { CanCollide = false, Transparency = 0.3 })
+	local L = Instance.new("PointLight")
+	L.Color, L.Brightness, L.Range, L.Shadows = C(255, 214, 160), 1.8, 50, false
+	L.Parent = lamp
+	for k = 0, 3 do
+		local ang = math.pi / 4 + k * math.pi / 2
+		local lp = box(f, V(1, 1, 1), CFrame.new(Mc + V(math.sin(ang) * 18, 30, math.cos(ang) * 18)), WHITE, SMOOTH, { Transparency = 1, CanCollide = false, CanQuery = false })
+		local pl = Instance.new("PointLight")
+		pl.Color, pl.Brightness, pl.Range, pl.Shadows = C(255, 236, 210), 1, 40, false
+		pl.Parent = lp
+	end
+	local plaque = box(f, V(5, 3.4, 0.6), CFrame.new(Mc + V(12, 1.7, 20)) * CFrame.Angles(0, math.rad(-35), 0), SHADE, MARBLE)
+	label(plaque, "🕌 INSIDE THE TAJ MAHAL\nAbout 20,000 workers built it from 1632 to 1653.\nThe marble is inlaid with precious stones!", 3, C(255, 235, 180), 22, 4)
+
+	---------------- four minarets on the corners of the plinth ----------------
+	local function minaret(p)
+		mb(V(11, 2, 11), CFrame.new(p + V(0, 1, 0)))
+		for _, tr in ipairs({ { 0, 28, 7.4 }, { 28, 52, 6.6 }, { 52, 72, 5.8 } }) do
+			vcyl(f, tr[2] - tr[1], tr[3], p + V(0, 2 + (tr[1] + tr[2]) / 2, 0), WHITE, MARBLE, shine)
+			for y = tr[1] + 4, tr[2] - 2, 5 do
+				vcyl(f, 0.3, tr[3] + 0.08, p + V(0, 2 + y, 0), BLACK, MARBLE)
+			end
+			local by = 2 + tr[2]
+			vcyl(f, 1, tr[3] + 1.8, p + V(0, by - 1.2, 0), SHADE, MARBLE)
+			vcyl(f, 1, tr[3] + 3.6, p + V(0, by - 0.3, 0), WHITE, MARBLE)
+			for k = 0, 11 do
+				local ang = k * math.pi / 6
+				vcyl(f, 1.6, 0.35, p + V(math.sin(ang) * (tr[3] / 2 + 1.5), by + 1, math.cos(ang) * (tr[3] / 2 + 1.5)), WHITE, MARBLE)
+			end
+			vcyl(f, 0.3, tr[3] + 3.6, p + V(0, by + 1.9, 0), WHITE, MARBLE)
+		end
+		chhatri(p + V(0, 74.2, 0), 0.75)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			minaret(Mc + V(sx * 53, 0, sz * 53))
+		end
+	end
+
+	---------------- the red sandstone mosque (west) and its twin guest house (east) ----------------
+	local function redHall(cx, facing)
+		local base = o + V(cx, 1.5, -247)
+		box(f, V(24, 18, 62), CFrame.new(base + V(0, 9, 0)), SAND, M.Sandstone)
+		local fcf = CFrame.lookAt(base + V(facing * 12, 0, 0), base + V(facing * 13, 0, 0))
+		for i = -1, 1 do
+			local w = i == 0 and 12 or 9
+			archNiche(fcf * CFrame.new(i * 18, 0, 0), w, i == 0 and 9 or 7, i == 0 and 15 or 11.5, SAND_DARK, M.Sandstone, WHITE, 0.6)
+		end
+		box(f, V(62, 0.6, 0.4), fcf * CFrame.new(0, 17, -0.2), WHITE, MARBLE, nc)
+		box(f, V(62, 0.4, 0.4), fcf * CFrame.new(0, 1.2, -0.2), WHITE, MARBLE, nc)
+		for i = -1, 1 do
+			local dp = base + V(0, 18, i * 18)
+			local d = i == 0 and 13 or 10
+			vcyl(f, 3, d * 0.9, dp + V(0, 1.5, 0), WHITE, MARBLE)
+			ball(f, d, dp + V(0, 3 + d * 0.35, 0), WHITE, MARBLE, shine)
+			vcyl(f, 2, d * 0.3, dp + V(0, 3 + d * 0.85, 0), WHITE, MARBLE)
+			vcyl(f, 3, 0.4, dp + V(0, 3 + d * 0.85 + 2, 0), GOLD, M.Metal, gold)
+		end
+		for _, sz in ipairs({ -1, 1 }) do
+			for _, sx in ipairs({ -1, 1 }) do
+				local tp = base + V(sx * 11, 0, sz * 30)
+				vcyl(f, 24, 4, tp + V(0, 12, 0), SAND, M.Sandstone)
+				chhatri(tp + V(0, 24, 0), 0.4)
+			end
+		end
+	end
+	redHall(-82, 1)
+	redHall(82, -1)
+
+	---------------- the Great Gate (Darwaza) ----------------
+	local G = o + V(0, 0, -32)
+	local GW, GD, GH, PW, PH = 64, 16, 30, 12, 20
+	box(f, V((GW - PW) / 2, GH, GD), CFrame.new(G + V(-(GW + PW) / 4, GH / 2, 0)), SAND, M.Sandstone)
+	box(f, V((GW - PW) / 2, GH, GD), CFrame.new(G + V((GW + PW) / 4, GH / 2, 0)), SAND, M.Sandstone)
+	box(f, V(PW, GH - PH, GD), CFrame.new(G + V(0, PH + (GH - PH) / 2, 0)), SAND, M.Sandstone)
+	for _, sx in ipairs({ -1, 1 }) do
+		tri(f, G + V(sx * PW / 2, PH - 5, 0), G + V(sx * PW / 2, PH, 0), G + V(0, PH, 0), GD, SAND, M.Sandstone)
+	end
+	for _, s in ipairs({ 1, -1 }) do
+		local fcf = CFrame.lookAt(G + V(0, 0, s * GD / 2), G + V(0, 0, s * (GD / 2 + 1)))
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(1, 28, 0.4), fcf * CFrame.new(sx * 15, 14, -0.2), WHITE, MARBLE, nc)
+			box(f, V(0.4, 26, 0.4), fcf * CFrame.new(sx * 13.8, 13, -0.25), BLACK, MARBLE, nc)
+			for _, y0 in ipairs({ 2, 16 }) do
+				archNiche(fcf * CFrame.new(sx * 23, y0, 0), 8, 8, 12, SAND_DARK, M.Sandstone, WHITE, 0.5)
+			end
+		end
+		box(f, V(31, 1, 0.4), fcf * CFrame.new(0, 28, -0.2), WHITE, MARBLE, nc)
+		box(f, V(28, 0.4, 0.4), fcf * CFrame.new(0, 26.8, -0.25), BLACK, MARBLE, nc)
+		archNiche(fcf, 18, PH, 27, SAND_DARK, M.Sandstone, WHITE, 0.8, PH)
+		archRim(fcf, PW + 1, PH - 5, PH + 0.6, 0.5, WHITE)
+		for i = -5, 5 do
+			local cp = (fcf * CFrame.new(i * 5.6, GH, 2)).Position
+			vcyl(f, 1, 2.8, cp + V(0, 0.5, 0), WHITE, MARBLE)
+			ball(f, 3, cp + V(0, 2, 0), WHITE, MARBLE, shine)
+			vcyl(f, 1.4, 0.3, cp + V(0, 4, 0), GOLD, M.Metal, gold)
+		end
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			local tp = G + V(sx * GW / 2, 0, sz * GD / 2)
+			vcyl(f, GH + 6, 6, tp + V(0, (GH + 6) / 2, 0), SAND, M.Sandstone)
+			for y = 6, GH, 8 do
+				vcyl(f, 0.5, 6.1, tp + V(0, y, 0), WHITE, MARBLE)
+			end
+			chhatri(tp + V(0, GH + 6, 0), 0.5)
+		end
+	end
+	local gs = box(f, V(12, 5, 1), CFrame.new(o + V(-26, 4, -12)), SAND, M.Sandstone)
+	box(f, V(0.8, 4, 0.8), CFrame.new(o + V(-26, 2, -12)), SAND_DARK, M.Sandstone)
+	label(gs, "🕌 TAJ MAHAL\nOne of the New Seven Wonders of the World — walk through the great gate!", 4, C(255, 225, 150), 22, 4)
+
+	---------------- the garden: long pools, fountains, cypress trees and flower beds ----------------
+	local gz1, gz2 = -44, -172
+	local glen, gmid = gz1 - gz2, (gz1 + gz2) / 2
+	for _, x in ipairs({ -11, 11 }) do
+		box(f, V(7, 0.3, glen), CFrame.new(o + V(x, LIFT + 0.05, gmid)), SAND, M.Sandstone, nc)
+	end
+	box(f, V(190, 0.3, 7), CFrame.new(o + V(0, LIFT + 0.05, -90)), SAND, M.Sandstone, nc)
+	box(f, V(190, 0.3, 7), CFrame.new(o + V(0, LIFT + 0.05, -130)), SAND, M.Sandstone, nc)
+	-- low marble-edged pools (low enough to step over), so the water mirrors the sky
+	local water = { Reflectance = 0.5, Transparency = 0.05, CanCollide = false }
+	mb(V(9, 0.5, glen), CFrame.new(o + V(0, 0.25, gmid)))
+	box(f, V(6.6, 0.2, glen - 1), CFrame.new(o + V(0, 0.52, gmid)), C(60, 130, 155), M.Glass, water)
+	for _, sx in ipairs({ -1, 1 }) do
+		mb(V(78, 0.5, 9), CFrame.new(o + V(sx * 54, 0.25, -110)))
+		box(f, V(77, 0.2, 6.6), CFrame.new(o + V(sx * 54, 0.52, -110)), C(60, 130, 155), M.Glass, water)
+	end
+	for _, zz in ipairs({ -90, -130 }) do
+		mb(V(10, 0.8, 6), CFrame.new(o + V(0, 0.4, zz))) -- little footbridges over the long pool
+	end
+	mb(V(26, 0.8, 26), CFrame.new(o + V(0, 0.4, -110)))
+	box(f, V(18, 0.2, 18), CFrame.new(o + V(0, 0.82, -110)), C(60, 130, 155), M.Glass, water)
+	vcyl(f, 2, 3, o + V(0, 1.8, -110), WHITE, MARBLE)
+	local fountain = Lands.blob(f, V(3.4, 1.4, 3.4), CFrame.new(o + V(0, 3.0, -110)), WHITE, MARBLE, nc)
+	local pe = Instance.new("ParticleEmitter")
+	pe.Color = ColorSequence.new(C(220, 240, 255))
+	pe.Size = NumberSequence.new(0.5, 0.1)
+	pe.Transparency = NumberSequence.new(0.2, 1)
+	pe.Speed = NumberRange.new(12, 15)
+	pe.SpreadAngle = Vector2.new(8, 8)
+	pe.Acceleration = V(0, -30, 0)
+	pe.Lifetime = NumberRange.new(0.9, 1.1)
+	pe.Rate = 60
+	pe.EmissionDirection = Enum.NormalId.Top
+	pe.Parent = fountain
+	for zz = gz2 + 6, gz1 - 6, 8 do
+		if math.abs(zz + 110) > 14 then
+			vcyl(f, 2.6, 0.35, o + V(0, 1.8, zz), C(225, 242, 255), M.Glass, { Transparency = 0.45, CanCollide = false })
+			ball(f, 0.7, o + V(0, 3.2, zz), C(235, 248, 255), M.Glass, { Transparency = 0.4, CanCollide = false })
+		end
+	end
+	local function cypress(p)
+		vcyl(f, 2, 0.8, p + V(0, 1, 0), C(90, 70, 50), M.Wood)
+		Lands.blob(f, V(3.6, 14, 3.6), CFrame.new(p + V(0, 8.5, 0)), C(34, 84, 44), M.LeafyGrass, nc)
+		Lands.blob(f, V(2.4, 6, 2.4), CFrame.new(p + V(0, 15, 0)), C(44, 96, 50), M.LeafyGrass, nc)
+	end
+	for zz = gz2 + 4, gz1 - 4, 10 do
+		if math.abs(zz + 110) > 12 then
+			for _, x in ipairs({ -17, 17 }) do
+				cypress(o + V(x, 0, zz))
+			end
+		end
+	end
+	local flowers = { C(230, 40, 60), C(255, 150, 20), C(255, 215, 40), C(240, 90, 170), C(150, 60, 200) }
+	for _, x in ipairs({ -45, -75, 45, 75 }) do
+		for _, zz in ipairs({ -62, -152 }) do
+			box(f, V(5, 0.5, 30), CFrame.new(o + V(x, LIFT + 0.25, zz)), C(80, 120, 50), M.Grass, nc)
+			for k = -3, 3 do
+				Lands.blob(f, V(1.6, 1, 1.6), CFrame.new(o + V(x + rng:NextNumber(-1.2, 1.2), LIFT + 0.8, zz + k * 4.4)), pick(flowers), M.Fabric, nc)
+			end
+		end
+	end
+	for _, x in ipairs({ -90, 90 }) do
+		for zz = -55, -165, -22 do
+			tree(f, o + V(x, 0, zz), C(60, 120, 55), 14)
+		end
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, zz in ipairs({ -96, -124 }) do
+			mb(V(2, 1.2, 6), CFrame.new(o + V(sx * 6.5, 0.6, zz)))
+		end
+	end
+
+	---------------- tourists everywhere ----------------
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local loops = {
+		{ P(-11, 0, -48), P(-11, 0, -168), P(11, 0, -168), P(11, 0, -48) },
+		{ P(11, 0, -168), P(11, 0, -48), P(-11, 0, -48), P(-11, 0, -168) },
+		{ P(-11, 0, -100), P(-11, 0, -48), P(11, 0, -48), P(11, 0, -160) },
+		{ P(11, 0, -120), P(11, 0, -168), P(-11, 0, -168), P(-11, 0, -60) },
+		{ P(-85, 0, -90), P(85, 0, -90) },
+		{ P(85, 0, -130), P(-85, 0, -130) },
+		{ P(-30, 0, -47), P(-11, 0, -52), P(-11, 0, -150), P(-30, 0, -165) },
+	}
+	for _, path in ipairs(loops) do
+		addPerson({ zone = z.id, path = path, minY = o.Y - 5 })
+	end
+	-- on the plinth, round the tomb
+	local ring = { Mc + V(0, 0, 40), Mc + V(40, 0, 40), Mc + V(40, 0, -40), Mc + V(-40, 0, -40), Mc + V(-40, 0, 40) }
+	for k = 1, 4 do
+		local path = {}
+		for i = 1, #ring do
+			path[i] = ring[(i + k - 2) % #ring + 1]
+		end
+		addPerson({ zone = z.id, path = path, minY = o.Y + 4 })
+	end
+	-- up the stairs, into the tomb, round the screen and out again
+	addPerson({ zone = z.id, path = { P(-7, 0, -165), P(-6, 0, -173), P(-5, 7.5, -190), Mc + V(0, 0, 36), Mc + V(0, 0, 18), Mc + V(16, 0, 8), Mc + V(16, 0, -12), Mc + V(-16, 0, -12), Mc + V(-16, 0, 8), Mc + V(0, 0, 18), Mc + V(0, 0, 36), P(5, 7.5, -190), P(7, 0, -173) }, minY = o.Y - 5 })
+	local inside = { Mc + V(0, 0, 17), Mc + V(15, 0, 9), Mc + V(15, 0, -11), Mc + V(0, 0, -17), Mc + V(-15, 0, -11), Mc + V(-15, 0, 9) }
+	for k = 1, 3 do
+		local path = {}
+		for i = 1, #inside do
+			path[i] = inside[(i + k * 2 - 2) % #inside + 1]
+		end
+		addPerson({ zone = z.id, path = path, minY = o.Y + 4 })
+	end
+	-- people taking photos of the Taj from the fountain platform, by the gate and inside
+	for i, x in ipairs({ -8, -3, 3, 8 }) do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(P(x, 1.2, -99), Mc + V(0, 20, 0)), wave = i == 2, photographer = i == 3 })
+	end
+	for i, x in ipairs({ -20, -12, 12 }) do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(P(x, 0.4, -50), Mc + V(0, 30, 0)), wave = i == 1 })
+	end
+	for k = 1, 3 do
+		local ang = k * 2.1
+		local p = Mc + V(math.sin(ang) * 13.5, 0.4, math.cos(ang) * 13.5)
+		addPerson({ zone = z.id, cf = CFrame.lookAt(p, Mc + V(0, 0.4, 0)) })
+	end
+	for i, x in ipairs({ -30, 30 }) do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(Mc + V(x, 0.4, 34), Mc + V(x * 0.5, 20, 0)), wave = i == 1 })
+	end
+
+	WB.taj = {
+		inside = CFrame.lookAt(Mc + V(0, 3, 20), Mc + V(0, 3, 0)),
+		photo = P(0, 0, -96),
+		gate = P(0, 0, -8),
+	}
+end
+
+-- colourful saris for some of the visitors in Agra
+function WB.sareeDress(model)
+	local cols = { C(220, 30, 80), C(255, 140, 0), C(250, 200, 30), C(30, 150, 120), C(120, 40, 170), C(230, 60, 40), C(40, 90, 200) }
+	local main = cols[rng:NextInteger(1, #cols)]
+	local border = C(225, 180, 60)
+	attach(model, "LowerTorso", V(2.1, 2.8, 1.2), CFrame.new(0, -1.5, 0), main, M.Fabric)
+	attach(model, "LowerTorso", V(2.12, 0.3, 1.22), CFrame.new(0, -2.75, 0), border, M.Fabric)
+	attach(model, "UpperTorso", V(2.05, 2.05, 1.1), CFrame.new(0, 0, 0), main:Lerp(C(255, 255, 255), 0.15), M.Fabric)
+	attach(model, "UpperTorso", V(0.7, 2.6, 1.15), CFrame.new(0.3, 0, 0) * CFrame.Angles(0, 0, math.rad(30)), main, M.Fabric) -- the pallu over the shoulder
+end
+
+---------------- 🤼 MEGA SLAM ARENA (New York): an indoor wrestling arena with a ring, entrance stage, giant screen and a packed crowd ----------------
+-- (made-up show and wrestlers; the show itself plays on each visitor's screen — see Wrestling.lua)
+function Lands.wrestleArena(z, cf)
+	local af = folder("MegaSlamArena", z.folder)
+	local B = cf * CFrame.new(0, 0.5, 0) -- floor level
+	local function at(x, y, zz)
+		return B * CFrame.new(x, y, zz)
+	end
+	local function P(x, y, zz)
+		return (B * CFrame.new(x, y, zz)).Position
+	end
+	local nc = { CanCollide = false }
+	local dark, steel = C(24, 24, 30), C(70, 72, 80)
+	local HW, HD, HH = 75, 65, 46
+	local RZ = -8 -- ring centre (local z)
+
+	-- the building
+	box(af, V(HW * 2, 1, HD * 2), at(0, -0.5, 0), C(26, 26, 32), M.Concrete)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(af, V(2, HH, HD * 2), at(sx * HW, HH / 2, 0), dark, M.Metal)
+		box(af, V(HW - 7, HH, 2), at(sx * (7 + (HW - 7) / 2), HH / 2, -HD), dark, M.Metal)
+	end
+	box(af, V(HW * 2, HH, 2), at(0, HH / 2, HD), dark, M.Metal)
+	box(af, V(14, HH - 16, 2), at(0, 16 + (HH - 16) / 2, -HD), dark, M.Metal)
+	box(af, V(HW * 2 + 2, 2, HD * 2 + 2), at(0, HH + 1, 0), C(35, 35, 42), M.Metal)
+	-- outside: glowing LED bands, the big sign, marquee and posters
+	for _, b in ipairs({ { V(HW * 2 + 2.4, 1.6, 0.3), V(0, HH - 4, -HD - 1.15) }, { V(HW * 2 + 2.4, 1.6, 0.3), V(0, HH - 4, HD + 1.15) }, { V(0.3, 1.6, HD * 2 + 2.4), V(HW + 1.15, HH - 4, 0) }, { V(0.3, 1.6, HD * 2 + 2.4), V(-HW - 1.15, HH - 4, 0) } }) do
+		box(af, b[1], at(b[2].X, b[2].Y, b[2].Z), C(40, 130, 255), M.Neon, nc)
+		box(af, b[1], at(b[2].X, 6, b[2].Z), C(230, 40, 60), M.Neon, nc)
+	end
+	sign(af, "MEGA SLAM ARENA", at(0, 30, -HD - 1.4), V(76, 11, 1), C(10, 10, 14), C(255, 200, 40))
+	sign(af, "LIVE TONIGHT: THE PHANTOM vs BLAZE THUNDER", at(0, 21.5, -HD - 1.4), V(64, 3.6, 0.6), C(200, 30, 30), C(255, 255, 255))
+	sign(af, "🌑 THE PHANTOM", at(-44, 13, -HD - 1.4), V(22, 16, 0.5), C(50, 20, 90), C(220, 200, 255))
+	sign(af, "⚡ BLAZE THUNDER", at(44, 13, -HD - 1.4), V(22, 16, 0.5), C(220, 100, 20), C(255, 255, 255))
+	box(af, V(22, 1, 10), at(0, 17, -HD - 5), C(30, 30, 36), M.Metal) -- canopy over the doors
+	for _, sx in ipairs({ -1, 1 }) do
+		box(af, V(0.8, 17, 0.8), at(sx * 10.5, 8.5, -HD - 9.5), steel, M.Metal)
+	end
+	local booth = box(af, V(6, 4, 3), at(-16, 2, -HD - 8), C(200, 30, 30), M.Metal)
+	box(af, V(5, 1, 0.3), at(-16, 4.8, -HD - 9.6), C(255, 210, 60), M.Neon)
+	label(booth, "🎟️ MEGA SLAM LIVE\nWatch the big match from a ringside seat!", 6, C(255, 220, 120), 18, 3.5)
+	prompt(booth, "Watch MEGA SLAM LIVE 🤼", "Ringside seat — free", "wrestleShow", nil, 0.3)
+
+	-- THE RING: apron with the show's name, canvas, posts with padded turnbuckles, red/white/blue ropes
+	local base = box(af, V(24, 4, 24), at(0, 2, RZ), C(18, 18, 22), M.Fabric)
+	for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back, Enum.NormalId.Left, Enum.NormalId.Right }) do
+		local sg = Instance.new("SurfaceGui")
+		sg.Face = face
+		sg.CanvasSize = Vector2.new(480, 80)
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.fromScale(1, 1)
+		t.BackgroundTransparency = 1
+		t.Text = "MEGA SLAM"
+		t.TextScaled = true
+		t.Font = Enum.Font.GothamBlack
+		t.TextColor3 = C(255, 200, 40)
+		t.Parent = sg
+		sg.Parent = base
+	end
+	local mat = box(af, V(23, 0.3, 23), at(0, 4.15, RZ), C(236, 236, 240), M.Fabric)
+	local msg = Instance.new("SurfaceGui")
+	msg.Face = Enum.NormalId.Top
+	msg.CanvasSize = Vector2.new(400, 400)
+	local logo = Instance.new("TextLabel")
+	logo.Size = UDim2.fromScale(0.8, 0.3)
+	logo.Position = UDim2.fromScale(0.1, 0.35)
+	logo.BackgroundTransparency = 1
+	logo.Text = "MEGA SLAM"
+	logo.TextScaled = true
+	logo.Font = Enum.Font.GothamBlack
+	logo.TextColor3 = C(200, 40, 50)
+	logo.TextTransparency = 0.45
+	logo.Parent = msg
+	msg.Parent = mat
+	local pads = { C(220, 30, 40), C(30, 70, 200), C(220, 30, 40), C(30, 70, 200) }
+	local k = 0
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			k += 1
+			vcyl(af, 9, 0.7, P(sx * 11.3, 8.5, RZ + sz * 11.3), steel, M.Metal)
+			for _, y in ipairs({ 5.6, 7.1, 8.6 }) do
+				box(af, V(1.1, 1.2, 1.1), at(sx * 11, y, RZ + sz * 11), pads[k], M.Fabric)
+			end
+		end
+	end
+	for i, y in ipairs({ 5.6, 7.1, 8.6 }) do
+		local col = ({ C(220, 30, 40), C(245, 245, 245), C(30, 70, 200) })[i]
+		for _, sd in ipairs({ -1, 1 }) do
+			box(af, V(22, 0.28, 0.28), at(0, y, RZ + sd * 11), col, SMOOTH)
+			box(af, V(0.28, 0.28, 22), at(sd * 11, y, RZ), col, SMOOTH)
+		end
+	end
+	for i = 0, 2 do -- steel steps on the ramp side
+		box(af, V(4, 1.3 * (i + 1), 1.4), at(-8, 0.65 * (i + 1), RZ + 14.2 - i * 1.4), steel, M.DiamondPlate)
+	end
+	-- ringside barricade with an LED top, and the commentary table
+	for _, b in ipairs({ { V(44, 3, 0.6), V(0, 1.5, -30) }, { V(0.6, 3, 44), V(-22, 1.5, -8) }, { V(0.6, 3, 44), V(22, 1.5, -8) } }) do
+		box(af, b[1], at(b[2].X, b[2].Y, b[2].Z), C(20, 20, 26), M.Metal)
+		box(af, b[1] * V(1, 0, 1) + V(0.1, 0.3, 0.1), at(b[2].X, 3.1, b[2].Z), C(40, 140, 255), M.Neon, nc)
+	end
+	box(af, V(10, 3, 3), at(-12, 1.5, -26), C(30, 30, 36), M.Metal)
+	for x = -15, -9, 3 do
+		box(af, V(2, 1.3, 0.2), at(x, 3.7, -26.3), C(20, 30, 50), M.Glass)
+	end
+
+	-- entrance ramp and stage with the giant screen
+	box(af, V(10, 1, 11), at(0, 0.5, 9.5), C(30, 30, 36), M.Metal)
+	local rampAng = math.atan2(5, 30)
+	box(af, V(10, 0.8, 30.5), at(0, 3.3, 29) * CFrame.Angles(-rampAng, 0, 0), C(30, 30, 36), M.Metal)
+	for _, zz in ipairs({ 20, 28, 36 }) do
+		local h = 1 + (zz - 14) / 30 * 5
+		box(af, V(9.6, h, 1), at(0, h / 2, zz), C(22, 22, 26), M.Metal)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		box(af, V(0.3, 0.4, 30.5), at(sx * 5, 3.75, 29) * CFrame.Angles(-rampAng, 0, 0), C(255, 200, 40), M.Neon, nc)
+	end
+	box(af, V(60, 6, 20), at(0, 3, 54), C(22, 22, 28), M.Metal)
+	box(af, V(60, 0.5, 0.3), at(0, 5.8, 44), C(40, 140, 255), M.Neon, nc)
+	local screen = box(af, V(56, 26, 1), at(0, 24, 63.4), C(5, 5, 8), M.SmoothPlastic)
+	screen.Name = "MegaScreen"
+	local ssg = Instance.new("SurfaceGui")
+	ssg.Face = Enum.NormalId.Front
+	ssg.CanvasSize = Vector2.new(560, 260)
+	ssg.LightInfluence = 0
+	local sbg = Instance.new("Frame")
+	sbg.Size = UDim2.fromScale(1, 1)
+	sbg.BackgroundColor3 = C(15, 10, 40)
+	sbg.Parent = ssg
+	local grad = Instance.new("UIGradient")
+	grad.Color = ColorSequence.new(C(60, 20, 120), C(200, 30, 60))
+	grad.Rotation = 30
+	grad.Parent = sbg
+	local st = Instance.new("TextLabel")
+	st.Name = "Text"
+	st.Size = UDim2.fromScale(0.9, 0.6)
+	st.Position = UDim2.fromScale(0.05, 0.2)
+	st.BackgroundTransparency = 1
+	st.Text = "MEGA SLAM LIVE"
+	st.TextScaled = true
+	st.Font = Enum.Font.GothamBlack
+	st.TextColor3 = C(255, 220, 80)
+	st.Parent = sbg
+	ssg.Parent = screen
+	for _, sx in ipairs({ -1, 1 }) do
+		box(af, V(10, 22, 0.6), at(sx * 36, 22, 63), C(60, 20, 120), M.Neon, nc)
+		box(af, V(1.2, 40, 1.2), at(sx * 31, 26, 48), steel, M.Metal)
+	end
+	box(af, V(64, 1.2, 1.2), at(0, 40, 48), steel, M.Metal)
+	-- pyro cannons on the stage edge
+	for _, x in ipairs({ -24, -8, 8, 24 }) do
+		local py = box(af, V(2, 1, 2), at(x, 6.5, 45.5), C(40, 40, 46), M.Metal)
+		py.Name = "Pyro"
+	end
+	-- stage lights (aimed at the ramp) and the lighting rig over the ring
+	local function lamp(name, pos, aim, color, bright, angle, range)
+		local lp = box(af, V(1.4, 1.4, 1.8), CFrame.lookAt(pos, aim), C(30, 30, 34), M.Metal)
+		lp.Name = name
+		local sl = Instance.new("SpotLight")
+		sl.Face = Enum.NormalId.Front
+		sl.Color, sl.Brightness, sl.Angle, sl.Range, sl.Shadows = color, bright, angle, range, false
+		sl.Parent = lp
+		box(af, V(1.1, 1.1, 0.2), CFrame.lookAt(pos, aim) * CFrame.new(0, 0, -0.95), C(255, 250, 230), M.Neon, nc)
+		return lp
+	end
+	for x = -25, 25, 10 do
+		lamp("StageLight", P(x, 39, 48), P(x * 0.3, 2, 20), C(130, 90, 255), 3, 45, 60)
+	end
+	for _, sd in ipairs({ -1, 1 }) do
+		box(af, V(36, 1, 1), at(0, 34, RZ + sd * 18), steel, M.Metal)
+		box(af, V(1, 1, 36), at(sd * 18, 34, RZ), steel, M.Metal)
+		for _, t in ipairs({ -12, 0, 12 }) do
+			lamp("ArenaLight", P(t, 33, RZ + sd * 18), P(t * 0.3, 4, RZ), C(255, 246, 225), 4, 60, 60)
+			lamp("ArenaLight", P(sd * 18, 33, RZ + t), P(0, 4, RZ + t * 0.3), C(255, 246, 225), 4, 60, 60)
+		end
+	end
+	-- soft blue glow up in the roof so the crowd isn't pitch black
+	for _, x in ipairs({ -45, 45 }) do
+		for _, zz in ipairs({ -35, 25 }) do
+			local g = box(af, V(1, 1, 1), at(x, 38, zz), C(0, 0, 0), SMOOTH, { Transparency = 1, CanCollide = false, CanQuery = false })
+			local pl = Instance.new("PointLight")
+			pl.Color, pl.Brightness, pl.Range = C(90, 120, 255), 1.2, 60
+			pl.Parent = g
+		end
+	end
+
+	-- seating bowl packed with fans (made-up signs), LED ribbon boards
+	local fans = { C(230, 40, 40), C(40, 90, 220), C(250, 250, 250), C(20, 20, 24), C(250, 200, 30), C(120, 60, 200), C(40, 170, 80), C(255, 120, 20), C(20, 20, 24) }
+	local skins = { C(255, 224, 189), C(241, 194, 125), C(224, 172, 105), C(198, 134, 66), C(141, 85, 36) }
+	local cheers = { "LET'S GO!", "⚡ BLAZE!", "🌑 PHANTOM", "WOW!!", "10/10", "MEGA SLAM!", "I ❤️ NYC" }
+	local function fan(pos, look, row)
+		local col = fans[rng:NextInteger(1, #fans)]
+		box(af, V(1.5, 2.2, 1), CFrame.lookAt(pos + V(0, 1.1, 0), look + V(0, 1.1, 0)), col, M.Fabric, nc)
+		if row < 5 then
+			ball(af, 1.15, pos + V(0, 2.75, 0), skins[rng:NextInteger(1, #skins)], SMOOTH, nc)
+			if rng:NextNumber() < 0.06 then
+				local sp = box(af, V(2.6, 1.6, 0.15), CFrame.lookAt(pos + V(0, 4.4, 0), look + V(0, 4.4, 0)), C(250, 250, 250), SMOOTH, nc)
+				local g = Instance.new("SurfaceGui")
+				g.Face = Enum.NormalId.Front
+				g.CanvasSize = Vector2.new(160, 100)
+				local t = Instance.new("TextLabel")
+				t.Size = UDim2.fromScale(1, 1)
+				t.BackgroundTransparency = 1
+				t.Text = cheers[rng:NextInteger(1, #cheers)]
+				t.TextScaled = true
+				t.Font = Enum.Font.GothamBlack
+				t.TextColor3 = C(200, 30, 40)
+				t.Parent = g
+				g.Parent = sp
+			end
+		end
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for i = 0, 13 do
+			local x, h = sx * (28 + i * 3), 1.2 * (i + 1)
+			box(af, V(3, h, 100), at(x, h / 2, -5), C(40, 40, 48), M.Concrete)
+			for zz = -52, 42, 2.6 do
+				if rng:NextNumber() < 0.68 then
+					fan(P(x, h, zz), P(0, h, zz), i)
+				end
+			end
+		end
+		box(af, V(0.4, 1.4, 100), at(sx * 26.3, 0.9, -5), C(40, 140, 255), M.Neon, nc)
+	end
+	for i = 0, 8 do
+		local zz, h = -(36 + i * 3), 1.2 * (i + 1)
+		for _, sx in ipairs({ -1, 1 }) do
+			box(af, V(22, h, 3), at(sx * 17, h / 2, zz), C(40, 40, 48), M.Concrete)
+			for x = 7, 27, 2.6 do
+				if not (i == 0 and sx == 1 and x < 13) and rng:NextNumber() < 0.68 then -- keep the VIP seat free
+					fan(P(sx * x, h, zz), P(sx * x * 0.6, h, RZ), i)
+				end
+			end
+		end
+	end
+	local vipSeat = B * CFrame.new(10, 1.2 + 3, -36)
+	local inside = box(af, V(3, 3, 2), at(0, 1.5, -50), C(200, 30, 30), M.Metal)
+	label(inside, "🎟️ Start the show", 3, C(255, 220, 120), 10, 2)
+	prompt(inside, "Watch MEGA SLAM LIVE 🤼", "Ringside seat", "wrestleShow", nil, 0.3)
+
+	WB.arena = {
+		cf = B,
+		folder = af,
+		seat = CFrame.lookAt(vipSeat.Position, P(0, vipSeat.Position.Y - B.Position.Y, RZ)),
+		entrance = P(0, 0, -HD - 14),
+	}
+	workspace:SetAttribute("ArenaCenter", P(0, 0, RZ))
 end
 
 ---------------- SPACE: Moon ----------------
@@ -10716,6 +11561,7 @@ local function airportExtras(z)
 	fillRect(z, -W - 5, 262, W + 5, 460, M.Grass)
 	-- RUNWAY along X at z = 400
 	local RZ = 400
+	z.runwayCf = CFrame.lookAt(o + V(-W + 70, 1.3, RZ), o + V(W, 1.3, RZ)) -- where a fun-flight plane lines up
 	box(f, V(W * 2, 1, 50), CFrame.new(o + V(0, 0.5, RZ)), asphalt, M.Asphalt)
 	for x = -W + 60, W - 60, 34 do
 		box(f, V(16, 1.04, 1.2), CFrame.new(o + V(x, 0.5, RZ)), white, SMOOTH) -- centre line
@@ -11412,6 +12258,21 @@ function WB.build(catalog)
 			task.wait()
 		end
 	end
+	-- 🤼 the Mega Slam wrestling arena on open ground in New York
+	if WB.zones.usa and WB.zones.usa.folder then
+		local ok, err = pcall(function()
+			local cf = findOpenSite(WB.zones.usa, 150, 130, { 560, 640, 720, 800, 880, 960, 1060, 1160 })
+			if cf then
+				Lands.wrestleArena(WB.zones.usa, cf)
+				print("[WorldBuilder] 🤼 built the Mega Slam Arena")
+			else
+				warn("[WorldBuilder] no free space found for the wrestling arena")
+			end
+		end)
+		if not ok then
+			warn("[WorldBuilder] wrestling arena failed: " .. tostring(err))
+		end
+	end
 	local okKit, errKit = pcall(buildVehicleKits)
 	if not okKit then
 		warn("[WorldBuilder] vehicle kits failed: " .. tostring(errKit))
@@ -11470,7 +12331,10 @@ function WB.build(catalog)
 		brazil = { { "⛰️ Mountain & statue", V(0, 0, -180), "The big mountain over the bay" }, { "🏖️ Beach", V(285, 0, 0), "Famous beach with palms" } },
 		london = { { "🕰️ Clock Tower", V(-150, 0, -105), "The famous clock tower by the river" } },
 		egypt = { { "🐫 Sphinx", V(-30, 0, -20), "The great lion statue" }, { "🔺 Pyramids & camels", V(90, 0, -140), "Ride past the pyramids" } },
-		india = { { "🕌 The Palace", V(0, 0, -25), "White marble palace and gardens" } },
+		india = {
+			{ "🕌 Taj Mahal (Great Gate)", V(0, 0, -8), "Walk through the red gate to the garden and the Taj" },
+			{ "📸 Taj photo spot", V(0, 0, -96), "The fountain in the middle of the garden — best view!" },
+		},
 		china = {
 			{ "🧱 The Great Wall", V(0, 0, -604), "Climb the stairs at the gate and walk the wall over the mountains" },
 			{ "🏯 Imperial Palace", V(0, 0, -12), "Red walls, golden roofs and the giant throne hall" },
@@ -11523,12 +12387,18 @@ function WB.build(catalog)
 	if WB.lifts and WB.lifts.skyarch and WB.zones.saudi and WB.zones.saudi.taxi then
 		table.insert(WB.zones.saudi.taxi, 3, { name = "🌉 The SKYBRIDGE", cf = WB.lifts.skyarch.spots[1], desc = "300 m up, walk across the arch!" })
 	end
+	if WB.taj and WB.zones.india and WB.zones.india.taxi then
+		table.insert(WB.zones.india.taxi, 3, { name = "🕌 Inside the Taj Mahal", cf = WB.taj.inside, desc = "The marble hall, the tombs and the jewelled screen" })
+	end
 	if WB.greatWall and WB.zones.china and WB.zones.china.taxi then
 		table.insert(WB.zones.china.taxi, 3, { name = "🏯 On top of the Great Wall", cf = WB.greatWall.top, desc = "Straight up to a watchtower high on the wall" })
 	end
 	if WB.harbour and WB.zones.australia and WB.zones.australia.taxi then
 		table.insert(WB.zones.australia.taxi, 3, { name = "🦘 Wildlife Island", pos = WB.harbour.island, desc = "Kangaroos and koalas in the gum trees" })
 		table.insert(WB.zones.australia.taxi, 4, { name = "🌉 On the bridge", cf = WB.harbour.deck, desc = "Halfway across, under the big arch" })
+	end
+	if WB.arena and WB.zones.usa and WB.zones.usa.taxi then
+		table.insert(WB.zones.usa.taxi, 2, { name = "🤼 Mega Slam Arena", pos = WB.arena.entrance, desc = "Live wrestling show — big entrances, pyro and a title match!" })
 	end
 	if WB.amazon and WB.zones.brazil.taxi then
 		table.insert(WB.zones.brazil.taxi, 2, { name = "🛶 Amazon Jungle Tour", cf = WB.amazon.lodgeCf, desc = "Taxi ride into the jungle to the rainforest lodge — then take the boat tour!" })
@@ -11561,6 +12431,17 @@ function WB.build(catalog)
 			{ name = "🛰️ Moon base", pos = WB.zones.space.origin + V(-10, 0, -120), desc = "Habitat modules and solar panels" },
 			{ name = "🧑‍🚀 Lunar lander", pos = WB.zones.space.origin + V(120, 0, 10), desc = "The old landing craft and flag" },
 		}
+	end
+	-- the back of each airport history board: the city's top sights (you see it walking away from the airport)
+	for _, z in ipairs(WB.ZONE_LIST) do
+		if z.boardBack and z.taxi then
+			local lines = { "🗺️ TOP THINGS TO SEE IN " .. string.upper(z.short) }
+			for i = 2, math.min(#z.taxi, 6) do
+				table.insert(lines, z.taxi[i].name)
+			end
+			table.insert(lines, "📱 Phone → Places: a taxi takes you there")
+			pcall(backText, z.boardBack, lines, C(45, 32, 22), C(250, 238, 210))
+		end
 	end
 	print("[WorldBuilder] ✅ World ready!")
 	task.spawn(function()

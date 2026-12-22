@@ -18,3 +18,9 @@ saudi = 74842283811067, 124738886434827, 81310689511635, 79632113511847, 7220190
 space = 86025684552513, 126674861912878                     # Space Ambient Music, Endless Dream
 stadium = 77634552525817, 1837807484                        # Stadium Rock Anthem, Riding High (inside the stadiums)
 amazon = 9047153745, 9047153121, 1835780881, 101629788815700, 1838870599   # eerie / adventure jungle music (Amazon boat tour)
+
+# 🤼 Mega Slam wrestling arena (New York). Swap these for any track you have the rights to (Creator Store licensed music).
+# The real wrestlers' themes are copyrighted, so they can't be used — pick something with the same feel.
+arena = 77634552525817, 1837807484                          # inside the arena: Stadium Rock Anthem, Riding High
+entrance_dark = 9047153745                                  # The Phantom's entrance: eerie, slow and spooky
+entrance_hero = 77634552525817                              # Blaze Thunder's entrance: loud rock anthem

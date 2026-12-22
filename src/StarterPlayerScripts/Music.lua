@@ -5,7 +5,8 @@
 -- Quick way for testing in Studio:
 --   1. Make a Folder called  ZoneMusic  inside SoundService (or ReplicatedStorage).
 --   2. Toolbox → Audio → pick a track → it is inserted as a Sound. Drag the Sound into ZoneMusic.
---   3. Rename the Sound to the city id:  home, spain, madrid, usa, japan, france, dubai, brazil, london, egypt, india, saudi, china, australia, space, stadium, amazon
+--   3. Rename the Sound to the city id:  home, spain, madrid, usa, japan, france, dubai, brazil, london, egypt, india, saudi, china, australia, space, stadium, amazon,
+--      arena (inside the wrestling arena), entrance_dark (The Phantom's entrance), entrance_hero (Blaze Thunder's entrance)
 --      More songs for one city: spain1, spain2, spain_party ... they play as a shuffled playlist.
 --   A city without music is simply quiet. Players can mute with the 🔊 button (or the N key / L3 on a controller).
 
@@ -154,6 +155,22 @@ local function setAmbience(on)
 	end
 end
 
+-- a short special song (e.g. a wrestler's entrance) that plays instead of the city music for a while
+local overrideKey, overrideUntil = nil, 0
+local updateNow = nil
+function Music.override(key, seconds)
+	overrideKey, overrideUntil = key, os.clock() + (seconds or 30)
+	if updateNow then
+		updateNow()
+	end
+end
+function Music.clearOverride()
+	overrideKey = nil
+	if updateNow then
+		updateNow()
+	end
+end
+
 local function setMuted(m)
 	muted = m
 	if ambience then
@@ -210,6 +227,14 @@ function Music.init(gui)
 		local c = workspace:GetAttribute("Stadium_" .. zone)
 		local char = player.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		if overrideKey and os.clock() < overrideUntil and #tracksFor(overrideKey) > 0 then
+			return overrideKey
+		end
+		-- inside the Mega Slam wrestling arena in New York: arena rock ("arena" songs)
+		local arena = workspace:GetAttribute("ArenaCenter")
+		if zone == "usa" and typeof(arena) == "Vector3" and hrp and (hrp.Position - arena).Magnitude < 95 and #tracksFor("arena") > 0 then
+			return "arena"
+		end
 		local jungle = workspace:GetAttribute("AmazonCenter")
 		if zone == "brazil" and typeof(jungle) == "Vector3" and hrp and (hrp.Position - jungle).Magnitude < 800 then
 			return "amazon"
@@ -224,6 +249,7 @@ function Music.init(gui)
 		setAmbience(false) -- jungle ambience loop removed: it drowned out the eerie Amazon music
 		playZone(key)
 	end
+	updateNow = update
 	player:GetAttributeChangedSignal("Zone"):Connect(update)
 	task.spawn(function()
 		while true do

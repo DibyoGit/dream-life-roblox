@@ -42,6 +42,7 @@ local DubaiGames = require(script.Parent:WaitForChild("DubaiGames"))
 local CityLife = require(script.Parent:WaitForChild("CityLife"))
 local MapView = require(script.Parent:WaitForChild("MapView"))
 local Scenery = require(script.Parent:WaitForChild("Scenery"))
+local Wrestling = require(script.Parent:WaitForChild("Wrestling"))
 Scenery.init()
 
 local state = { cash = 0, followers = 0, subs = 0, cars = {}, autographs = {}, channel = "", zone = "home", totalViews = 0, videos = 0 }
@@ -1563,7 +1564,8 @@ local SKY = {
 	-- clear blue sky over the desert, warm golden light on the stone
 	egypt = { clock = 15.2, density = 0.26, haze = 1.0, color = RGB(222, 214, 200), decay = RGB(205, 165, 115), tint = RGB(255, 240, 214), sat = 0.22, cover = 0.3 },
 	madrid = { clock = 16.4, density = 0.28, haze = 1.3, color = RGB(240, 200, 175), decay = RGB(170, 110, 120), tint = RGB(255, 236, 222), sat = 0.14, cover = 0.2 },
-	india = { clock = 9.3, density = 0.4, haze = 2.4, color = RGB(242, 214, 188), decay = RGB(205, 150, 110), tint = RGB(255, 238, 222), sat = 0.12, cover = 0.3 },
+	-- Agra: warm, bright late-morning sun so the Taj's white marble glows (clear air, rich colours)
+	india = { clock = 10.2, density = 0.3, haze = 1.4, color = RGB(236, 220, 200), decay = RGB(200, 160, 120), tint = RGB(255, 244, 228), sat = 0.22, cover = 0.25 },
 	-- Beijing: soft hazy morning light over the mountains; Sydney: bright clear harbour sky
 	china = { clock = 10.5, density = 0.36, haze = 1.9, color = RGB(226, 220, 204), decay = RGB(170, 150, 118), tint = RGB(255, 246, 232), sat = 0.1, cover = 0.4 },
 	australia = { clock = 13, density = 0.18, haze = 0.4, color = RGB(186, 212, 240), decay = RGB(90, 130, 180), tint = RGB(250, 252, 255), sat = 0.25, cover = 0.2 },
@@ -2579,6 +2581,9 @@ ToClient.OnClientEvent:Connect(function(kind, a, b, c)
 			closetUnlocked = true
 		end
 		openApp(a)
+	elseif kind == "wrestleShow" then
+		closePhone()
+		task.spawn(Wrestling.play, a)
 	elseif kind == "pilotJob" then
 		pilotJob(a)
 	elseif kind == "trainJob" then

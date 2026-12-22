@@ -1075,6 +1075,69 @@ promptHandlers.openTravel = function(plr, where)
 	ClientRE:FireClient(plr, "openApp", "travel")
 end
 
+-- ✈ FUN FLIGHT: a free plane on the runway (or already up in the air at small airports) that you fly yourself
+promptHandlers.funFlight = function(plr)
+	local s = Session[plr]
+	local root, hum = getRoot(plr)
+	local zone = WB.zones[s.zone]
+	if not (root and hum and zone) or s.traveling or zone.id == "space" or hum.Sit then
+		return
+	end
+	if s.vehicle then
+		s.vehicle:Destroy()
+		s.vehicle = nil
+	end
+	local o = zone.origin
+	local cf = zone.runwayCf or CFrame.lookAt(o + Vector3.new(-200, 140, 330), o + Vector3.new(200, 140, 330))
+	local model = WB.buildJet(cf, false)
+	setupVehicle(model, CATALOG.JET.speed, true, plr)
+	model.Name = plr.Name .. "_Vehicle"
+	s.vehicle = model
+	local seat = model:FindFirstChild("DriverSeat")
+	if seat then
+		task.wait(0.2)
+		if hum.Parent and s.vehicle == model then
+			root.CFrame = seat.CFrame + Vector3.new(0, 3, 0)
+			seat:Sit(hum)
+		end
+		-- the plane goes back to the hangar a while after you climb out
+		seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+			if seat.Occupant == nil then
+				task.delay(45, function()
+					if s.vehicle == model and seat.Parent and seat.Occupant == nil then
+						model:Destroy()
+						s.vehicle = nil
+					end
+				end)
+			end
+		end)
+	end
+	notify(plr, "✈ FUN FLIGHT! W = faster, S = slower, A/D = turn, E = climb, Q = down (controller: R1 up, L1 down). Jump to get out.", "good")
+end
+
+-- 🤼 MEGA SLAM LIVE: sit ringside and watch the show (it plays on your own screen)
+promptHandlers.wrestleShow = function(plr)
+	local s = Session[plr]
+	if not WB.arena or s.zone ~= "usa" or s.traveling or (s.wrestling and os.clock() - s.wrestling < 20) then
+		return
+	end
+	s.wrestling = os.clock()
+	local _, hum = getRoot(plr)
+	if hum and hum.Sit then
+		hum.Sit = false
+	end
+	teleport(plr, WB.arena.seat)
+	ClientRE:FireClient(plr, "wrestleShow", {
+		folder = WB.arena.folder,
+		cf = WB.arena.cf,
+		winner = math.random() < 0.5 and "phantom" or "blaze",
+	})
+	if not s.showXP or os.clock() - s.showXP > 300 then
+		s.showXP = os.clock()
+		addXP(plr, 20, "Wrestling show")
+	end
+end
+
 promptHandlers.buyCar = function(plr, carId)
 	local d = Data[plr]
 	local car = carById[carId]
