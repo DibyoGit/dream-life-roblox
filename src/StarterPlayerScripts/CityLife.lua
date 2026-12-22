@@ -390,7 +390,13 @@ local function spawnCreature(root)
 	local depth = surf - bed
 	local r = math.random()
 	local kind
-	if r < 0.45 then
+	local zoneId = player:GetAttribute("Zone")
+	if zoneId == "india" or zoneId == "china" or zoneId == "egypt" then
+		-- rivers (Yamuna, Yellow River, Nile): fish and softshell river turtles, no sharks or jellyfish
+		kind = r < 0.75 and "shoal" or "turtle"
+	elseif zoneId == "london" then
+		kind = "shoal" -- the Thames: just fish
+	elseif r < 0.45 then
 		kind = "shoal"
 	elseif r < 0.72 and depth >= 12 then
 		kind = "shark"
