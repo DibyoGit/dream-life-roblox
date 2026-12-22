@@ -8,6 +8,7 @@ local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 
 local WB = {}
+WB.lifts = {} -- named lifts (tower decks, museums below ground...): filled in as each city is built
 
 local WORLD = Instance.new("Folder")
 WORLD.Name = "World"
@@ -8707,12 +8708,105 @@ WB.nycEmpire = function(z)
 		local a = k * 0.16
 		box(f, V(0.25, 8, 0.2), CFrame.new(back + V(0, 13, 0.4)) * CFrame.Angles(0, 0, a) * CFrame.new(0, 3, 0), C(255, 210, 110), M.Neon, nc)
 	end
-	box(f, V(10, 3, 3), CFrame.new(c + V(0, 1.8, 4)), C(110, 80, 50), M.Wood) -- info desk
-	local doorL = box(f, V(0.4, 9, 6), CFrame.new(c + V(-33.4, 4.8, -8)), C(190, 150, 80), M.Metal)
-	prompt(doorL, "Lift to the 86th floor 🛗", "Empire State Building · 320 m", "towerLift", "empirestate:0:1")
-	label(doorL, "🏙️ EMPIRE STATE BUILDING · open-air deck on the 86th floor", 6, C(255, 230, 160), 16, 2.4)
-	local doorR = box(f, V(0.4, 9, 6), CFrame.new(c + V(33.4, 4.8, -8)), C(190, 150, 80), M.Metal)
-	prompt(doorR, "Lift to the 86th floor 🛗", "Empire State Building · 320 m", "towerLift", "empirestate:0:1")
+	-- the Art Deco lobby: rose marble walls with gold bands, a gold-leaf ceiling, a dark marble runner
+	local gold, bronze, rose = C(220, 180, 85), C(150, 105, 55), C(150, 100, 82)
+	box(f, V(10, 0.05, 46), CFrame.new(c + V(0, 0.63, 0)), C(60, 45, 40), M.Marble, nc)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.3, 0.06, 46), CFrame.new(c + V(sx * 5.2, 0.64, 0)), gold, M.Metal, nc)
+		box(f, V(0.2, 12, 46), CFrame.new(c + V(sx * 33.4, 6.6, 0)), rose, M.Marble, nc)
+		box(f, V(0.25, 0.6, 46), CFrame.new(c + V(sx * 33.3, 12.9, 0)), gold, M.Metal, nc)
+		box(f, V(28, 12, 0.2), CFrame.new(c + V(sx * 19, 6.6, 23.4)), rose, M.Marble, nc)
+	end
+	box(f, V(66, 12, 0.2), CFrame.new(c + V(0, 6.6, -23.6)), rose, M.Marble, nc)
+	box(f, V(66, 0.6, 0.25), CFrame.new(c + V(0, 12.9, -23.5)), gold, M.Metal, nc)
+	box(f, V(66, 0.15, 46), CFrame.new(c + V(0, 18.2, 0)), C(200, 160, 70), M.Metal, nc)
+	for x = -24, 24, 12 do
+		box(f, V(0.4, 0.1, 44), CFrame.new(c + V(x, 18.05, 0)), C(255, 220, 140), M.Neon, nc)
+	end
+	for _, zz in ipairs({ -14, 0, 14 }) do
+		vcyl(f, 0.1, 7, c + V(0, 18.05, zz), gold, M.Metal, nc)
+		vcyl(f, 0.12, 4, c + V(0, 18.0, zz), C(255, 225, 150), M.Neon, nc)
+	end
+	-- the two banks of bronze lifts (every door takes you up to the 86th-floor deck)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, zz in ipairs({ -15, -5, 5, 15 }) do
+			local door = box(f, V(0.4, 9, 5), CFrame.new(c + V(sx * 33.1, 5.1, zz)), bronze, M.Metal)
+			box(f, V(0.1, 9, 0.15), CFrame.new(c + V(sx * 32.88, 5.1, zz)), C(90, 60, 30), M.Metal, nc)
+			local fan = box(f, V(0.3, 4.6, 4.6), CFrame.new(c + V(sx * 33.05, 10.6, zz)), gold, M.Metal, nc)
+			fan.Shape = Enum.PartType.Cylinder
+			box(f, V(0.2, 0.5, 2.4), CFrame.new(c + V(sx * 32.9, 10.8, zz)), C(255, 170, 60), M.Neon, nc)
+			box(f, V(0.2, 0.9, 0.6), CFrame.new(c + V(sx * 33.05, 4.6, zz + 3.3)), C(40, 40, 44), M.Metal, nc)
+			ball(f, 0.3, c + V(sx * 32.9, 4.8, zz + 3.3), C(255, 230, 150), M.Neon, nc)
+			local pp = prompt(door, "Lift to the 86th floor 🛗", "Empire State Building · 320 m", "towerLift", "empirestate:0:1")
+			pp.MaxActivationDistance = 14
+		end
+		local bl = box(f, V(1, 1, 1), CFrame.new(c + V(sx * 31, 10, 0)), C(0, 0, 0), M.Wood, { Transparency = 1, CanCollide = false })
+		label(bl, "🛗 LIFTS TO THE 86th FLOOR", 2, C(255, 230, 160), 12, 1.8)
+	end
+	local ob = sign(f, "🏙️ 86th FLOOR OBSERVATORY ➜ LIFTS ⇆", CFrame.lookAt(c + V(0, 15, 10), c + V(0, 15, 30)), V(24, 2.2, 0.3), C(30, 26, 22), gold)
+	ob.CanCollide = false
+	-- the ticket desk, the queue ropes and the staff
+	box(f, V(12, 3, 3), CFrame.new(c + V(0, 2.1, 2)), C(70, 45, 30), M.Wood)
+	box(f, V(12.4, 0.3, 3.4), CFrame.new(c + V(0, 3.75, 2)), C(40, 30, 25), M.Marble)
+	local tk = sign(f, "🎟️ OBSERVATORY TICKETS", CFrame.lookAt(c + V(0, 2.4, 3.55), c + V(0, 2.4, 10)), V(10, 1.2, 0.1), C(30, 26, 22), gold)
+	tk.CanCollide = false
+	addPerson({ zone = z.id, cf = CFrame.lookAt(c + V(-3, 0.6, -0.5), c + V(-3, 0.6, 10)) })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(c + V(3, 0.6, -0.5), c + V(3, 0.6, 10)) })
+	for _, x in ipairs({ -4, 4 }) do
+		for zz = 7, 19, 4 do
+			vcyl(f, 3, 0.3, c + V(x, 2.1, zz), C(210, 210, 215), M.Metal)
+			ball(f, 0.5, c + V(x, 3.7, zz), C(210, 210, 215), M.Metal)
+		end
+		box(f, V(0.15, 0.25, 12), CFrame.new(c + V(x, 3.2, 13)), C(150, 20, 30), M.Fabric, nc)
+	end
+	-- a model of the tower in a glass case, and the "built in 410 days" steel beam
+	local mc = c + V(-20, 0.6, -12)
+	box(f, V(5, 3, 5), CFrame.new(mc + V(0, 1.5, 0)), C(40, 30, 25), M.Marble)
+	for k, d in ipairs({ { 3.4, 1.2 }, { 2.6, 4.2 }, { 1.8, 1.2 }, { 1.2, 0.8 } }) do
+		local y = 3
+		for j = 1, k - 1 do
+			y += ({ 1.2, 4.2, 1.2 })[j]
+		end
+		box(f, V(d[1], d[2], d[1] * 0.7), CFrame.new(mc + V(0, y + d[2] / 2, 0)), C(220, 210, 190), M.Limestone, nc)
+	end
+	vcyl(f, 2.4, 0.2, mc + V(0, 11.6, 0), C(210, 210, 215), M.Metal, nc)
+	box(f, V(4.6, 9.4, 4.6), CFrame.new(mc + V(0, 7.7, 0)), C(220, 235, 245), M.Glass, { Transparency = 0.75 })
+	local ms = sign(f, "🏙️ THE TOWER · 102 floors, 443 m to the tip", CFrame.lookAt(mc + V(0, 1.5, 2.6), mc + V(0, 1.5, 10)), V(4.6, 1, 0.1), C(30, 26, 22), gold)
+	ms.CanCollide = false
+	local bm = c + V(20, 0.6, -12)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(1, 3, 1), CFrame.new(bm + V(sx * 6, 1.5, 0)), C(60, 60, 64), M.Metal)
+	end
+	box(f, V(16, 0.4, 1.4), CFrame.new(bm + V(0, 3.2, 0)), C(150, 70, 45), M.CorrodedMetal)
+	box(f, V(16, 1.4, 0.3), CFrame.new(bm + V(0, 3.9, 0)), C(150, 70, 45), M.CorrodedMetal)
+	box(f, V(16, 0.4, 1.4), CFrame.new(bm + V(0, 4.6, 0)), C(150, 70, 45), M.CorrodedMetal)
+	local bs = sign(f, "🏗️ BUILT IN JUST 410 DAYS · 1930–1931", CFrame.lookAt(bm + V(0, 1.4, 0.8), bm + V(0, 1.4, 10)), V(9, 1.2, 0.1), C(30, 26, 22), gold)
+	bs.CanCollide = false
+	for _, x in ipairs({ -22, 22 }) do
+		WB.lonPainting(f, CFrame.lookAt(c + V(x, 8, -23.3), c + V(x, 8, 0)), 9, 6, { C(70, 70, 72), C(140, 140, 140), C(200, 200, 200) }, x < 0 and "Steelworkers high above the city, 1930" or "Opening day, 1 May 1931")
+	end
+	-- the gift shop corner
+	local gs = c + V(-23, 0.6, 17)
+	for k = 0, 1 do
+		box(f, V(10, 5, 1.6), CFrame.new(gs + V(0, 2.5, k * 4 - 2)), C(90, 60, 40), M.Wood)
+		for x = -4, 4, 1.6 do
+			box(f, V(0.6, 1.6, 0.6), CFrame.new(gs + V(x, 5.8, k * 4 - 2)), (math.floor(x) % 2 == 0) and gold or C(200, 200, 205), M.Metal, nc)
+		end
+	end
+	local gsS = sign(f, "🎁 GIFT SHOP", CFrame.lookAt(gs + V(0, 9, 4), gs + V(0, 9, 10)), V(8, 1.4, 0.2), C(150, 20, 30), C(255, 255, 255))
+	gsS.CanCollide = false
+	-- Art Deco wall lights
+	for _, x in ipairs({ -30, -15.5, 15.5, 30 }) do
+		local wl = box(f, V(1.6, 2.4, 0.3), CFrame.new(c + V(x, 10, -23.3)), C(255, 220, 150), M.Neon, nc)
+		if math.abs(x) < 20 then
+			local l = Instance.new("PointLight")
+			l.Range, l.Brightness, l.Color = 26, 0.8, C(255, 220, 160)
+			l.Parent = wl
+		end
+	end
+	addPerson({ zone = z.id, path = { c + V(-10, 0.6, 18), c + V(-26, 0.6, 0), c + V(-10, 0.6, -18), c + V(10, 0.6, -18), c + V(26, 0.6, 0), c + V(10, 0.6, 18) } })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(c + V(0, 0.6, 14), c + V(0, 0.6, 2)) })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(c + V(-20, 0.6, -6), mc) })
 	local down = box(f, V(5, 7, 0.4), CFrame.new(c + V(0, DY + 3.5, 6.2)), C(190, 150, 80), M.Metal)
 	prompt(down, "Lift down 🛗", "Back to the lobby", "towerLift", "empirestate:1:0")
 	WB.lifts.empirestate = {
