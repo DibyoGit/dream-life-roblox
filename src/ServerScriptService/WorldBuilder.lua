@@ -6245,7 +6245,7 @@ WB.bcnCable = function(f, spec)
 	local t1, t2 = sample(pts), sample(rev)
 	local data = {
 		kind = spec.kind, name = spec.name, hang = spec.hang, cab = spec.cab, vmax = spec.vmax, vmin = spec.vmin,
-		acc = spec.acc, count = spec.count, dwell = spec.dwell, tips = spec.tips,
+		acc = spec.acc, count = spec.count, dwell = spec.dwell, tips = spec.tips, slow = spec.slow, spots = spec.spots,
 		st = enc({ pts[1], pts[#pts] }), pyl = enc(spec.pylons or {}),
 	}
 	if spec.kind == "gondola" then
@@ -6325,6 +6325,360 @@ WB.bcnPylon = function(f, top, gy, dir, G, col)
 		box(f, V(0.4, 1, 0.4), cf * CFrame.new(sx * G / 2, h - 1, 0), C(60, 60, 65), M.Metal)
 	end
 	ball(f, 0.8, top + V(0, 1.2, 0), C(255, 50, 50), M.Neon, { CanCollide = false })
+end
+
+-- 🇪🇸 a flag on a tall mast; the players' screens make it wave in the sea breeze (tag WaveFlag)
+-- out = the way the flag flies from the mast
+WB.bcnFlag = function(f, base, poleH, w, out)
+	local nc = { CanCollide = false, CanQuery = false, CastShadow = false }
+	vcyl(f, poleH, 0.6, base + V(0, poleH / 2, 0), C(228, 228, 232), M.Metal)
+	ball(f, 1.1, base + V(0, poleH + 0.4, 0), C(230, 190, 60), M.Metal, nc)
+	local m = Instance.new("Model")
+	m.Name = "Flag"
+	local h = w * 2 / 3
+	local n = 12
+	out = V(out.X, 0, out.Z).Unit
+	local top = base + V(0, poleH - 0.4, 0)
+	local cf0 = CFrame.fromMatrix(top, out, Vector3.yAxis)
+	local red, yel = C(198, 11, 30), C(255, 196, 0)
+	local cw = w / n
+	for k = 1, n do
+		local x = 0.3 + (k - 0.5) * cw
+		for _, s in ipairs({ { -h / 8, h / 4, red }, { -h / 2, h / 2, yel }, { -7 * h / 8, h / 4, red } }) do
+			local p = box(m, V(cw + 0.05, s[2], 0.16), cf0 * CFrame.new(x, s[1], 0), s[3], M.Fabric, nc)
+			p:SetAttribute("U", x / w)
+		end
+	end
+	-- the coat of arms (simplified): a shield with a crown, on the yellow band near the mast
+	local ax = 0.3 + w * 0.3
+	for _, e in ipairs({
+		{ V(w * 0.11, h * 0.2, 0.22), V(ax, -h / 2 - h * 0.02, 0), C(170, 30, 40) },
+		{ V(w * 0.05, h * 0.1, 0.24), V(ax, -h / 2 - h * 0.02, 0), C(240, 235, 225) },
+		{ V(w * 0.12, h * 0.06, 0.22), V(ax, -h / 2 + h * 0.12, 0), C(225, 170, 40) },
+		{ V(w * 0.03, h * 0.22, 0.22), V(ax - w * 0.1, -h / 2, 0), C(210, 205, 195) },
+		{ V(w * 0.03, h * 0.22, 0.22), V(ax + w * 0.1, -h / 2, 0), C(210, 205, 195) },
+	}) do
+		local p = box(m, e[1], cf0 * CFrame.new(e[2]), e[3], M.Fabric, nc)
+		p:SetAttribute("U", ax / w)
+	end
+	m:SetAttribute("Center", top)
+	CollectionService:AddTag(m, "WaveFlag")
+	m.Parent = f
+	return m
+end
+
+-- a steel lattice tower: four legs leaning in, cross braces, a deck on top
+WB.bcnLattice = function(f, base, H, half0, half1, col)
+	local nc = { CanCollide = false, CanQuery = false }
+	local function corner(sx, sz, y)
+		local hh = half0 + (half1 - half0) * (y / H)
+		return base + V(sx * hh, y, sz * hh)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			local a, b = corner(sx, sz, 0), corner(sx, sz, H)
+			box(f, V(1.5, 1.5, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), col, M.Metal)
+		end
+	end
+	for y = 10, H - 4, 12 do
+		local y2 = math.min(y + 12, H)
+		for _, s in ipairs({ -1, 1 }) do
+			for _, pr in ipairs({ { corner(s, -1, y), corner(s, 1, y) }, { corner(-1, s, y), corner(1, s, y) }, { corner(s, -1, y), corner(s, 1, y2) }, { corner(-1, s, y), corner(1, s, y2) } }) do
+				local a, b = pr[1], pr[2]
+				box(f, V(0.45, 0.45, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), col, M.Metal, nc)
+			end
+		end
+	end
+	box(f, V(half0 * 2 + 4, 2, half0 * 2 + 4), CFrame.new(base + V(0, 1, 0)), C(150, 145, 135), M.Concrete)
+end
+
+-- 🚡 THE CITY ROPEWAY: a long, level ropeway right across the city, like the old hill-town ropeways —
+-- from a tall tower on Barceloneta beach, high over the rooftops and straight over the Grand Stadium
+-- (the cabin slows down there so you can watch the match), past the Sagrada Família to Ciutadella Park
+WB.bcnRopeway = function(z)
+	local o = z.origin
+	local f = folder("City Ropeway", z.folder)
+	local nc = { CanCollide = false }
+	local A, B = o + V(-320, 0, -168), o + V(520, 0, -262)
+	local dir = V(B.X - A.X, 0, B.Z - A.Z).Unit
+	local right = V(-dir.Z, 0, dir.X)
+	local G = 8
+	local floorY = o.Y + 90
+	local cy = floorY + 9.6
+	local blue, steel = C(30, 105, 185), C(226, 229, 234)
+	local gA, gB = (groundY(A)), (groundY(B))
+	local S0b, S0 = V(A.X, cy, A.Z) - dir * 6, V(A.X, cy, A.Z) + dir * 12
+	local S1, S1b = V(B.X, cy, B.Z) - dir * 12, V(B.X, cy, B.Z) + dir * 6
+	-- two tall lattice pylons: one on the beach, one at the edge of the park
+	local pyl = {}
+	for _, u in ipairs({ 50 / 840, 700 / 840 }) do
+		local p = A:Lerp(B, u)
+		local gy = (groundY(p))
+		local top = V(p.X, cy, p.Z)
+		table.insert(pyl, top)
+		WB.bcnLattice(f, V(p.X, gy - 1, p.Z), cy - gy - 2, 6, 2.2, steel)
+		local cf = CFrame.lookAt(V(p.X, cy, p.Z), V(p.X, cy, p.Z) + dir)
+		box(f, V(G + 5, 1.4, 2), cf * CFrame.new(0, -2.2, 0), steel, M.Metal)
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(1, 0.8, 7), cf * CFrame.new(sx * G / 2, -0.9, 0), C(60, 60, 65), M.Metal)
+			box(f, V(0.5, 1.6, 0.5), cf * CFrame.new(sx * G / 2, -1.6, 0), C(60, 60, 65), M.Metal)
+		end
+		ball(f, 1, V(p.X, cy + 1.4, p.Z), C(255, 50, 50), M.Neon, nc)
+	end
+	WB.bcnCable(f, {
+		id = "ropeway", kind = "gondola", name = "CITY ROPEWAY", pts = { S0b, S0, pyl[1], pyl[2], S1, S1b }, gauge = G, sag = 0.012,
+		hang = 6.2, cab = { w = 4.8, l = 5, h = 6.4, arm = 3, color = { 30, 105, 185 }, roof = { 245, 245, 245 } },
+		vmax = 9, vmin = 1.6, count = 16, pylons = pyl,
+		slow = { { o.X, o.Z - 150, 120, 0.35 } },
+		spots = {
+			{ o.X - 320, o.Z - 168, 60, "🏖️ Barceloneta beach and the Mediterranean Sea — see the boats and the golden fish!" },
+			{ o.X, o.Z - 150, 120, "⚽ LOOK DOWN! A live match in the Grand Stadium — the cabin slows down so you can watch" },
+			{ o.X + 220, o.Z - 110, 130, "⛪ The Sagrada Família, with its tall towers and its cranes" },
+			{ o.X + 465, o.Z - 250, 90, "🌳 Ciutadella Park: the golden Cascada fountain and the boating lake" },
+		},
+		tips = {
+			"🚡 A long, level ropeway right across the city — like the old hill-town ropeways",
+			"🏙️ Look down at the rooftops: pools, gardens and sunny terraces",
+			"🇪🇸 Spot the Spanish flags waving on the towers",
+			"⛰️ Far away: Montjuïc hill with its castle",
+			"🎮 Change the speed with − / + (Q / E, or L1 / R1 on a controller)",
+		},
+	})
+	-- the two station towers, with the stations on top
+	local function stationTower(back, out, gy, name)
+		local mid = V(back.X, floorY, back.Z) + out * 6
+		local cf = CFrame.lookAt(mid, mid + out)
+		local Wd, L = G + 12, 24
+		local h = floorY - gy
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sz in ipairs({ -1, 1 }) do
+				local top = (cf * CFrame.new(sx * (Wd / 2 - 1.4), -1, sz * (L / 2 - 2.5))).Position
+				local foot = (cf * CFrame.new(sx * (Wd / 2 + 1.5), -1, sz * (L / 2 + 1))).Position - V(0, h - 1, 0)
+				box(f, V(1.8, 1.8, (top - foot).Magnitude), CFrame.lookAt((foot + top) / 2, top), steel, M.Metal)
+			end
+		end
+		-- the lift shaft in the middle, glass all the way up, with blue bands
+		box(f, V(8, h, 8), cf * CFrame.new(0, -h / 2 - 1, 0), C(235, 235, 230), M.Concrete)
+		for y = 8, h - 6, 9 do
+			box(f, V(8.3, 3, 8.3), cf * CFrame.new(0, -h - 1 + y, 0), C(120, 170, 210), M.Glass, { Transparency = 0.2 })
+			box(f, V(8.4, 0.6, 8.4), cf * CFrame.new(0, -h - 1 + y + 2, 0), blue, M.Metal)
+		end
+		for y = 14, h - 8, 14 do
+			for _, sx in ipairs({ -1, 1 }) do
+				local a = (cf * CFrame.new(sx * (Wd / 2 - 1), -h - 1 + y, -(L / 2 - 2))).Position
+				local b = (cf * CFrame.new(sx * (Wd / 2 - 1), -h - 1 + y + 12, L / 2 - 2)).Position
+				box(f, V(0.5, 0.5, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), steel, M.Metal, nc)
+			end
+		end
+		box(f, V(Wd + 4, 2, L + 4), cf * CFrame.new(0, -h, 0), C(150, 145, 135), M.Concrete)
+		WB.bcnStation(f, back, out, G, floorY, floorY, name, blue, true)
+		-- a big Spanish flag on the roof
+		WB.bcnFlag(f, (cf * CFrame.new(Wd / 2 - 1, cy + 3.4 - floorY, L / 2 - 2)).Position, 14, 9, right)
+		return cf
+	end
+	stationTower(S0b, dir, gA, "CITY ROPEWAY · BARCELONETA")
+	stationTower(S1b, -dir, gB, "CITY ROPEWAY · CIUTADELLA")
+	-- ticket kiosks on the ground (the lift takes you up and you step into the next cabin)
+	local function kiosk(p, face, text, sub, arg)
+		local k = box(f, V(4, 5, 3), CFrame.lookAt(p + V(0, 2.5, 0), p + V(0, 2.5, 0) + face), blue, M.Metal)
+		box(f, V(5, 0.6, 4), CFrame.lookAt(p + V(0, 5.3, 0), p + V(0, 5.3, 0) + face), C(245, 245, 245), M.Metal)
+		prompt(k, text, sub, "cableCar", arg)
+		WB.label(k, "🚡 CITY ROPEWAY — across the city!", 5, C(200, 230, 255), 14, 2)
+		return k
+	end
+	local pA = V(A.X, gA, A.Z) + dir * 20 + right * 6
+	local pB = V(B.X, gB, B.Z) - dir * 20 - right * 6
+	kiosk(pA, dir, "Ride the City Ropeway 🚡", "Over the stadium to Ciutadella Park", "ropeway:1")
+	kiosk(pB, -dir, "Ride the City Ropeway 🚡", "Over the stadium to the beach", "ropeway:2")
+	WB.cableRides = WB.cableRides or {}
+	WB.cableRides.ropeway = {
+		zone = z.id, name = "City Ropeway",
+		arrive = {
+			[1] = CFrame.lookAt(pB + V(0, 3.5, 0) - dir * 6, pB + V(0, 3.5, 0) - dir * 20),
+			[2] = CFrame.lookAt(pA + V(0, 3.5, 0) + dir * 6, pA + V(0, 3.5, 0) + dir * 20),
+		},
+		msg = { [1] = "🌳 Ciutadella Park! The Cascada fountain is just here", [2] = "🏖️ Back at Barceloneta beach!" },
+		post = "Rode the City Ropeway right over the stadium during a match ⚽🚡",
+	}
+	WB.bcn.ropeTaxi = { beach = CFrame.lookAt(pA + V(0, 3.5, 0) - dir * 8, pA + V(0, 3.5, 0)), park = CFrame.lookAt(pB + V(0, 3.5, 0) + dir * 8, pB + V(0, 3.5, 0)) }
+	WB.bcn.ropeLine = { A, B }
+end
+
+-- 🏖️ the beach from above: rows of colourful parasols and towels, sun beds, a lifeguard tower,
+-- the giant golden fish sculpture, yachts anchored in the bay and a line of buoys
+WB.bcnBeach = function(z)
+	local o = z.origin
+	local f = folder("Beach Life", z.folder)
+	local nc = { CanCollide = false }
+	local cols = { C(230, 60, 60), C(250, 200, 40), C(40, 150, 220), C(250, 250, 250), C(240, 120, 40), C(60, 190, 120), C(230, 90, 170) }
+	for _, x in ipairs({ -330, -318, -306 }) do
+		for zz = -128, 112, 15 do
+			if math.abs(zz + 168) > 22 and rng:NextNumber() < 0.85 then
+				local p = o + V(x + rng:NextNumber(-2, 2), 0, zz + rng:NextNumber(-3, 3))
+				local gy = (groundY(p))
+				p = V(p.X, gy, p.Z)
+				local col = pick(cols)
+				vcyl(f, 6, 0.25, p + V(0, 3, 0), C(240, 240, 240), M.Metal, nc)
+				vcyl(f, 0.5, 7.5, p + V(0, 6, 0), col, M.Fabric, nc)
+				vcyl(f, 0.6, 3.2, p + V(0, 6.3, 0), rng:NextNumber() < 0.5 and C(250, 250, 250) or col:Lerp(C(0, 0, 0), 0.25), M.Fabric, nc)
+				local yaw = rng:NextNumber(-0.4, 0.4)
+				box(f, V(2.4, 0.12, 5), CFrame.new(p + V(1.6, 0.08, 0.5)) * CFrame.Angles(0, yaw, 0), pick(cols), M.Fabric, nc)
+				if rng:NextNumber() < 0.5 then
+					box(f, V(2.4, 0.12, 5), CFrame.new(p + V(-1.8, 0.08, -0.3)) * CFrame.Angles(0, -yaw, 0), pick(cols), M.Fabric, nc)
+				end
+				if rng:NextNumber() < 0.3 then
+					box(f, V(2.2, 0.5, 5.4), CFrame.new(p + V(0, 0.6, 3.6)) * CFrame.Angles(0, math.rad(90), 0), C(250, 250, 250), M.SmoothPlastic)
+				end
+			end
+		end
+	end
+	-- lifeguard tower
+	local lg = o + V(-325, 0, -40)
+	lg = V(lg.X, (groundY(lg)), lg.Z)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			box(f, V(0.5, 7, 0.5), CFrame.new(lg + V(sx * 2, 3.5, sz * 2)), C(240, 240, 240), M.Wood)
+		end
+	end
+	box(f, V(5, 3.5, 5), CFrame.new(lg + V(0, 8.7, 0)), C(220, 50, 40), M.WoodPlanks)
+	box(f, V(6, 0.4, 6), CFrame.new(lg + V(0, 10.7, 0)), C(245, 245, 245), M.Metal)
+	-- 🐟 the giant golden fish sculpture by the beach (a shimmering copper-gold lattice fish on pillars)
+	local fc = o + V(-288, 0, 70)
+	fc = V(fc.X, (groundY(fc)), fc.Z)
+	local gold = C(212, 160, 70)
+	for _, x in ipairs({ -8, 0, 8 }) do
+		box(f, V(1.4, 14, 1.4), CFrame.new(fc + V(0, 7, x)), C(120, 110, 100), M.Metal)
+	end
+	local L = 44
+	for i = 0, 15 do
+		local u = (i + 0.5) / 16
+		local hgt = math.sin(math.pi * math.clamp(u * 1.1, 0, 1)) ^ 0.7 * 14 + 1
+		local wid = math.sin(math.pi * math.clamp(u * 1.1, 0, 1)) ^ 0.8 * 8 + 0.6
+		local zz = -L / 2 + u * L
+		local y = 22 + math.sin(u * math.pi * 1.2) * 2
+		box(f, V(wid, hgt, L / 16 * 0.75), CFrame.new(fc + V(0, y, zz)), gold:Lerp(C(255, 225, 140), (i % 3) / 4), M.Foil, { Reflectance = 0.25 })
+		box(f, V(wid + 0.3, 0.3, L / 16 * 0.9), CFrame.new(fc + V(0, y + hgt / 2, zz)), C(150, 110, 50), M.Metal, nc)
+	end
+	wedge(f, V(1.5, 12, 8), CFrame.new(fc + V(0, 26, L / 2 + 3)) * CFrame.Angles(math.rad(25), 0, 0), gold, M.Foil)
+	wedge(f, V(1.5, 12, 8), CFrame.new(fc + V(0, 18, L / 2 + 3)) * CFrame.Angles(math.rad(155), 0, 0), gold, M.Foil)
+	label(box(f, V(1, 1, 1), CFrame.new(fc + V(0, 34, 0)), gold, SMOOTH, { Transparency = 1, CanCollide = false }), "🐟 The Golden Fish", 0, C(255, 220, 140), 10, 1.4)
+	-- a big Spanish flag on the promenade
+	WB.bcnFlag(f, V(o.X - 290, (groundY(o + V(-290, 0, -100))), o.Z - 100), 30, 16, V(0, 0, 1))
+	-- buoys marking the swimming area, and yachts anchored in the bay
+	for zz = -130, 110, 12 do
+		ball(f, 1.2, o + V(-372, 0.4, zz), zz % 24 == 0 and C(255, 200, 30) or C(240, 90, 30), M.SmoothPlastic, nc)
+	end
+	for k = 1, 9 do
+		local p = o + V(-400 - rng:NextNumber(0, 120), 0, -150 + (k - 1) * 30 + rng:NextNumber(-8, 8))
+		local yaw = rng:NextNumber(0, math.pi * 2)
+		local cf = CFrame.new(p) * CFrame.Angles(0, yaw, 0)
+		local len = rng:NextNumber(12, 20)
+		local hullC = rng:NextNumber() < 0.7 and C(250, 250, 250) or pick({ C(30, 50, 90), C(160, 30, 40) })
+		box(f, V(len * 0.32, 2, len), cf * CFrame.new(0, 0.6, 0), hullC, M.SmoothPlastic, nc)
+		wedge(f, V(len * 0.32, 2, len * 0.25), cf * CFrame.new(0, 0.6, -len * 0.62) * CFrame.Angles(0, math.pi, 0), hullC, M.SmoothPlastic)
+		box(f, V(len * 0.3 - 0.4, 0.2, len - 0.6), cf * CFrame.new(0, 1.65, 0), C(170, 130, 90), M.WoodPlanks, nc)
+		box(f, V(len * 0.22, 1.6, len * 0.35), cf * CFrame.new(0, 2.5, len * 0.12), C(245, 245, 245), M.SmoothPlastic, nc)
+		box(f, V(len * 0.22 + 0.1, 0.6, len * 0.36), cf * CFrame.new(0, 2.6, len * 0.12), C(40, 60, 80), M.Glass, nc)
+		if k % 2 == 1 then
+			box(f, V(0.35, len * 1.1, 0.35), cf * CFrame.new(0, 1.6 + len * 0.55, -len * 0.1), C(230, 230, 230), M.Metal, nc)
+		end
+	end
+	-- kayaks and paddle boards near the shore
+	for k = 1, 8 do
+		local p = o + V(-352 - rng:NextNumber(0, 18), 0.3, -120 + k * 27)
+		box(f, V(1.2, 0.5, 6), CFrame.new(p) * CFrame.Angles(0, rng:NextNumber(0, 3), 0), pick({ C(250, 200, 40), C(240, 80, 50), C(40, 160, 220) }), M.SmoothPlastic, nc)
+	end
+end
+
+-- 🏙️ the rooftops along the ropeway: from up in the cabin you see terraces, pools, gardens and solar panels
+WB.bcnRooftops = function(z)
+	local o = z.origin
+	local ln = WB.bcn.ropeLine
+	if not ln then
+		return
+	end
+	local f = folder("Rooftops", z.folder)
+	local nc = { CanCollide = false, CanQuery = false }
+	local A, B = ln[1], ln[2]
+	local dir = V(B.X - A.X, 0, B.Z - A.Z).Unit
+	local right = V(-dir.Z, 0, dir.X)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { Terrain, f }
+	local done = {}
+	local made = 0
+	local skip = { { -102, -275, 102, -26 }, { 122, -208, 318, -12 }, { 370, -320, 560, -40 } }
+	local Lm = (B - A).Magnitude
+	for s = 40, Lm - 40, 9 do
+		for lat = -90, 90, 11 do
+			local p = A + dir * s + right * lat
+			local rx, rz = p.X - o.X, p.Z - o.Z
+			local ok = rx > -262
+			for _, r in ipairs(skip) do
+				if rx > r[1] - 4 and rx < r[3] + 4 and rz > r[2] - 4 and rz < r[4] + 4 then
+					ok = false
+				end
+			end
+			local hit = ok and workspace:Raycast(V(p.X, o.Y + 160, p.Z), V(0, -150, 0), params)
+			local part = hit and hit.Instance
+			if part and part:IsA("BasePart") and not done[part] and hit.Normal.Y > 0.95 and part.Size.X >= 12 and part.Size.Z >= 12
+				and hit.Position.Y > o.Y + 22 and part.CFrame.UpVector.Y > 0.99 then
+				done[part] = true
+				made += 1
+				local top = part.CFrame * CFrame.new(0, part.Size.Y / 2, 0)
+				local sx, sz = part.Size.X - 4, part.Size.Z - 4
+				local kind = made % 5
+				if kind == 0 then
+					-- rooftop pool with a deck and sun loungers
+					local pw, pl = math.min(sx * 0.6, 10), math.min(sz * 0.5, 16)
+					box(f, V(pw + 2, 0.5, pl + 2), top * CFrame.new(0, 0.25, 0), C(235, 230, 220), M.Limestone, nc)
+					box(f, V(pw, 0.55, pl), top * CFrame.new(0, 0.3, 0), C(60, 190, 230), M.Glass, { Transparency = 0.1, CanCollide = false, CanQuery = false })
+					for k = -1, 1 do
+						box(f, V(1.6, 0.4, 4), top * CFrame.new(pw / 2 + 2, 0.3, k * 5), C(250, 250, 250), M.SmoothPlastic, nc)
+					end
+					vcyl(f, 0.4, 5, (top * CFrame.new(-pw / 2 - 2, 4, 0)).Position, pick({ C(230, 60, 60), C(40, 150, 220), C(250, 200, 40) }), M.Fabric, nc)
+				elseif kind == 1 then
+					-- roof garden with little trees and a pergola
+					box(f, V(sx * 0.8, 0.4, sz * 0.8), top * CFrame.new(0, 0.2, 0), C(90, 150, 70), M.Grass, nc)
+					for k = 1, 4 do
+						local q = (top * CFrame.new(rng:NextNumber(-sx * 0.3, sx * 0.3), 0, rng:NextNumber(-sz * 0.3, sz * 0.3))).Position
+						vcyl(f, 2, 0.5, q + V(0, 1, 0), C(110, 80, 50), M.Wood, nc)
+						ball(f, rng:NextNumber(2.5, 4), q + V(0, 3, 0), C(60, 140, 60):Lerp(C(120, 170, 70), rng:NextNumber()), M.Grass, nc)
+					end
+					box(f, V(math.min(sx * 0.4, 8), 0.4, math.min(sz * 0.3, 6)), top * CFrame.new(0, 3.2, 0), C(170, 120, 80), M.WoodPlanks, nc)
+				elseif kind == 2 then
+					-- rows of solar panels
+					local n = math.max(2, math.floor(sz * 0.7 / 4))
+					for k = 1, n do
+						box(f, V(sx * 0.7, 0.2, 2.6), top * CFrame.new(0, 0.9, -sz * 0.35 + (k - 0.5) * sz * 0.7 / n) * CFrame.Angles(math.rad(25), 0, 0), C(30, 50, 100), M.Glass, nc)
+					end
+				elseif kind == 3 then
+					-- red terracotta roof terrace with plant pots and a parasol
+					box(f, V(sx * 0.85, 0.3, sz * 0.85), top * CFrame.new(0, 0.15, 0), C(190, 95, 60), M.Slate, nc)
+					for k = -1, 1, 2 do
+						for j = -1, 1, 2 do
+							local q = (top * CFrame.new(k * sx * 0.35, 0, j * sz * 0.35)).Position
+							vcyl(f, 1.2, 1.4, q + V(0, 0.6, 0), C(170, 90, 60), M.Slate, nc)
+							ball(f, 2, q + V(0, 1.8, 0), C(70, 150, 70), M.Grass, nc)
+						end
+					end
+					vcyl(f, 0.4, 6, (top * CFrame.new(0, 4.2, 0)).Position, pick({ C(240, 240, 240), C(250, 200, 40), C(40, 150, 220) }), M.Fabric, nc)
+					vcyl(f, 4, 0.25, (top * CFrame.new(0, 2, 0)).Position, C(230, 230, 230), M.Metal, nc)
+				else
+					-- water tank, aerials and a washing line
+					vcyl(f, 4, 3.5, (top * CFrame.new(sx * 0.25, 2.6, sz * 0.25)).Position, C(200, 200, 205), M.Metal, nc)
+					box(f, V(0.3, 2, 0.3), top * CFrame.new(sx * 0.25, 0.6, sz * 0.25), C(80, 80, 80), M.Metal, nc)
+					box(f, V(0.15, 0.15, math.min(sz * 0.6, 10)), top * CFrame.new(-sx * 0.2, 2.2, 0), C(230, 230, 230), M.Metal, nc)
+					for k = -2, 2 do
+						box(f, V(0.1, 1.2, 1), top * CFrame.new(-sx * 0.2, 1.5, k * 1.6), pick({ C(240, 240, 240), C(230, 80, 80), C(80, 140, 230), C(250, 210, 60) }), M.Fabric, nc)
+					end
+				end
+			end
+		end
+		if s % 90 < 9 then
+			task.wait()
+		end
+	end
 end
 
 -- ⛰️ MONTJUÏC: the hill by the sea, the old fortress on top, pine woods and sea cliffs
@@ -7026,6 +7380,10 @@ WB.bcnTibidabo = function(z)
 	local f = folder("Tibidabo", z.folder)
 	local nc = { CanCollide = false }
 	local tc = o + V(520, 0, -1080)
+	-- far out of town: only drawn when you are near (it looked like another city floating on the horizon)
+	f:SetAttribute("NearCenter", tc)
+	f:SetAttribute("NearRadius", 800)
+	CollectionService:AddTag(f, "NearOnly")
 	WB.bcnHill(tc, 72, 260, 150, M.Grass, 0)
 	local ty = groundY(tc + V(0, 300, 0))
 	local T = V(tc.X, ty, tc.Z)
@@ -7131,6 +7489,9 @@ WB.bcnMontserrat = function(z)
 	local f = folder("Montserrat", z.folder)
 	local nc = { CanCollide = false }
 	local mc = o + V(1090, 0, -1110)
+	f:SetAttribute("NearCenter", mc)
+	f:SetAttribute("NearRadius", 650)
+	CollectionService:AddTag(f, "NearOnly")
 	Terrain:FillCylinder(CFrame.new(mc + V(0, 18, -20)), 40, 200, M.Rock)
 	Terrain:FillCylinder(CFrame.new(mc + V(0, 40, -40)), 10, 170, M.Rock)
 	for _ = 1, 30 do
@@ -7293,7 +7654,7 @@ local function buildSpain(z, catalog)
 		{ o + V(-282, 0, -662), o + V(-270, 0, -690), 22 },
 	}
 	for _, nb in ipairs({ "bcnSagrada", "bcnGracia", "bcnVicens", "bcnGothic", "bcnPicasso", "bcnCiutadella", "bcnParkGuell",
-		"bcnMontjuic", "bcnMagic", "bcnTeleferic", "bcnPortCable", "bcnTibidabo", "bcnMontserrat" }) do
+		"bcnMontjuic", "bcnMagic", "bcnTeleferic", "bcnPortCable", "bcnTibidabo", "bcnMontserrat", "bcnRopeway", "bcnBeach", "bcnRooftops" }) do
 		local okB, errB = pcall(WB[nb], z)
 		if not okB then
 			warn("[WorldBuilder] " .. nb .. " failed: " .. tostring(errB))
@@ -9641,6 +10002,385 @@ local function seaplane(f, cf)
 end
 
 -- local AMAZON frame: everything is placed relative to A (far west of Rio, its own world region)
+-- 🌿 THE JUNGLE TREK: a muddy trail from the lodge deep into the rainforest and back.
+-- Giant buttress-root trees, mossy fallen trunks you duck under, lianas, ferns and a canopy so thick
+-- the light only comes through in shafts. Along the way: a swaying rope bridge over a creek, a tall
+-- canopy tower, a flooded forest lagoon with a log raft, and things that jump out at you
+-- (the players' screens do the scary bits: JungleTrek module).
+WB.amazonTrek = function(z, A, amf, life, segDist, WY)
+	local f = folder("Jungle Trek", amf)
+	local nc = { CanCollide = false, CanQuery = false, CanTouch = false }
+	local TR = {
+		V(470, 0, -62), V(452, 0, -120), V(400, 0, -165), V(330, 0, -150), V(262, 0, -188), V(196, 0, -228),
+		V(128, 0, -214), V(84, 0, -166), V(128, 0, -122), V(220, 0, -112), V(320, 0, -92), V(412, 0, -80), V(470, 0, -62),
+	}
+	local LAG = V(300, 0, -252) -- the flooded lagoon
+	local BR = TR[6]:Lerp(TR[7], 0.5) -- the rope bridge over the creek
+	local TOWER = V(62, 0, -190)
+	local function gy(p)
+		return (groundY(A + V(p.X, 0, p.Z)))
+	end
+	local function trailDist(p)
+		local best = math.huge
+		for i = 1, #TR - 1 do
+			best = math.min(best, WB.bcnSegDist(p, TR[i], TR[i + 1]))
+		end
+		return best
+	end
+	local function free(p, minTrail)
+		return segDist(p) > 46 and trailDist(p) > (minTrail or 4.5) and V(p.X - LAG.X, 0, p.Z - LAG.Z).Magnitude > 50
+			and V(p.X - BR.X, 0, p.Z - BR.Z).Magnitude > 16 and V(p.X - TOWER.X, 0, p.Z - TOWER.Z).Magnitude > 9
+	end
+	-- 1) the creek in its little ravine (crossing the trail under the bridge) and the lagoon
+	local bdir = (TR[7] - TR[6]).Unit
+	local across = V(-bdir.Z, 0, bdir.X)
+	Terrain:FillBlock(CFrame.lookAt(A + BR + V(0, 2, 0), A + BR + V(0, 2, 0) + across), V(13, 20, 110), M.Air)
+	Terrain:FillBlock(CFrame.lookAt(A + BR + V(0, -7, 0), A + BR + V(0, -7, 0) + across), V(13, 2, 110), M.Water)
+	Terrain:FillBlock(CFrame.lookAt(A + BR + V(0, -9, 0), A + BR + V(0, -9, 0) + across), V(15, 2, 112), M.Mud)
+	for _, sx in ipairs({ -1, 1 }) do
+		Terrain:FillBlock(CFrame.lookAt(A + BR + bdir * sx * 7.2 + V(0, -4, 0), A + BR + bdir * sx * 7.2 + V(0, -4, 0) + across), V(1.5, 10, 110), M.Rock)
+	end
+	Terrain:FillCylinder(CFrame.new(A + LAG + V(0, 4, 0)), 28, 48, M.Air)
+	Terrain:FillCylinder(CFrame.new(A + LAG + V(0, WY - 4, 0)), 8, 46, M.Water)
+	Terrain:FillCylinder(CFrame.new(A + LAG + V(0, WY - 9, 0)), 2, 48, M.Mud)
+	task.wait()
+	-- 2) the trail: a muddy path that follows the ground, with roots across it here and there
+	local samples = {}
+	for i = 1, #TR - 1 do
+		local a, b = TR[i], TR[i + 1]
+		local len = (b - a).Magnitude
+		local dir = (b - a).Unit
+		for t = 0, len - 0.1, 5 do
+			local p = a + dir * t
+			table.insert(samples, { p = p, dir = dir })
+			if V(p.X - BR.X, 0, p.Z - BR.Z).Magnitude > 9 then
+				local y = gy(p)
+				Terrain:FillBlock(CFrame.lookAt(A + V(p.X, y - 1.3, p.Z), A + V(p.X, y - 1.3, p.Z) + dir), V(7, 2.6, 6.5), M.Ground)
+				if rng:NextNumber() < 0.12 then
+					local r = box(f, V(6, 0.5, 0.6), CFrame.lookAt(A + V(p.X, y + 0.1, p.Z), A + V(p.X, y + 0.1, p.Z) + dir) * CFrame.Angles(0, math.rad(90 + rng:NextNumber(-25, 25)), 0), C(92, 72, 52), M.Wood, nc)
+					r.Shape = Enum.PartType.Cylinder
+				end
+			end
+		end
+		task.wait()
+	end
+	-- 3) the dense forest on both sides, the canopy roof over the trail, lianas and shafts of light
+	local n = 0
+	for k, sm in ipairs(samples) do
+		local p, dir = sm.p, sm.dir
+		local right = V(-dir.Z, 0, dir.X)
+		for _, side in ipairs({ -1, 1 }) do
+			local q = p + right * side * rng:NextNumber(4.8, 7.5) + dir * rng:NextNumber(-2, 2)
+			if rng:NextNumber() < 0.55 and free(q) then
+				fern(f, A + V(q.X, gy(q), q.Z))
+			end
+			q = p + right * side * rng:NextNumber(7.5, 13) + dir * rng:NextNumber(-2, 2)
+			if rng:NextNumber() < 0.42 and free(q, 6) then
+				local r = rng:NextNumber()
+				if r < 0.4 then
+					bigLeaf(f, A + V(q.X, gy(q), q.Z))
+				elseif r < 0.7 then
+					heliconia(f, A + V(q.X, gy(q), q.Z))
+				else
+					banana(f, A + V(q.X, gy(q), q.Z))
+				end
+			end
+			q = p + right * side * rng:NextNumber(11, 30) + dir * rng:NextNumber(-3, 3)
+			if rng:NextNumber() < 0.55 and free(q, 9) then
+				if rng:NextNumber() < 0.7 then
+					understory(f, A + V(q.X, gy(q) - 0.5, q.Z))
+				else
+					acai(f, A + V(q.X, gy(q) - 0.5, q.Z))
+				end
+			end
+		end
+		-- a giant every ~45 studs, its roots right by the path
+		if k % 9 == 4 then
+			local side = (k % 18 == 4) and 1 or -1
+			local q = p + right * side * rng:NextNumber(14, 22)
+			if free(q, 12) then
+				kapok(f, A + V(q.X, gy(q) - 0.5, q.Z), rng:NextNumber(60, 80))
+			end
+		end
+		-- the canopy roof over the trail and the vines hanging down into it
+		if k % 3 == 0 then
+			leafCluster(f, A + V(p.X, gy(p) + rng:NextNumber(30, 38), p.Z) + right * rng:NextNumber(-6, 6), rng:NextNumber(24, 32), 3)
+		end
+		if k % 2 == 0 and V(p.X - BR.X, 0, p.Z - BR.Z).Magnitude > 12 then
+			local y = gy(p)
+			local q = p + right * rng:NextNumber(-5, 5)
+			local bottom = rng:NextNumber(8, 15)
+			box(f, V(0.3, 32 - bottom, 0.3), CFrame.new(A + V(q.X, y + (32 + bottom) / 2, q.Z)) * CFrame.Angles(rng:NextNumber(-0.06, 0.06), 0, rng:NextNumber(-0.06, 0.06)), C(62, 86, 40), M.Grass, nc)
+			if rng:NextNumber() < 0.4 then
+				ball(f, 0.9, A + V(q.X, y + bottom, q.Z), C(70, 110, 45), M.Grass, nc)
+			end
+		end
+		-- shafts of sunlight slanting down through gaps in the canopy
+		if k % 11 == 5 then
+			local y = gy(p)
+			local beam = box(f, V(3.5, 40, 3.5), CFrame.new(A + V(p.X, y + 18, p.Z) + right * rng:NextNumber(-4, 4)) * CFrame.Angles(math.rad(18), rng:NextNumber(0, 6.28), math.rad(10)), C(255, 245, 200), M.SmoothPlastic, nc)
+			beam.Transparency = 0.88
+			beam.CastShadow = false
+			beam.Name = "LightShaft"
+		end
+		n += 1
+		if n % 12 == 0 then
+			task.wait()
+		end
+	end
+	-- 4) the trailhead: a carved wooden gate with torches and a warning board
+	local th = TR[1]
+	local tdir = (TR[2] - TR[1]).Unit
+	local tright = V(-tdir.Z, 0, tdir.X)
+	local ty = gy(th)
+	local wood, dark = C(110, 80, 50), C(70, 50, 32)
+	for _, sx in ipairs({ -1, 1 }) do
+		local post = A + V(th.X, ty, th.Z) + tright * sx * 5
+		vcyl(f, 12, 1.4, post + V(0, 6, 0), wood, M.Wood)
+		local torch = ball(f, 1, post + V(0, 12.6, 0) - tright * sx * 0.0, C(255, 150, 40), M.Neon, nc)
+		local fire = Instance.new("Fire")
+		fire.Size, fire.Heat = 3, 6
+		fire.Parent = torch
+		local pl = Instance.new("PointLight")
+		pl.Range, pl.Brightness, pl.Color = 16, 1.2, C(255, 170, 80)
+		pl.Parent = torch
+	end
+	local gcf = CFrame.lookAt(A + V(th.X, ty + 11, th.Z), A + V(th.X, ty + 11, th.Z) - tdir)
+	box(f, V(12.5, 1.4, 1.4), gcf, dark, M.Wood)
+	local gs = sign(f, "🌿 JUNGLE TREK 🐆", gcf * CFrame.new(0, -1.8, -0.8), V(10, 2, 0.3), C(60, 40, 25), C(255, 220, 140))
+	gs.CanCollide = false
+	local wb = sign(f, "⚠️ STAY ON THE PATH\nJaguars · snakes · monkeys\nRope bridge · Canopy tower · Log raft", CFrame.lookAt(A + V(th.X, ty + 3, th.Z) - tdir * 3 + tright * 8, A + V(th.X, ty + 3, th.Z) - tdir * 12 + tright * 8), V(7, 4, 0.3), C(70, 50, 30), C(255, 235, 180))
+	wb.CanCollide = false
+	-- 5) the mossy giant fallen across the path: you walk right under it
+	local fp = TR[4]:Lerp(TR[5], 0.45)
+	local fdir = (TR[5] - TR[4]).Unit
+	local fr = V(-fdir.Z, 0, fdir.X)
+	local fy = gy(fp)
+	local endA = A + V(fp.X, fy + 0.5, fp.Z) + fr * 22 + fdir * 4
+	local endB = A + V(fp.X, fy + 13, fp.Z) - fr * 18 - fdir * 3
+	local trunk = box(f, V((endB - endA).Magnitude, 4.2, 4.2), CFrame.lookAt((endA + endB) / 2, endB) * CFrame.Angles(0, math.rad(90), 0), C(150, 135, 112), M.Wood)
+	trunk.Shape = Enum.PartType.Cylinder
+	for k = 0, 9 do
+		local u = k / 9
+		local q = endA:Lerp(endB, u)
+		ball(f, rng:NextNumber(1.6, 2.8), q + V(rng:NextNumber(-0.6, 0.6), 1.7, rng:NextNumber(-0.6, 0.6)), C(80, 120, 45):Lerp(C(110, 140, 60), rng:NextNumber()), M.Grass, nc)
+		if k % 3 == 1 then
+			ball(f, 1.6, q + V(0, 2.4, 0), pick({ C(200, 40, 50), C(240, 140, 30) }), M.LeafyGrass, nc)
+		end
+	end
+	for k = 1, 4 do
+		local q = endA:Lerp(endB, 0.3 + k * 0.12)
+		box(f, V(0.25, 6, 0.25), CFrame.new(q - V(0, 4.5, 0)), C(70, 100, 45), M.Grass, nc)
+	end
+	-- 6) the rope bridge over the creek (its planks sway on your screen: tag SwayBridge)
+	local by = math.max(gy(BR - bdir * 9), (gy(BR + bdir * 9)))
+	local bridge = Instance.new("Model")
+	bridge.Name = "RopeBridge"
+	local blen = 20
+	for i = 0, 19 do
+		local u = (i + 0.5) / 20
+		local q = A + V(BR.X, by - math.sin(u * math.pi) * 0.8, BR.Z) + bdir * (u - 0.5) * blen
+		local pl = box(bridge, V(5.2, 0.35, 0.85), CFrame.lookAt(q, q + bdir) * CFrame.Angles(0, 0, math.rad(rng:NextNumber(-2, 2))), C(130, 95, 60):Lerp(C(95, 70, 45), rng:NextNumber()), M.WoodPlanks)
+		pl:SetAttribute("U", u)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, e in ipairs({ -1, 1 }) do
+			local q = A + V(BR.X, by, BR.Z) + bdir * e * (blen / 2 + 0.8) + across * sx * 3
+			vcyl(f, 6, 0.6, q + V(0, 2.4, 0), wood, M.Wood)
+		end
+		for k = 0, 9 do
+			local u = (k + 0.5) / 10
+			local q = A + V(BR.X, by + 3.2 - math.sin(u * math.pi) * 1.1, BR.Z) + bdir * (u - 0.5) * blen + across * sx * 2.7
+			local rp = box(bridge, V(0.18, 0.18, blen / 10 + 0.1), CFrame.lookAt(q, q + bdir), C(160, 130, 90), M.Fabric, nc)
+			rp:SetAttribute("U", u)
+		end
+	end
+	bridge:SetAttribute("Center", A + V(BR.X, by, BR.Z))
+	CollectionService:AddTag(bridge, "SwayBridge")
+	bridge.Parent = f
+	-- 7) the canopy tower: a tall wooden lookout high above the treetops (a rope lift takes you up)
+	local tg = gy(TOWER)
+	local TH = 86
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			local a = A + V(TOWER.X + sx * 6, tg, TOWER.Z + sz * 6)
+			local b = A + V(TOWER.X + sx * 4, tg + TH, TOWER.Z + sz * 4)
+			box(f, V(1.4, 1.4, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), wood, M.Wood)
+		end
+	end
+	for y = 12, TH - 6, 12 do
+		local hh = 6 - 2 * (y / TH)
+		for _, s in ipairs({ -1, 1 }) do
+			box(f, V(hh * 2, 0.6, 0.6), CFrame.new(A + V(TOWER.X, tg + y, TOWER.Z + s * hh)), dark, M.Wood, nc)
+			box(f, V(0.6, 0.6, hh * 2), CFrame.new(A + V(TOWER.X + s * hh, tg + y, TOWER.Z)), dark, M.Wood, nc)
+		end
+	end
+	local deck = A + V(TOWER.X, tg + TH, TOWER.Z)
+	box(f, V(14, 1, 14), CFrame.new(deck + V(0, -0.5, 0)), C(140, 100, 62), M.WoodPlanks)
+	for _, e in ipairs({ { V(0, 1.6, 7), V(14, 0.4, 0.4) }, { V(0, 1.6, -7), V(14, 0.4, 0.4) }, { V(7, 1.6, 0), V(0.4, 0.4, 14) }, { V(-7, 1.6, 0), V(0.4, 0.4, 14) } }) do
+		box(f, e[2], CFrame.new(deck + e[1]), wood, M.Wood)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			box(f, V(0.5, 8, 0.5), CFrame.new(deck + V(sx * 6.8, 4, sz * 6.8)), wood, M.Wood)
+		end
+	end
+	wedge(f, V(16, 4, 8), CFrame.new(deck + V(0, 10, -4)), C(150, 130, 70), M.Grass)
+	wedge(f, V(16, 4, 8), CFrame.new(deck + V(0, 10, 4)) * CFrame.Angles(0, math.pi, 0), C(150, 130, 70), M.Grass)
+	local tb = box(f, V(3, 5, 3), CFrame.new(A + V(TOWER.X, tg + 2.5, TOWER.Z) + V(9, 0, 0)), wood, M.Wood)
+	prompt(tb, "Go up the canopy tower 🌳", "Above the treetops", "towerLift", "canopy:0:1")
+	WB.label(tb, "🌳 CANOPY TOWER — the view over the rainforest!", 5, C(180, 255, 160), 14, 2)
+	local tt = box(f, V(2, 3, 2), CFrame.new(deck + V(5, 1.5, 5)), wood, M.Wood)
+	prompt(tt, "Go back down 🌿", "The jungle trail", "towerLift", "canopy:1:0")
+	WB.lifts.canopy = {
+		zone = z.id, heights = { [0] = 0, [1] = 26 }, icon = "🌳",
+		names = { [0] = "the jungle trail", [1] = "the CANOPY TOWER" },
+		spots = {
+			[0] = CFrame.lookAt(A + V(TOWER.X + 14, tg + 3, TOWER.Z), A + V(TOWER.X + 30, tg + 3, TOWER.Z)),
+			[1] = CFrame.lookAt(deck + V(-3, 3, -3), deck + V(60, 3, 120)),
+		},
+		msg = { [1] = "🌳 Above the rainforest! The river winds through an ocean of trees" },
+		xp = "Canopy Tower", post = "On top of the rainforest canopy in the Amazon 🌳🦜 What a view!",
+	}
+	-- 8) the flooded forest: trees standing in the brown water, and the log raft at its little dock
+	for _ = 1, 26 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local r = rng:NextNumber() < 0.35 and rng:NextNumber(4, 13) or rng:NextNumber(31, 44)
+		local q = A + LAG + V(math.cos(a) * r, WY - 6, math.sin(a) * r)
+		if rng:NextNumber() < 0.5 then
+			acai(f, q)
+		else
+			understory(f, q)
+		end
+		vcyl(f, 2.4, 1.6, q + V(0, 4.5, 0), C(70, 60, 45), M.Wood, nc) -- the dark water line on the trunk
+	end
+	for _ = 1, 10 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local q = A + LAG + V(math.cos(a) * rng:NextNumber(30, 44), WY + 0.1, math.sin(a) * rng:NextNumber(30, 44))
+		local lg = box(f, V(rng:NextNumber(5, 10), 1, 1), CFrame.new(q) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0), C(80, 65, 48), M.Wood, nc)
+		lg.Shape = Enum.PartType.Cylinder
+	end
+	local ldir = V(TR[5].X - LAG.X, 0, TR[5].Z - LAG.Z).Unit
+	local dockIn, dockOut = LAG + ldir * 27, LAG + ldir * 50
+	local dy = WY + 1.2
+	local dmid = (dockIn + dockOut) / 2
+	box(f, V(4, 0.4, 23), CFrame.lookAt(A + V(dmid.X, dy, dmid.Z), A + V(dockIn.X, dy, dockIn.Z)), C(120, 90, 58), M.WoodPlanks)
+	for k = 0, 3 do
+		local q = dockIn:Lerp(dockOut, k / 3)
+		for _, sx in ipairs({ -1, 1 }) do
+			vcyl(f, 8, 0.5, A + V(q.X, WY - 2, q.Z) + V(-ldir.Z, 0, ldir.X) * sx * 2, wood, M.Wood)
+		end
+	end
+	-- a path from the trail down to the dock
+	local tpt = TR[5]:Lerp(TR[4], 0.15)
+	local dl = (V(dockOut.X, 0, dockOut.Z) - V(tpt.X, 0, tpt.Z)).Magnitude
+	local stepsN = math.ceil(dl / 5)
+	for k = 0, stepsN do
+		local q = tpt:Lerp(dockOut, k / stepsN)
+		local y = gy(q)
+		Terrain:FillBlock(CFrame.new(A + V(q.X, y - 1.3, q.Z)), V(5, 2.6, 5), M.Ground)
+	end
+	local rb = box(f, V(2, 4, 2), CFrame.new(A + V(dockOut.X, dy + 2, dockOut.Z) + V(-ldir.Z, 0, ldir.X) * 3), C(120, 80, 45), M.Wood)
+	prompt(rb, "Log raft ride 🛶", "Through the flooded forest", "jungleRaft")
+	WB.label(rb, "🛶 LOG RAFT — paddle through the flooded forest!", 5, C(180, 255, 160), 14, 2)
+	-- the raft's route: a loop round the lagoon between the trees, from the dock and back
+	local raftPath = {}
+	for k = 0, 24 do
+		local a = math.atan2(ldir.Z, ldir.X) + k / 24 * math.pi * 2
+		local r = 22 + math.sin(k * 1.3) * 2.5
+		local q = A + LAG + V(math.cos(a) * r, WY, math.sin(a) * r)
+		table.insert(raftPath, { math.floor(q.X * 10) / 10, math.floor(q.Y * 10) / 10, math.floor(q.Z * 10) / 10 })
+	end
+	-- 9) animals along the trail (moved by AmazonTour's wildlife code) and the ones that jump out (JungleTrek)
+	local function put(kind, s, cf, anim, attrs)
+		local m = jungleAnimal(kind, s)
+		m:PivotTo(cf)
+		if anim then
+			m:SetAttribute("Anim", anim)
+			m:SetAttribute("Base", cf)
+			for k, v in pairs(attrs or {}) do
+				m:SetAttribute(k, v)
+			end
+		end
+		m.Parent = life
+		return m
+	end
+	for i = 1, 12 do
+		local sm = samples[(i * 17) % #samples + 1]
+		local p = sm.p
+		local right = V(-sm.dir.Z, 0, sm.dir.X)
+		local y = gy(p)
+		local kind = ({ "monkey", "sloth", "toucan", "frog", "butterfly", "macawFly" })[(i - 1) % 6 + 1]
+		if kind == "frog" then
+			local q = A + V(p.X, y + 0.3, p.Z) + right * 5.5
+			local fr2 = put("frog", 1, CFrame.new(q), "hop")
+			for _, d in ipairs(fr2:GetDescendants()) do
+				if d:IsA("BasePart") and d.Size.Magnitude > 0.5 then
+					d.Color = pick({ C(30, 120, 230), C(250, 200, 20), C(230, 60, 30) })
+				end
+			end
+		elseif kind == "butterfly" then
+			put("butterfly", 1.6, CFrame.new(A + V(p.X, y + 4, p.Z)), "flutter", { Center = A + V(p.X, y + 4, p.Z) })
+		elseif kind == "macawFly" then
+			put("macawFly", 1.2, CFrame.new(A + V(p.X, y + 26, p.Z)), "fly", { Center = A + V(p.X, y + 26, p.Z), R = 18, Speed = 0.5 })
+		else
+			put(kind, 1, CFrame.lookAt(A + V(p.X, y + 16, p.Z) + right * 7, A + V(p.X, y + 16, p.Z)), kind == "toucan" and "bob" or "sway", { Amp = 0.12, Speed = 1.2 })
+		end
+	end
+	-- the jungle sounds: birds, insects and frogs, coming from deep in the trees here and there
+	for i = 1, 6 do
+		local sm = samples[math.floor(i / 7 * #samples) + 1]
+		local q = A + V(sm.p.X, gy(sm.p) + 10, sm.p.Z) + V(-sm.dir.Z, 0, sm.dir.X) * (i % 2 == 0 and 20 or -20)
+		local sp = box(f, V(1, 1, 1), CFrame.new(q), C(0, 0, 0), SMOOTH, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+		sp.Name = "JungleSound"
+		local snd = Instance.new("Sound")
+		snd.SoundId = "rbxassetid://1840482193"
+		snd.Looped = true
+		snd.Volume = 0.45
+		snd.PlaybackSpeed = 0.9 + i * 0.04
+		snd.RollOffMode = Enum.RollOffMode.Linear
+		snd.RollOffMinDistance = 15
+		snd.RollOffMaxDistance = 75
+		snd.Playing = true
+		snd.Parent = sp
+	end
+	-- the scares: a jaguar hiding in the bushes, a snake hanging from a branch, howler monkeys,
+	-- a branch that crashes down and a cloud of blue butterflies
+	local events = {}
+	local function ev(kind, s, extra)
+		local sm = samples[math.floor(s * #samples) + 1]
+		local p = sm.p
+		local e = { kind = kind, p = { A.X + p.X, A.Y + gy(p), A.Z + p.Z }, d = { sm.dir.X, 0, sm.dir.Z } }
+		for k, v in pairs(extra or {}) do
+			e[k] = v
+		end
+		table.insert(events, e)
+	end
+	ev("butterflies", 0.08)
+	ev("monkeys", 0.2)
+	ev("branch", 0.33)
+	ev("snake", 0.52)
+	ev("jaguar", 0.68)
+	ev("monkeys", 0.82)
+	ev("butterflies", 0.92)
+	-- the jaguar that leaps across the path (hidden until it jumps out)
+	local jag = jungleAnimal("jaguar", 1.2)
+	jag.Name = "TrekJaguar"
+	CollectionService:AddTag(jag, "TrekJaguar")
+	jag:PivotTo(CFrame.new(A + V(0, -80, 0)))
+	jag.Parent = f
+	local pts = {}
+	for i, p in ipairs(TR) do
+		pts[i] = { A.X + p.X, A.Y + gy(p), A.Z + p.Z }
+	end
+	workspace:SetAttribute("JungleTrek", game:GetService("HttpService"):JSONEncode({ trail = pts, events = events, raft = raftPath }))
+	local dockCf = CFrame.lookAt(A + V(dockOut.X, dy + 3, dockOut.Z) - ldir * 3, A + V(dockOut.X, dy + 3, dockOut.Z) - ldir * 10)
+	WB.trek = {
+		start = CFrame.lookAt(A + V(th.X, ty + 3, th.Z) - tdir * 6, A + V(th.X, ty + 3, th.Z)),
+		raftArrive = dockCf,
+	}
+end
+
 local AMAZON_RIVER = {
 	V(430, 0, -12), V(400, 0, -10), V(320, 0, 0), V(240, 0, 40), V(150, 0, -20), V(60, 0, -90), V(-30, 0, -60), V(-110, 0, 20),
 	V(-200, 0, 60), V(-280, 0, 10), V(-340, 0, -70), V(-420, 0, -90), V(-500, 0, -30), V(-560, 0, 50), V(-700, 0, 110),
@@ -10244,6 +10984,10 @@ local function buildAmazon(z)
 		table.insert(path, A + RIV[i] + V(0, WY, 0))
 	end
 	table.insert(path, A + V(-620, WY, 80))
+	local okT, errT = pcall(WB.amazonTrek, z, A, f, life, segDist, WY)
+	if not okT then
+		warn("[WorldBuilder] Jungle Trek failed: " .. tostring(errT))
+	end
 	WB.amazon = { lodgeCf = lodgeCf, path = path, pois = pois, center = A + V(-130, 0, 0) }
 	workspace:SetAttribute("AmazonCenter", A + V(-130, 0, 0))
 	workspace:SetAttribute("AmazonLodge", lodgeCf) -- swimmers are safe near here; anaconda "catches" end here
@@ -11521,6 +12265,392 @@ local function carousel(f, p)
 	m.Parent = f
 end
 
+-- 🖼️ a real-looking painting made of little blocks of colour ("pixel art"), in a carved gold frame with a
+-- brass picture light. rows = strings from top to bottom, one letter per block; pal = letter -> colour.
+-- cf: on the wall, LookVector pointing into the room (like WB.lonPainting)
+WB.pixPainting = function(parent, cf, w, h, rows, pal, caption)
+	local nc = { CanCollide = false, CastShadow = false }
+	local gold, dgold = C(196, 156, 70), C(140, 105, 40)
+	box(parent, V(w + 1.6, h + 1.6, 0.35), cf, gold, M.Metal, { Reflectance = 0.15 })
+	box(parent, V(w + 0.7, h + 0.7, 0.45), cf * CFrame.new(0, 0, -0.06), dgold, M.Metal, nc)
+	box(parent, V(w + 0.25, h + 0.25, 0.5), cf * CFrame.new(0, 0, -0.08), C(70, 55, 35), SMOOTH, nc)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sy in ipairs({ -1, 1 }) do
+			ball(parent, 0.7, (cf * CFrame.new(sx * (w / 2 + 0.55), sy * (h / 2 + 0.55), -0.25)).Position, C(225, 185, 90), M.Metal, nc)
+		end
+		ball(parent, 0.45, (cf * CFrame.new(0, sx * (h / 2 + 0.55), -0.25)).Position, C(225, 185, 90), M.Metal, nc)
+	end
+	local nr = #rows
+	local ncol = #rows[1]
+	local pw, ph = w / ncol, h / nr
+	for r, row in ipairs(rows) do
+		local y = h / 2 - (r - 0.5) * ph
+		local i = 1
+		while i <= ncol do
+			local ch = string.sub(row, i, i)
+			local j = i
+			while j < ncol and string.sub(row, j + 1, j + 1) == ch do
+				j += 1
+			end
+			local run = j - i + 1
+			local col = pal[ch] or C(80, 70, 60)
+			-- (the viewer stands in front, so the picture's left is the frame's +X)
+			box(parent, V(run * pw + 0.01, ph + 0.01, 0.1), cf * CFrame.new(w / 2 - (i - 1 + run / 2) * pw, y, -0.36), col, M.SmoothPlastic, nc)
+			i = j + 1
+		end
+	end
+	-- the brass picture light on top
+	local lb = box(parent, V(math.min(w * 0.5, 6), 0.3, 0.3), cf * CFrame.new(0, h / 2 + 1.3, -1.1), C(180, 140, 70), M.Metal, nc)
+	box(parent, V(0.2, 0.2, 1.1), cf * CFrame.new(0, h / 2 + 1.3, -0.55), C(180, 140, 70), M.Metal, nc)
+	local sl = Instance.new("SpotLight")
+	sl.Face = Enum.NormalId.Bottom
+	sl.Range, sl.Brightness, sl.Angle = math.max(10, h + 4), 1.3, 80
+	sl.Color = C(255, 236, 205)
+	sl.Parent = lb
+	if caption then
+		sign(parent, caption, cf * CFrame.new(0, -h / 2 - 1.7, -0.1), V(math.max(w, 7), 0.9, 0.15), C(30, 30, 34), C(240, 230, 200))
+	end
+end
+
+WB.louvreArt = {
+	mona = {
+		pal = { k = C(140, 150, 115), l = C(120, 122, 85), d = C(78, 88, 62), h = C(42, 32, 22), s = C(214, 168, 108), S = C(165, 120, 72), b = C(38, 36, 26), v = C(66, 54, 34), a = C(140, 100, 46) },
+		rows = {
+			"kkkkkkkkkkkkkkkk",
+			"kkkkkkhhhhkkkkkk",
+			"kkkkkhhsshhkkkkk",
+			"lkkkhhssssshkkkk",
+			"llkkhsSssSshhkkk",
+			"llkkhssssssshkkl",
+			"dllkhsssSssssshl",
+			"ddlhhsSSSSsshhld",
+			"ddlhhhssssshhhdd",
+			"dddhhvvssssvvhhd",
+			"ddhhbvsssssssvbh",
+			"dhhbbbvsssssvbbb",
+			"dhbbbbbvvvvvbbbb",
+			"hbbbbbbbbbbbbbbb",
+			"bbbbbbbbbbbbbbbb",
+			"abbbbbbbbbbbbbba",
+			"aabbbbbbbbbbbbaa",
+			"aaabbbsssbbbbaaa",
+			"aaaasssssssbaaaa",
+			"aaassssSsssssaaa",
+			"aaaaasssssaaaaaa",
+			"aaaaaaaaaaaaaaaa",
+		},
+	},
+	liberty = {
+		pal = { k = C(160, 148, 112), d = C(48, 42, 32), B = C(30, 60, 150), W = C(235, 230, 215), R = C(200, 35, 40), s = C(226, 192, 142), y = C(214, 194, 140), g = C(92, 80, 58), r = C(112, 90, 60) },
+		rows = {
+			"kkkkkkkkkkkkkBBWWRRkkkkk",
+			"kkkkkkkkkkkkkBBWWRRkkkkk",
+			"kkkkkkkkkkkkkBBWWRRkkkkk",
+			"kkkkkkkkkkkkksdkkkkkkkkk",
+			"kkkkkkkkkkkksskkkkkkkkkk",
+			"kkkkkkkkkkkdsskkkkkkkkkk",
+			"kkkkkkkkkkkssyykkkkkkkkk",
+			"kkkdkkkkkkyyyyyykkkdkkkk",
+			"kkddgkkkkyyyyyyyykddgkkk",
+			"kdggggkkgyyyyyyyyggggdkk",
+			"dgggggggggyyyyyygggggggd",
+			"ddggggggggsyyyysgggggggd",
+			"rrrddddrrrrsrrsrrrddddrr",
+			"rrdgsgdrrrrrrrrrrdgsgdrr",
+			"rrrrrrrrrrrrrrrrrrrrrrrr",
+			"dddddddddddddddddddddddd",
+		},
+	},
+	raft = {
+		pal = { k = C(112, 100, 74), K = C(56, 50, 40), w = C(58, 74, 70), m = C(72, 52, 32), s = C(192, 150, 100), S = C(122, 90, 60), c = C(152, 130, 90), l = C(205, 172, 112) },
+		rows = {
+			"KKKKKKKKKkkkkkkkkkkkkkkk",
+			"KKKKKKKKkkkkkkkkkkkkkkll",
+			"KKKKKKmkkkkkkkkkkkklllll",
+			"KKKKKmccmkkkkkkkkkkllsll",
+			"KKKKmcccmkkkkkkkkkkksSsl",
+			"KKKmccccmkkkkkkkkkkksSkk",
+			"KKKKKKmkkkkkkkkkksSsSkkk",
+			"wwwwwwmkkkkkkksSsSSsSkkk",
+			"wwwwwmmmssSssSSSsSSSssww",
+			"wwwwmmssSSccSSssSSccSmww",
+			"wwwmmmSSsscccSSSmmmmmmww",
+			"wwmmmmmmmmmmmmmmmmmmmwww",
+			"wwwwwSSwwwwwwwwwwwwwwwww",
+			"wwwwwwwwwwwwwwwwwwwwwwww",
+			"wwwwwwwwwwwwwwwwwwwwwwww",
+			"KKKwwwwwwwwwwwwwwwwwwKKK",
+		},
+	},
+	coronation = {
+		pal = { g = C(172, 142, 72), G = C(72, 56, 36), r = C(162, 30, 40), w = C(232, 226, 212), s = C(222, 182, 132), c = C(112, 82, 56), y = C(242, 202, 60), p = C(82, 40, 92), e = C(40, 82, 62) },
+		rows = {
+			"GGGgggGGGGgggGGGGgggGGGG",
+			"GGgGgGgGGGGGGGGGGgGgGgGG",
+			"GgggGGGGGGGeeGGGGGGGgggG",
+			"GgcgGGGGGGeeeeGGGGGGGgcG",
+			"ccccccGGGGGGyGGGGGGccccc",
+			"cscscsGGGGGsssGGGGGscscs",
+			"ccccccGGGGrrwrrGGGGccccc",
+			"wwccccGGGrrrwrrrGGGcccww",
+			"wwwcccGGrrrrrrrrrGGccwww",
+			"wwwwccrrrrrrrrrrrrrrcwww",
+			"pppwwrrrrrrrssrrrrrrwppp",
+			"ppppwwrrrrrrwwrrrrwwwppp",
+			"rrrrrrrrrrrrrrrrrrrrrrrr",
+			"rrrrrrrrrrrrrrrrrrrrrrrr",
+		},
+	},
+	cana = {
+		pal = { b = C(122, 162, 202), w = C(226, 220, 205), s = C(222, 184, 136), r = C(178, 40, 44), g = C(52, 120, 72), u = C(46, 72, 150), y = C(222, 182, 62), T = C(240, 236, 226), d = C(82, 62, 42), f = C(170, 150, 120), F = C(120, 100, 80) },
+		rows = {
+			"bbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+			"bbbwbbbbbbbbbwbbbbbbbbbbbwbb",
+			"bbwwwbbbbbbbwwwbbbbbbbbbwwwb",
+			"wwwwwwwwwwwwwwwwwwwwwwwwwwww",
+			"wsrsgsuswsysrsgswsusrsysgsuw",
+			"wrrggguuwyyrrggwuurryyggguuw",
+			"TTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+			"TTTTTTTTTTTTTTTTTTTTTTTTTTTT",
+			"dgdrdudydgdrdudydgdrdudydgdd",
+			"dddddddddddddddddddddddddddd",
+			"ffffffffffffffffffffffffffff",
+			"fFfFfFfFfFfFfFfFfFfFfFfFfFfF",
+		},
+	},
+}
+
+-- the museum hall made grand: parquet floor, red damask walls, gilded ceiling, chandeliers, busts and benches
+WB.louvreDetails = function(f, B, HW, HD, HH)
+	local nc = { CanCollide = false }
+	local gold = C(196, 156, 70)
+	box(f, V(HW - 2, 0.12, HD - 2), CFrame.new(B + V(0, 0.06, 0)), C(150, 100, 62), M.WoodPlanks)
+	for x = -HW / 2 + 6, HW / 2 - 6, 12 do
+		box(f, V(0.25, 0.13, HD - 2), CFrame.new(B + V(x, 0.07, 0)), C(120, 78, 46), M.WoodPlanks, nc)
+	end
+	-- red damask behind the grand gallery (east wall) and round the Mona Lisa, with gold trims
+	local function damask(cf, len, hgt)
+		box(f, V(len, hgt, 0.2), cf, C(132, 28, 38), M.Fabric, nc)
+		box(f, V(len, 0.35, 0.3), cf * CFrame.new(0, hgt / 2, 0), gold, M.Metal, nc)
+		box(f, V(len, 0.35, 0.3), cf * CFrame.new(0, -hgt / 2, 0), gold, M.Metal, nc)
+	end
+	damask(CFrame.lookAt(B + V(HW / 2 - 0.65, 8.5, 6), B + V(0, 8.5, 6)), 62, 13)
+	damask(CFrame.lookAt(B + V(-30, 8.5, HD / 2 - 0.65), B + V(-30, 8.5, 0)), 28, 13)
+	-- the gilded ceiling: gold ribs making coffers
+	for x = -HW / 2 + 10, HW / 2 - 10, 10 do
+		box(f, V(0.6, 0.5, HD - 2), CFrame.new(B + V(x, HH - 0.25, 0)), gold, M.Metal, nc)
+	end
+	for zz = -HD / 2 + 10, HD / 2 - 10, 10 do
+		box(f, V(HW - 2, 0.5, 0.6), CFrame.new(B + V(0, HH - 0.25, zz)), gold, M.Metal, nc)
+	end
+	-- crystal chandeliers
+	for _, q in ipairs({ { -24, -18 }, { 24, -18 }, { -24, 18 }, { 24, 18 } }) do
+		local c = B + V(q[1], HH - 4, q[2])
+		box(f, V(0.2, 3, 0.2), CFrame.new(c + V(0, 2.2, 0)), gold, M.Metal, nc)
+		vcyl(f, 0.4, 4, c, gold, M.Metal, nc)
+		for k = 0, 7 do
+			local a = k * math.pi / 4
+			ball(f, 0.6, c + V(math.cos(a) * 2.2, -0.6, math.sin(a) * 2.2), C(240, 245, 255), M.Glass, { CanCollide = false, Transparency = 0.2 })
+			ball(f, 0.35, c + V(math.cos(a) * 2, 0.5, math.sin(a) * 2), C(255, 240, 200), M.Neon, nc)
+		end
+		ball(f, 1.2, c + V(0, -1.4, 0), C(240, 245, 255), M.Glass, { CanCollide = false, Transparency = 0.2 })
+		local l = Instance.new("PointLight")
+		l.Range, l.Brightness, l.Color = 22, 0.8, C(255, 236, 200)
+		l.Parent = box(f, V(0.4, 0.4, 0.4), CFrame.new(c), gold, M.Metal, nc)
+	end
+	-- marble busts on plinths along the west wall
+	local marble = C(238, 236, 230)
+	for _, zz in ipairs({ -34, -22, 22, 34 }) do
+		local p = B + V(-HW / 2 + 4, 0, zz)
+		box(f, V(2, 4, 2), CFrame.new(p + V(0, 2, 0)), C(120, 112, 105), M.Marble)
+		box(f, V(2.2, 0.3, 2.2), CFrame.new(p + V(0, 4.15, 0)), C(200, 195, 185), M.Marble)
+		box(f, V(1.2, 1.2, 2.2), CFrame.new(p + V(0, 4.9, 0)), marble, M.Marble)
+		box(f, V(0.6, 0.7, 0.6), CFrame.new(p + V(0, 5.8, 0)), marble, M.Marble)
+		ball(f, 1.3, p + V(0.05, 6.6, 0), marble, M.Marble)
+		box(f, V(0.4, 0.6, 1.2), CFrame.new(p + V(-0.4, 6.9, 0)), C(225, 222, 215), M.Marble, nc)
+	end
+	-- leather benches in front of the big paintings
+	for _, q in ipairs({ { HW / 2 - 12, -12 }, { HW / 2 - 12, 6 }, { HW / 2 - 12, 24 }, { -30, HD / 2 - 12 } }) do
+		local cf = CFrame.new(B + V(q[1], 0, q[2])) * (q[1] < 0 and CFrame.Angles(0, math.pi / 2, 0) or CFrame.new())
+		box(f, V(2, 0.6, 7), cf * CFrame.new(0, 1.5, 0), C(110, 40, 40), M.Leather)
+		for _, s in ipairs({ -1, 1 }) do
+			box(f, V(1.6, 1.2, 0.4), cf * CFrame.new(0, 0.6, s * 3), C(60, 45, 30), M.Wood)
+		end
+	end
+	-- THE WEDDING FEAST AT CANA: the biggest painting in the museum, opposite the Mona Lisa
+	WB.pixPainting(f, CFrame.lookAt(B + V(-30, 8.5, HD / 2 - 0.8), B + V(-30, 8.5, 0)), 22, 9.4, WB.louvreArt.cana.rows, WB.louvreArt.cana.pal, "THE WEDDING FEAST AT CANA · Veronese, 1563")
+end
+
+-- 🦕 the long-necked dinosaur skeleton in the Dubai mall: a real-looking mounted skeleton —
+-- a curved spine with tall bony spines, ribs, hips, shoulder blades, four pillar legs with toes,
+-- a long neck up to a small skull with peg teeth, a whip tail, steel mount rods and a museum plinth
+WB.dubaiDino = function(f, dp)
+	local nc = { CanCollide = false }
+	local bone, joint, dark = C(224, 210, 180), C(190, 170, 136), C(150, 130, 100)
+	-- skeleton frame: +Z runs from the head (-Z) to the tail (+Z), +Y up
+	local function J(x, y, z)
+		return (dp * CFrame.new(x, y, z)).Position
+	end
+	local function rod(a, b, th, col)
+		local l = (b - a).Magnitude
+		if l < 0.05 then
+			return
+		end
+		local p = box(f, V(l + th * 0.3, th, th), CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.rad(90), 0), col or bone, M.Limestone, nc)
+		p.Shape = Enum.PartType.Cylinder
+		return p
+	end
+	-- the plinth: dark granite with a gold edge and a plaque
+	box(f, V(16, 1.2, 62), dp * CFrame.new(0, 0.6, 6), C(55, 55, 60), M.Granite)
+	box(f, V(16.4, 0.3, 62.4), dp * CFrame.new(0, 1.3, 6), C(212, 175, 55), M.Metal)
+	box(f, V(15.4, 0.1, 61.4), dp * CFrame.new(0, 1.42, 6), C(190, 175, 140), M.Sand, nc)
+	for _, r in ipairs({ { -7, 2.5 }, { 5, 0.5 }, { -3.5, 9 }, { 4, 14 }, { -2, -1 } }) do
+		ball(f, r[2] * 0.5 + 0.6, J(r[1] * 0.9, 1.5, r[2] * 2), C(150, 130, 100), M.Rock, nc)
+	end
+	-- the spine curve (z, y): head high up front, back, then the long tail sweeping down
+	local curve = {
+		{ -30, 21 }, { -27.5, 20.3 }, { -25, 19 }, { -22, 17.4 }, { -19, 15.8 }, { -16, 14.4 }, { -13, 13.4 }, { -10, 12.8 },
+		{ -6, 12.8 }, { -3, 13.1 }, { 0, 13.4 }, { 2.5, 13.4 }, { 5, 13 }, { 8, 12.2 }, { 11, 11.2 }, { 14, 10 }, { 17, 8.8 },
+		{ 20, 7.6 }, { 23, 6.5 }, { 26, 5.5 }, { 29, 4.7 }, { 32, 4.1 }, { 35, 3.6 }, { 38, 3.2 }, { 41, 2.9 }, { 44, 2.7 },
+	}
+	local pts = {}
+	for i, c in ipairs(curve) do
+		pts[i] = V(0, c[2], c[1])
+	end
+	local cum = { 0 }
+	for i = 2, #pts do
+		cum[i] = cum[i - 1] + (pts[i] - pts[i - 1]).Magnitude
+	end
+	local function along(s)
+		for i = 2, #pts do
+			if cum[i] >= s then
+				local u = (s - cum[i - 1]) / (cum[i] - cum[i - 1])
+				return pts[i - 1]:Lerp(pts[i], u), (pts[i] - pts[i - 1]).Unit
+			end
+		end
+		return pts[#pts], (pts[#pts] - pts[#pts - 1]).Unit
+	end
+	local total = cum[#cum]
+	local sNeck = cum[8] -- the shoulders
+	local sHip = cum[11]
+	local s = 3.2
+	while s < total do
+		local p, t = along(s)
+		local th, spine, chev
+		if s < sNeck then
+			local u = s / sNeck
+			th, spine = 0.6 + 0.7 * u, 0.4 + 0.6 * u -- the neck: thin, short spines
+		elseif s < sHip + 3 then
+			th, spine = 1.4, 2.6 -- the back: thick, tall spines
+		else
+			local u = (s - sHip - 3) / (total - sHip - 3)
+			th, spine, chev = 1.3 - 1.05 * u, 2.2 * (1 - u) ^ 1.6, 1.6 * (1 - u) ^ 1.3
+		end
+		local cf = CFrame.lookAt(J(p.X, p.Y, p.Z), J(p.X, p.Y, p.Z) + (dp.Rotation * CFrame.new(t)).Position)
+		local cen = box(f, V(th, th, th * 0.9 + 0.2), cf, bone, M.Limestone, nc)
+		cen.Shape = Enum.PartType.Cylinder
+		cen.CFrame = cf * CFrame.Angles(0, math.rad(90), 0)
+		box(f, V(th * 0.28 + 0.12, th * 0.5, th * 0.4), cf * CFrame.new(0, 0, th * 0.5), joint, M.Limestone, nc)
+		if spine > 0.15 then
+			box(f, V(th * 0.25 + 0.1, spine, th * 0.45), cf * CFrame.new(0, th * 0.4 + spine / 2, 0) * CFrame.Angles(math.rad(-12), 0, 0), bone, M.Limestone, nc)
+			if s >= sNeck and s < sHip + 3 then
+				for _, sx in ipairs({ -1, 1 }) do
+					box(f, V(th * 0.9, 0.3, 0.4), cf * CFrame.new(sx * th * 0.6, th * 0.15, 0) * CFrame.Angles(0, 0, sx * 0.25), joint, M.Limestone, nc)
+				end
+			end
+		end
+		if chev and chev > 0.2 then
+			box(f, V(0.2, chev, 0.3), cf * CFrame.new(0, -th * 0.4 - chev / 2, 0) * CFrame.Angles(math.rad(20), 0, 0), joint, M.Limestone, nc)
+		end
+		s += (s < sNeck) and 1.1 or 1.25
+	end
+	-- the ribs: curved bars hanging from the back on both sides, deepest in the middle of the chest
+	local zr = -10
+	while zr <= 1.5 do
+		local u = (zr + 10) / 11.5
+		local depth = 5.6 * math.sin(math.pi * (0.25 + 0.7 * u)) + 1.6
+		local yb = 12.9 + (zr + 10) * 0.05
+		for _, sx in ipairs({ -1, 1 }) do
+			local a = J(sx * 0.5, yb, zr)
+			local b = J(sx * 2.2, yb - depth * 0.15, zr + 0.2)
+			local c = J(sx * 3.0, yb - depth * 0.55, zr + 0.5)
+			local d = J(sx * 2.4, yb - depth * 0.9, zr + 0.6)
+			local e = J(sx * 1.2, yb - depth, zr + 0.4)
+			rod(a, b, 0.38)
+			rod(b, c, 0.34)
+			rod(c, d, 0.3)
+			rod(d, e, 0.24, joint)
+		end
+		zr += 1.35
+	end
+	-- belly ribs (gastralia): a thin row under the chest
+	for zz = -8, 0, 1.6 do
+		rod(J(-1.4, 7.4 + zz * 0.04, zz), J(1.4, 7.4 + zz * 0.04, zz), 0.16, joint)
+	end
+	-- the shoulder blades and the hip bones
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.4, 5.6, 2), dp * CFrame.new(sx * 2.5, 10.4, -9.6) * CFrame.Angles(math.rad(-28), 0, sx * 0.18), bone, M.Limestone, nc)
+		box(f, V(0.5, 3.4, 6), dp * CFrame.new(sx * 2.2, 12.2, 1.8) * CFrame.Angles(0, 0, sx * 0.22), bone, M.Limestone, nc)
+		rod(J(sx * 1.8, 10.6, 0.6), J(sx * 0.6, 7.4, -1.8), 0.6) -- pubis
+		rod(J(sx * 1.8, 10.6, 3), J(sx * 0.6, 7.8, 5.6), 0.5) -- ischium
+	end
+	-- the four pillar legs (front legs a little shorter), with knee joints and spreading toes
+	local function leg(x, z, topY, big, front)
+		local hip = J(x, topY, z)
+		local knee = J(x * 1.06, topY * 0.5 + 0.6, z + (front and 0.4 or -0.6))
+		local ankle = J(x * 1.08, 2.6, z + (front and -0.2 or 0.4))
+		rod(hip, knee, big)
+		ball(f, big * 1.15, knee, joint, M.Limestone, nc)
+		rod(knee, ankle, big * 0.8)
+		rod(J(x * 1.08 + 0.25, topY * 0.5 + 0.4, z), J(x * 1.08 + 0.25, 2.8, z + (front and -0.2 or 0.4)), big * 0.45, joint)
+		ball(f, big * 0.95, ankle, joint, M.Limestone, nc)
+		ball(f, big * 1.3, hip, joint, M.Limestone, nc)
+		for k = -2, 2 do
+			local toe = J(x * 1.08 + k * 0.32, 1.7, z - 1.6 + math.abs(k) * 0.2 + (front and -0.2 or 0.4))
+			rod(ankle, toe, 0.32, bone)
+			if not front and math.abs(k) < 2 then
+				box(f, V(0.2, 0.3, 0.7), CFrame.lookAt(toe, toe + (toe - ankle)), dark, M.Limestone, nc) -- claws
+			end
+		end
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		leg(sx * 2.4, -9, 10.2, 0.9, true)
+		leg(sx * 2.6, 1.8, 11.4, 1.1, false)
+	end
+	-- the skull: long and low, a rounded snout, big eye holes, a jaw with peg teeth
+	local head, ht = along(1.2)
+	local hcf = CFrame.lookAt(J(0, 21.3, -31.4), J(0, 20.8, -35))
+	box(f, V(1.6, 1.5, 3.2), hcf, bone, M.Limestone, nc)
+	box(f, V(1.3, 0.9, 1.6), hcf * CFrame.new(0, -0.15, -2.2), bone, M.Limestone, nc)
+	box(f, V(1.3, 0.35, 3.6), hcf * CFrame.new(0, -1, -0.8), joint, M.Limestone, nc)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.1, 0.6, 0.7), hcf * CFrame.new(sx * 0.78, 0.2, 0.4), C(40, 30, 25), SMOOTH, nc) -- eye holes
+		box(f, V(0.1, 0.4, 0.8), hcf * CFrame.new(sx * 0.66, 0.15, -1.8), C(60, 45, 35), SMOOTH, nc) -- nose holes
+		for k = 0, 4 do
+			box(f, V(0.12, 0.45, 0.12), hcf * CFrame.new(sx * 0.5, -0.65, -2.7 + k * 0.32), C(245, 240, 225), SMOOTH, nc) -- teeth
+		end
+	end
+	rod(J(0, 20.8, -29.8), J(0, 21.3, -31), 0.6) -- top of the neck into the skull
+	-- the steel mount: thin black rods from the plinth up to the spine
+	for _, q in ipairs({ { -20, 15.8 }, { -4, 12.9 }, { 9, 11.9 }, { 22, 6.8 }, { 34, 3.8 } }) do
+		box(f, V(0.18, q[2] - 1.5, 0.18), dp * CFrame.new(0, 1.5 + (q[2] - 1.5) / 2 - 0.6, q[1]), C(30, 30, 32), M.Metal, nc)
+	end
+	-- a low glass barrier round the plinth, a plaque and spotlights
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.2, 2.4, 60), dp * CFrame.new(sx * 9, 2.6, 6), C(200, 225, 235), M.Glass, { Transparency = 0.6 })
+	end
+	local pl = sign(f, "🦕 DIPLODOCUS · a long-necked plant-eater · 155 million years old · 24 m long", dp * CFrame.new(0, 2.6, -25.4) * CFrame.Angles(0, math.pi, 0), V(10, 1.6, 0.2), C(30, 30, 34), C(240, 225, 180))
+	pl.CanCollide = false
+	for _, q in ipairs({ { -7, -14 }, { 7, 0 }, { -7, 16 }, { 7, 30 } }) do
+		local lp = box(f, V(0.6, 0.6, 0.6), CFrame.lookAt(J(q[1], 1.8, q[2]), J(0, 12, q[2])), C(30, 30, 32), M.Metal, nc)
+		local l = Instance.new("SpotLight")
+		l.Face, l.Range, l.Brightness, l.Angle = Enum.NormalId.Front, 24, 1.5, 55
+		l.Color = C(255, 240, 210)
+		l.Parent = lp
+	end
+	return J(0, 3, 0)
+end
+
 ---------------- PARIS: the Seine, Notre-Dame on its island, and the Louvre ----------------
 -- THE SEINE: stone quays, bridges and moored river boats; the Île de la Cité in the middle
 WB.parSeine = function(z)
@@ -11904,8 +13034,8 @@ WB.parLouvre = function(z)
 	-- the MONA LISA behind glass, with a rope and a crowd
 	local ml = CFrame.lookAt(B + V(0, 7, -HD / 2 + 0.8), B + V(0, 7, 0))
 	box(f, V(24, 14, 0.4), ml * CFrame.new(0, 0, 0.2), C(150, 40, 40), M.Fabric)
-	WB.lonPainting(f, ml * CFrame.new(0, 0, -0.1), 3.4, 5, { C(40, 50, 40), C(90, 70, 45), C(200, 160, 110), C(60, 70, 55) }, "MONA LISA · Leonardo da Vinci, about 1503")
-	box(f, V(5.4, 7, 0.2), ml * CFrame.new(0, 0, -0.9), C(220, 235, 245), M.Glass, { Transparency = 0.7, CanCollide = false })
+	WB.pixPainting(f, ml * CFrame.new(0, 0, -0.1), 4.4, 6, WB.louvreArt.mona.rows, WB.louvreArt.mona.pal, "MONA LISA · Leonardo da Vinci, about 1503")
+	box(f, V(7, 8.8, 0.2), ml * CFrame.new(0, 0, -1.4), C(220, 235, 245), M.Glass, { Transparency = 0.75, CanCollide = false })
 	for x = -6, 6, 3 do
 		vcyl(f, 3, 0.3, B + V(x, 1.5, -HD / 2 + 8), C(212, 175, 55), M.Metal)
 	end
@@ -11948,7 +13078,12 @@ WB.parLouvre = function(z)
 		{ "The Coronation of Napoleon · David, 1807", { C(60, 40, 30), C(150, 30, 40), C(212, 175, 55), C(230, 220, 200) } },
 	}
 	for i, pt in ipairs(paintings) do
-		WB.lonPainting(f, CFrame.lookAt(B + V(HW / 2 - 0.8, 8, -30 + i * 18), B + V(0, 8, -30 + i * 18)), 12, 8, pt[2], pt[1])
+		local art = WB.louvreArt[({ "liberty", "raft", "coronation" })[i]]
+		WB.pixPainting(f, CFrame.lookAt(B + V(HW / 2 - 0.8, 8.5, -30 + i * 18), B + V(0, 8.5, -30 + i * 18)), 12, 8, art.rows, art.pal, pt[1])
+	end
+	local okD, errD = pcall(WB.louvreDetails, f, B, HW, HD, HH)
+	if not okD then
+		warn("[WorldBuilder] Louvre details failed: " .. tostring(errD))
 	end
 	local ups = box(f, V(6, 8, 0.4), CFrame.new(B + V(0, 4, HD / 2 - 0.8)), C(40, 50, 60), M.Glass)
 	prompt(ups, "Back up to the Pyramid 🛗", "The Louvre", "towerLift", "louvre:1:0")
@@ -12953,30 +14088,14 @@ WB.dubaiMall = function(z)
 		addPerson({ zone = z.id, path = { W(58 + k * 4, 1.1, -40), W(88, 1.1, -40 + k * 3), W(88 - k * 3, 1.1, -14), W(56, 1.1, -14 - k * 2) } })
 	end
 
-	-- A DINOSAUR SKELETON in the middle of the mall
-	local dp = mc * CFrame.new(-8, 0.9, 6)
-	local bone = C(225, 215, 190)
-	P(V(16, 1, 10), -8, 1.4, 6, C(60, 60, 64), M.Granite)
-	for k = 0, 9 do
-		box(f, V(1, 1, 2.6), dp * CFrame.new(0, 11 - math.abs(k - 4) * 0.35, -9 + k * 2.4), bone, M.Limestone, nc)
-		if k >= 2 and k <= 6 then
-			for _, sx in ipairs({ -1, 1 }) do
-				box(f, V(0.3, 4, 0.4), dp * CFrame.new(sx * 1.4, 9.2, -9 + k * 2.4) * CFrame.Angles(0, 0, sx * 0.35), bone, M.Limestone, nc)
-			end
-		end
+	-- A DINOSAUR SKELETON in the middle of the mall (a detailed mounted Diplodocus, head towards the food court)
+	local okDino, dpos = pcall(WB.dubaiDino, f, mc * CFrame.new(-6, 0.9, 2) * CFrame.Angles(0, math.rad(90), 0))
+	if not okDino then
+		warn("[WorldBuilder] dinosaur failed: " .. tostring(dpos))
+		dpos = W(-6, 3, 2)
 	end
-	for k = 0, 5 do
-		box(f, V(0.6, 0.6, 2.4), dp * CFrame.new(0, 9.6 - k * 1.2, 15 + k * 2.2) * CFrame.Angles(math.rad(-25), 0, 0), bone, M.Limestone, nc)
-	end
-	box(f, V(2.4, 2.8, 4.6), dp * CFrame.new(0, 12, -12.5), bone, M.Limestone, nc)
-	box(f, V(2.2, 0.6, 3.4), dp * CFrame.new(0, 10.4, -13), bone, M.Limestone, nc)
-	for _, sx in ipairs({ -1, 1 }) do
-		box(f, V(0.9, 6, 0.9), dp * CFrame.new(sx * 1.6, 6.6, 4) * CFrame.Angles(math.rad(15), 0, 0), bone, M.Limestone, nc)
-		box(f, V(0.8, 5, 0.8), dp * CFrame.new(sx * 1.6, 2.5, 2.6) * CFrame.Angles(math.rad(-20), 0, 0), bone, M.Limestone, nc)
-		box(f, V(0.5, 2.6, 0.5), dp * CFrame.new(sx * 1.4, 8.6, -7) * CFrame.Angles(math.rad(50), 0, 0), bone, M.Limestone, nc)
-	end
-	local dl = P(V(1, 1, 1), -8, 3, 0, bone, M.Limestone, { Transparency = 1, CanCollide = false })
-	label(dl, "🦕 A real-size dinosaur skeleton (155 million years old!)", 13, C(255, 240, 200), 16, 2.2)
+	local dl = box(f, V(1, 1, 1), CFrame.new(dpos), C(0, 0, 0), SMOOTH, { Transparency = 1, CanCollide = false })
+	label(dl, "🦕 A real-size dinosaur skeleton (155 million years old!)", 24, C(255, 240, 200), 16, 2.2)
 
 	-- SHOPS (made-up names)
 	local names = { "STARLIGHT FASHION", "GOLDEN SOUK JEWELS", "TOY PLANET", "GADGET GALAXY", "SWEET DATES CO.", "SPORTY STEPS", "BOOK OASIS", "PERFUME PALACE", "PIXEL GAMES", "CANDY DUNES", "SUNNY SHADES" }
@@ -13700,6 +14819,121 @@ end
 
 ---------------- BRAZIL: Rio ----------------
 -- a steep jungle mountain made of real terrain (rock cliffs + rainforest), with the statue on a lookout at the top
+-- ✝️ CHRIST THE REDEEMER on top of Corcovado: a big Art Deco statue in pale soapstone, arms wide open
+-- over the city, on a tall pedestal with a little chapel inside, and a round lookout terrace.
+-- At night it glows white against the dark sky (tag NightGlow) and floodlights shine up at it.
+WB.rioCristo = function(f, top)
+	local nc = { CanCollide = false }
+	local stone = C(226, 223, 214)
+	local shade = C(208, 205, 196)
+	local glow = {}
+	local function G(p)
+		p:SetAttribute("NightColor", C(205, 220, 255))
+		table.insert(glow, p)
+		return p
+	end
+	-- the terrace: a wide round platform on a stepped concrete base, white balustrade
+	vcyl(f, 22, 30, top + V(0, -11, 0), C(190, 186, 176), M.Concrete)
+	vcyl(f, 3, 58, top + V(0, -0.5, 0), C(205, 200, 190), M.Concrete)
+	vcyl(f, 0.3, 57, top + V(0, 1.15, 0), C(200, 170, 140), M.Slate, nc)
+	for i = 0, 35 do
+		local a = math.rad(i * 10)
+		local p = top + V(math.cos(a) * 28, 0, math.sin(a) * 28)
+		box(f, V(0.6, 3, 0.6), CFrame.new(p + V(0, 2.5, 0)), C(240, 238, 232), M.Marble)
+		box(f, V(0.7, 0.5, 5.2), CFrame.lookAt(p + V(0, 4.1, 0), top + V(0, 4.1, 0)) * CFrame.Angles(0, math.rad(90), 0), C(240, 238, 232), M.Marble)
+	end
+	-- the pedestal (with the chapel door on the land side) and the stepped plinth
+	local b = top + V(0, 1, 0)
+	local function S(sz, x, y, zz, col, rot)
+		return G(box(f, sz, CFrame.new(b + V(x, y, zz)) * (rot or CFrame.new()), col or stone, M.Limestone))
+	end
+	S(V(20, 3, 20), 0, 1.5, 0, shade)
+	S(V(16, 16, 16), 0, 11, 0, shade)
+	S(V(17, 1.2, 17), 0, 19.6, 0)
+	S(V(13, 2, 13), 0, 21.2, 0)
+	box(f, V(0.4, 7, 4.5), CFrame.new(b + V(-8.1, 6.5, 0)), C(90, 60, 40), M.Wood)
+	sign(f, "✝️ CHAPEL", CFrame.lookAt(b + V(-8.2, 11.5, 0), b + V(-12, 11.5, 0)), V(6, 1.4, 0.2), C(120, 100, 70), C(255, 240, 200))
+	-- the robe: narrow at the feet, flowing a little wider up to the waist (front = +X, towards the bay)
+	local y0 = 22.2
+	local N = 12
+	for i = 0, N - 1 do
+		local u = (i + 0.5) / N
+		local w = 8.4 + 4.6 * u -- across (Z)
+		local d = 6.4 + 1.6 * u -- front-back (X)
+		S(V(d, 40 / N + 0.05, w), 0, y0 + u * 40, 0, i % 2 == 0 and stone or C(222, 219, 210))
+	end
+	-- the deep vertical folds of the robe, front and back
+	for _, zz in ipairs({ -4.2, -2.2, -0.4, 1.6, 3.6 }) do
+		for _, sx in ipairs({ -1, 1 }) do
+			local lean = math.rad(zz * 0.6)
+			S(V(0.9, 40, 1.1), sx * 3.9, y0 + 20, zz * 1.05, shade, CFrame.Angles(lean, 0, 0))
+		end
+	end
+	-- the feet peeping out under the hem
+	for _, zz in ipairs({ -1.6, 1.6 }) do
+		S(V(3, 1.6, 2), 3.6, y0 + 0.8, zz, shade)
+	end
+	-- the waist cord, chest and shoulders
+	S(V(8.4, 1.2, 13.4), 0, y0 + 40.6, 0, shade)
+	S(V(8, 12, 13.6), 0, y0 + 47.2, 0)
+	S(V(7.4, 3, 16), 0, y0 + 52.6, 0)
+	S(V(0.6, 2.6, 2.6), 4.05, y0 + 48, -1.6, C(232, 212, 190), CFrame.Angles(math.rad(45), 0, 0)) -- the heart on the chest
+	-- the arms, stretched wide open (the sleeves hang down underneath like curtains)
+	local span = 34
+	for _, sz in ipairs({ -1, 1 }) do
+		for k = 0, 5 do
+			local u = (k + 0.5) / 6
+			local zz = sz * (7.5 + u * (span - 7.5))
+			local th = 4.6 - 1.6 * u
+			S(V(th, th, (span - 7.5) / 6 + 0.1), 0, y0 + 52.4 - u * 0.6, zz)
+			local hang = 11 - 7 * u
+			S(V(th * 0.7, hang, (span - 7.5) / 6 + 0.1), -0.3, y0 + 52.4 - th / 2 - hang / 2, zz, k % 2 == 0 and stone or shade)
+		end
+		-- open hands, palms facing forward, fingers together
+		S(V(1.2, 3.6, 2.4), 0.2, y0 + 51.6, sz * (span + 1.3))
+		for j = -1, 1 do
+			S(V(0.9, 2, 0.6), 0.2, y0 + 50.1 + j * 0.9, sz * (span + 2.8), C(232, 228, 218))
+		end
+		S(V(0.8, 1.4, 0.8), 0.8, y0 + 53.4, sz * (span + 1.2)) -- thumb
+	end
+	-- neck, head bowed slightly forward, hair down to the shoulders, beard
+	S(V(3, 3.2, 3), 0.3, y0 + 55.6, 0)
+	local hc = b + V(0.9, y0 + 59.2, 0)
+	G(ball(f, 6.4, hc, stone, M.Limestone))
+	G(box(f, V(3.6, 6.6, 6.2), CFrame.new(hc + V(-1.5, -0.6, 0)) * CFrame.Angles(0, 0, math.rad(-8)), shade, M.Limestone)) -- hair at the back
+	for _, sz in ipairs({ -1, 1 }) do
+		G(box(f, V(2.6, 6, 1), CFrame.new(hc + V(-0.2, -1.4, sz * 2.9)), shade, M.Limestone)) -- hair at the sides
+	end
+	G(box(f, V(2.2, 2.4, 3.6), CFrame.new(hc + V(2, -2.6, 0)) * CFrame.Angles(0, 0, math.rad(-15)), shade, M.Limestone)) -- beard
+	G(wedge(f, V(0.8, 1.6, 1), CFrame.new(hc + V(3.4, 0, 0)) * CFrame.Angles(0, math.rad(-90), 0), stone, M.Limestone)) -- nose
+	for _, sz in ipairs({ -1, 1 }) do
+		box(f, V(0.2, 0.3, 0.9), CFrame.new(hc + V(3.1, 0.8, sz * 1.1)), C(150, 145, 135), SMOOTH, nc) -- eyes
+	end
+	-- the little lightning rods on the head and the arms
+	for _, p in ipairs({ hc + V(0, 3.6, 0), b + V(0, y0 + 55, 15), b + V(0, y0 + 55, -15) }) do
+		box(f, V(0.15, 2.2, 0.15), CFrame.new(p), C(120, 120, 125), M.Metal, nc)
+	end
+	for _, p in ipairs(glow) do
+		CollectionService:AddTag(p, "NightGlow")
+	end
+	-- floodlights round the terrace shining up at the statue (switched on at night)
+	for i = 0, 5 do
+		local a = math.rad(i * 60 + 30)
+		local lp = top + V(math.cos(a) * 20, 1.6, math.sin(a) * 20)
+		WB.bcnNight(f, lp, 60, 4, C(215, 225, 255), b + V(0, 50, 0))
+	end
+	-- visitors on the terrace taking photos, and a telescope
+	for i = 1, 6 do
+		local a = math.rad(i * 55 + 10)
+		local p = top + V(math.cos(a) * 22, 1.3, math.sin(a) * 22)
+		addPerson({ zone = "brazil", cf = CFrame.lookAt(p, b + V(0, 1.3, 0)), wave = i % 3 == 0 })
+	end
+	local tp = top + V(25, 1, 0)
+	vcyl(f, 3, 0.4, tp + V(0, 1.5, 0), C(40, 40, 40), M.Metal)
+	box(f, V(2, 0.8, 0.8), CFrame.new(tp + V(0, 3.3, 0)) * CFrame.Angles(0, 0, math.rad(15)), C(60, 120, 90), M.Metal)
+	WB.rioTop = CFrame.lookAt(top + V(-22, 4.5, 0), b + V(0, 4.5, 0))
+end
+
 local function rioMountain(f, mp)
 	local H, Rb, step = 140, 100, 6
 	for y0 = 0, H - step, step do
@@ -13718,37 +14952,7 @@ local function rioMountain(f, mp)
 		local a = rng:NextNumber(0, math.pi * 2)
 		tree(f, mp + V(math.cos(a) * r, y - 1, math.sin(a) * r), pick({ C(60, 110, 45), C(75, 125, 50), C(50, 95, 40) }), rng:NextNumber(8, 13))
 	end
-	-- the lookout: round deck with a white balustrade
-	local top = mp + V(0, H, 0)
-	local stone, white = C(226, 222, 212), C(240, 238, 232)
-	vcyl(f, 3, 34, top + V(0, -0.5, 0), C(200, 195, 185), M.Concrete)
-	for i = 0, 23 do
-		local a = math.rad(i * 15)
-		local p = top + V(math.cos(a) * 16.4, 0, math.sin(a) * 16.4)
-		box(f, V(0.6, 3, 0.6), CFrame.new(p + V(0, 2.5, 0)), white, M.Marble)
-		box(f, V(0.7, 0.5, 4.5), CFrame.lookAt(p + V(0, 4.1, 0), top + V(0, 4.1, 0)) * CFrame.Angles(0, math.rad(90), 0), white, M.Marble)
-	end
-	-- the statue (faces the bay, +X), arms wide open
-	local b = top + V(0, 1, 0)
-	local function S(sz, x, y, zz, col)
-		return box(f, sz, CFrame.new(b + V(x, y, zz)), col or stone, M.Limestone)
-	end
-	S(V(9, 10, 9), 0, 5, 0, C(210, 205, 195)) -- pedestal
-	S(V(10.5, 1, 10.5), 0, 10.5, 0, C(215, 210, 200))
-	S(V(7.5, 2, 7.5), 0, 12, 0)
-	S(V(5.4, 4, 6.6), 0, 15, 0) -- robe hem
-	S(V(5, 14, 6), 0, 24, 0) -- robe
-	for _, zz in ipairs({ -1.8, 0, 1.8 }) do
-		S(V(0.4, 13, 0.6), 2.6, 23.5, zz, C(212, 208, 198)) -- folds
-	end
-	S(V(4.6, 9, 6.6), 0, 35.5, 0) -- chest
-	S(V(3.6, 3, 30), 0, 39, 0) -- arms
-	for _, sz in ipairs({ -1, 1 }) do
-		S(V(3.2, 5, 9), 0, 36, sz * 8) -- hanging sleeves
-		S(V(1.6, 2, 1.4), 0, 38.8, sz * 15.6, C(232, 228, 218)) -- hands
-	end
-	ball(f, 4.2, b + V(0, 42.4, 0), stone, M.Limestone) -- head
-	S(V(2.4, 3.4, 3.8), -1, 42.2, 0) -- hair
+	WB.rioCristo(f, mp + V(0, H, 0))
 end
 
 -- the bay: two huge rounded rock domes standing in the sea (with a cable car between them) and green slopes at their feet
@@ -21724,6 +22928,9 @@ function WB.build(catalog)
 			{ "🌈 Park Güell mosaic terrace", b.guellTerrace, "Sit on the long wavy mosaic bench above the city" },
 			{ "🎡 Tibidabo Amusement Park", b.tibidaboTaxi, "Hilltop rides, the red airplane and the Sagrat Cor church" },
 			{ "⛰️ Montserrat Monastery", b.montserratTaxi, "Saw-toothed mountain with a monastery on a ledge" },
+			{ "🚡 City Ropeway (beach tower)", b.ropeTaxi and b.ropeTaxi.beach, "Blue cabins high over the city and the stadium" },
+			{ "🚡 City Ropeway (Ciutadella tower)", b.ropeTaxi and b.ropeTaxi.park, "Ride back over the stadium to the beach" },
+			{ "🐟 Golden Fish & beach umbrellas", b.ropeTaxi and b.ropeTaxi.beach and (b.ropeTaxi.beach + V(30, 0, 230)), "Sunny beach with the giant golden fish" },
 		}) do
 			if e[2] then
 				table.insert(WB.zones.spain.taxi, { name = e[1], cf = e[2], desc = e[3] })
@@ -21758,6 +22965,12 @@ function WB.build(catalog)
 	end
 	if WB.arena and WB.zones.usa and WB.zones.usa.taxi then
 		table.insert(WB.zones.usa.taxi, 2, { name = "🤼 Mega Slam Arena", pos = WB.arena.entrance, desc = "Live wrestling show — big entrances, pyro and a title match!" })
+	end
+	if WB.rioTop and WB.zones.brazil.taxi then
+		table.insert(WB.zones.brazil.taxi, 2, { name = "✝️ Christ the Redeemer (Corcovado)", cf = WB.rioTop, desc = "The giant statue with open arms on top of the mountain" })
+	end
+	if WB.trek and WB.zones.brazil.taxi then
+		table.insert(WB.zones.brazil.taxi, 2, { name = "🌿 Amazon Jungle Trek", cf = WB.trek.start, desc = "Into the deep rainforest on foot — rope bridge, canopy tower, log raft... and a jaguar!" })
 	end
 	if WB.amazon and WB.zones.brazil.taxi then
 		table.insert(WB.zones.brazil.taxi, 2, { name = "🛶 Amazon Jungle Tour", cf = WB.amazon.lodgeCf, desc = "Taxi ride into the jungle to the rainforest lodge — then take the boat tour!" })

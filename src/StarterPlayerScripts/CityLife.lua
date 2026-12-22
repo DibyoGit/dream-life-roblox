@@ -123,9 +123,65 @@ local ZONE_IDS = {
 	home = true, spain = true, usa = true, japan = true, france = true, dubai = true, brazil = true,
 	london = true, egypt = true, india = true, madrid = true, saudi = true, space = true, china = true, australia = true,
 }
+-- where each city is (the Moon is far away up in the sky and is never "flown into")
+local ZONE_AT = {
+	home = { 0, 0 }, spain = { 3000, 0 }, usa = { -3000, 0 }, japan = { 0, 3000 }, france = { 0, -3000 }, dubai = { 3000, 3000 },
+	brazil = { -3000, 3000 }, london = { 3000, -3000 }, egypt = { -3000, -3000 }, india = { 6000, 0 }, madrid = { 6000, 3000 },
+	saudi = { 6000, -3000 }, china = { -6000, 0 }, australia = { -6000, 3000 },
+}
+local viewZoneId = nil
+local lastZoneSeen, zoneChangedAt = nil, 0
+-- the city you can SEE: normally the one you are in, but when you fly a private jet over another city,
+-- that city appears (and the one you left disappears) — so the view is always right
+local function viewZone()
+	local zone = player:GetAttribute("Zone")
+	local cam = workspace.CurrentCamera
+	local p = cam and cam.CFrame.Position
+	if zone ~= lastZoneSeen then
+		-- you just travelled: show the city you arrive in straight away (the camera may still be on its way)
+		lastZoneSeen, zoneChangedAt, viewZoneId = zone, os.clock(), nil
+	end
+	-- only while flying (a private jet or another flying vehicle): on foot or by taxi you always see your own city
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local seat = hum and hum.SeatPart
+	local flying = seat and seat:GetAttribute("Flying") == true
+	if not flying or zone == nil or zone == "space" or not ZONE_AT[zone] or not p or os.clock() - zoneChangedAt < 6 then
+		viewZoneId = nil
+		return zone
+	end
+	local function dist(id)
+		-- (the Amazon rainforest belongs to Rio even though it lies far out west of the city)
+		if id == "brazil" and p.X > -5800 and p.X < -4400 and p.Z > 2550 and p.Z < 3450 then
+			return 0
+		end
+		local o = ZONE_AT[id]
+		return math.max(math.abs(p.X - o[1]), math.abs(p.Z - o[2]))
+	end
+	-- stay with the city you are seeing until you are well inside another one (no flicker at the border)
+	if viewZoneId and ZONE_AT[viewZoneId] and dist(viewZoneId) < 1560 then
+		return viewZoneId
+	end
+	local best, bd = zone, dist(zone)
+	if bd >= 1450 then
+		for id in pairs(ZONE_AT) do
+			local d = dist(id)
+			if d < bd then
+				best, bd = id, d
+			end
+		end
+	end
+	if bd < 1450 then
+		viewZoneId = best
+		return best
+	end
+	viewZoneId = nil
+	return zone
+end
+
 local function cull()
 	local world = workspace:FindFirstChild("World")
-	local zone = player:GetAttribute("Zone")
+	local zone = viewZone()
 	if not (world and zone) then
 		return
 	end

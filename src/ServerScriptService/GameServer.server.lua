@@ -3529,7 +3529,7 @@ promptHandlers.cableCar = function(plr, arg)
 	local ride = { id = id, dir = dir }
 	s.cableRide = ride
 	ClientRE:FireClient(plr, "cableRide", { line = id, dir = dir, arrive = R.arrive[dir] })
-	task.delay(150, function()
+	task.delay(420, function()
 		if s.cableRide == ride then
 			s.cableRide = nil
 			s.lift = false
@@ -3538,6 +3538,57 @@ promptHandlers.cableCar = function(plr, arg)
 			end
 		end
 	end)
+end
+
+-- Amazon jungle: the log raft through the flooded forest (the ride plays on the player's screen: JungleTrek)
+promptHandlers.jungleRaft = function(plr)
+	local s = Session[plr]
+	local T = WB.trek
+	if not (s and T) or s.zone ~= "brazil" or s.lift or s.traveling or s.tour or s.raftRide then
+		return
+	end
+	local ride = {}
+	s.raftRide = ride
+	s.lift = true
+	ClientRE:FireClient(plr, "raftRide", { arrive = T.raftArrive })
+	task.delay(240, function()
+		if s.raftRide == ride then
+			s.raftRide = nil
+			s.lift = false
+			if Data[plr] then
+				teleport(plr, T.raftArrive)
+			end
+		end
+	end)
+end
+
+actions.raftDone = function(plr)
+	local s = Session[plr]
+	if not (s and s.raftRide) then
+		return
+	end
+	s.raftRide = nil
+	task.delay(0.5, function()
+		s.lift = false
+	end)
+	notify(plr, "🛶 Back at the dock — what a ride through the flooded forest!", "good")
+	if not s.raftXP then
+		s.raftXP = true
+		addXP(plr, 40, "Log Raft")
+		createPost(plr, "Paddled a log raft through the flooded Amazon forest 🛶🐊🌿")
+	end
+end
+
+-- Amazon jungle: walked the whole trek loop (the player's screen checks the checkpoints)
+actions.trekDone = function(plr)
+	local s = Session[plr]
+	if not s or s.zone ~= "brazil" or s.trekXP then
+		return
+	end
+	s.trekXP = true
+	notify(plr, "🌿 You finished the Jungle Trek — a true explorer!", "good")
+	addXP(plr, 60, "Jungle Trek")
+	createPost(plr, "Survived the Amazon Jungle Trek 🐆🐍🐒 — jaguar, snake AND monkeys!")
 end
 
 actions.cableDone = function(plr)
