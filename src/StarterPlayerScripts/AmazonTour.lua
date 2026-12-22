@@ -693,7 +693,13 @@ end
 local function lifeLoop()
 	local life
 	local function scan()
-		life = life and life.Parent and life or workspace:FindFirstChild("AmazonLife", true)
+		if not (life and life.Parent) then
+			-- only look inside Brazil (searching the whole world every 30 s made the game stutter)
+			local world = workspace:FindFirstChild("World")
+			local stash = game:GetService("ReplicatedStorage"):FindFirstChild("HiddenPlaces")
+			local br = (world and world:FindFirstChild("brazil")) or (stash and stash:FindFirstChild("brazil"))
+			life = br and br:FindFirstChild("AmazonLife", true) or nil
+		end
 		if not life then
 			return
 		end

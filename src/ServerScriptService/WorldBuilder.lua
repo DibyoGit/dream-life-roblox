@@ -77,6 +77,10 @@ end
 local function folder(name, parent)
 	local f = Instance.new("Folder")
 	f.Name = name
+	-- tag the folders the players' computers look for, so they can find them without searching the whole world
+	if name == "Match" or name == "AnimalPen" or name == "SeaShips" or name == "Surf" then
+		CollectionService:AddTag(f, "Scan_" .. name)
+	end
 	f.Parent = parent or WORLD
 	return f
 end
@@ -1263,6 +1267,9 @@ local function walkLoop(model, hum, spec)
 	local i = 2
 	while model.Parent and hum.Health > 0 do
 		if zoneHasPlayers(spec.zone) then
+			if hrp and hrp.Anchored then
+				hrp.Anchored = false
+			end
 			if hrp and spec.minY and hrp.Position.Y < spec.minY then
 				model:PivotTo(CFrame.new(spec.path[1] + V(0, 5, 0)))
 			end
@@ -1290,6 +1297,10 @@ local function walkLoop(model, hum, spec)
 		else
 			if walk and walk.IsPlaying then
 				walk:Stop(0.3)
+			end
+			-- nobody in this city: freeze the walker so the server doesn't have to simulate it
+			if hrp and not hrp.Anchored then
+				hrp.Anchored = true
 			end
 			task.wait(3)
 		end
@@ -1389,7 +1400,11 @@ function WB.spawnPeople()
 			if spec.path then
 				hum.WalkSpeed = rng:NextNumber(5, 8)
 				model:PivotTo(CFrame.new(spec.path[1] + V(0, yOff + 0.5, 0)))
-				model.Parent = pf
+				model.Parent = pf:FindFirstChild("People_" .. tostring(spec.zone)) or (function()
+					local zf = folder("People_" .. tostring(spec.zone), pf)
+					zf:SetAttribute("Zone", spec.zone)
+					return zf
+				end)()
 				pcall(function()
 					hrp:SetNetworkOwner(nil)
 				end)
@@ -1440,7 +1455,11 @@ function WB.spawnPeople()
 					end
 				end
 				model:PivotTo(spec.cf * CFrame.new(0, yOff, 0))
-				model.Parent = pf
+				model.Parent = pf:FindFirstChild("People_" .. tostring(spec.zone)) or (function()
+					local zf = folder("People_" .. tostring(spec.zone), pf)
+					zf:SetAttribute("Zone", spec.zone)
+					return zf
+				end)()
 				task.spawn(idleLoop, model, hum, spec)
 			end
 		end
@@ -1448,7 +1467,7 @@ function WB.spawnPeople()
 			task.wait()
 		end
 	end
-	print("[WorldBuilder] " .. #pf:GetChildren() .. " people are walking around")
+	print("[WorldBuilder] " .. #PEOPLE .. " people are walking around")
 end
 
 -- Signature street objects so every city is easy to recognise
@@ -11186,13 +11205,14 @@ end
 ------------------------------------------------------------------
 local function setupLighting()
 	pcall(function()
-		Lighting.Technology = Enum.Technology.Future
+		-- ShadowMap: sun shadows like Future, but much lighter for phones and consoles
+		Lighting.Technology = Enum.Technology.ShadowMap
 	end)
 	Lighting.ClockTime = 14.5
 	Lighting.GeographicLatitude = 35
 	Lighting.Brightness = 3
 	Lighting.EnvironmentDiffuseScale = 1
-	Lighting.EnvironmentSpecularScale = 1
+	Lighting.EnvironmentSpecularScale = 0.6
 	Lighting.GlobalShadows = true
 	Lighting.ShadowSoftness = 0.15
 	Lighting.Ambient = C(40, 40, 45)

@@ -539,7 +539,7 @@ function Match.init()
 	task.spawn(function()
 		while true do
 			-- find stadium match folders (players are added a little after the world loads)
-			for _, mf in ipairs(workspace:GetDescendants()) do
+			for _, mf in ipairs(game:GetService("CollectionService"):GetTagged("Scan_Match")) do
 				if mf:IsA("Folder") and mf.Name == "Match" and mf:GetAttribute("Center") and matches[mf] == nil then
 					local count = 0
 					for _, c in ipairs(mf:GetChildren()) do

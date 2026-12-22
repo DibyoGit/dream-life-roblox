@@ -18,9 +18,10 @@ function Scenery.init()
 		if not world then
 			return
 		end
-		local all = world:GetDescendants()
-		local stash = game:GetService("ReplicatedStorage"):FindFirstChild("HiddenPlaces") -- the cities you're not in
-		for _, d in ipairs(stash and stash:GetDescendants() or {}) do
+		-- (the server tags these folders: much faster than searching every part of the world)
+		local CS = game:GetService("CollectionService")
+		local all = CS:GetTagged("Scan_SeaShips")
+		for _, d in ipairs(CS:GetTagged("Scan_Surf")) do
 			table.insert(all, d)
 		end
 		for _, f in ipairs(all) do

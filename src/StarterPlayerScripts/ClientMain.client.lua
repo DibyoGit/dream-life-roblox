@@ -1823,11 +1823,7 @@ task.spawn(function()
 	local pens = {}
 	local function scan()
 		local world = workspace:FindFirstChild("World")
-		local all = world and world:GetDescendants() or {}
-		local stash = game:GetService("ReplicatedStorage"):FindFirstChild("HiddenPlaces") -- the cities you're not in
-		for _, d in ipairs(stash and stash:GetDescendants() or {}) do
-			table.insert(all, d)
-		end
+		local all = world and CollectionService:GetTagged("Scan_AnimalPen") or {}
 		for _, pf in ipairs(all) do
 			if pf:IsA("Folder") and pf.Name == "AnimalPen" and not pens[pf] and pf:GetAttribute("Center") then
 				local pen = { zone = pf:GetAttribute("Zone") or "home", center = pf:GetAttribute("Center"), hx = pf:GetAttribute("HX") or 20, hz = pf:GetAttribute("HZ") or 20, speed = pf:GetAttribute("Speed") or 2, animals = {} }

@@ -173,26 +173,64 @@ local function cull()
 					end
 				end
 			end
-			-- also the stashed moon/planet bits (they sit in the stash while hidden)
-			for f in pairs(hidden) do
-				if f:GetAttribute("HomeParent") == "space" or f:GetAttribute("HomeParent") == "planets" then
-					local name = f.Name
-					if name == "Mars" or name == "Jupiter" then
-						if string.lower(name) ~= planet then
-							want[f] = true
-						end
-					elseif planet ~= "moon" then
-						want[f] = true
-					end
-				end
-			end
 		end
 		if planet ~= "moon" then
 			want[world:FindFirstChild("People") or false] = true
 		end
+	else
+		-- traffic cars of the other cities (each car knows its city)
+		local traffic = workspace:FindFirstChild("Traffic") or stash:FindFirstChild("Traffic") -- (still put away if you just came back from space)
+		if traffic then
+			for _, car in ipairs(traffic:GetChildren()) do
+				local cz = car:GetAttribute("Zone")
+				if cz and cz ~= zone then
+					want[car] = true
+				end
+			end
+		end
+	end
+	-- the people of the other cities: no need to draw and animate them
+	-- (People may still be put away if you just came back from Mars or Jupiter: it comes back below)
+	local people = world:FindFirstChild("People") or (not (inSpace and planet ~= "moon") and stash:FindFirstChild("People"))
+	if people then
+		for _, c in ipairs(people:GetChildren()) do
+			local pz = c:GetAttribute("Zone")
+			if pz and pz ~= zone then
+				want[c] = true
+			end
+		end
+	end
+	-- things already put away stay put away while they should still be hidden
+	-- (without this, everything hidden came back every 3 seconds and was hidden again: big lag!)
+	for f in pairs(hidden) do
+		local home = f:GetAttribute("HomeParent")
+		local keep = false
+		if home == "world" then
+			if ZONE_IDS[f.Name] then
+				keep = f.Name ~= zone
+			elseif f.Name == "People" then
+				keep = inSpace and planet ~= "moon"
+			end
+		elseif home == "workspace" then
+			keep = f.Name == "Traffic" and inSpace
+		elseif home == "space" then
+			keep = not inSpace or planet ~= "moon"
+		elseif home == "planets" then
+			if f.Name == "Mars" or f.Name == "Jupiter" then
+				keep = not inSpace or string.lower(f.Name) ~= planet
+			else
+				keep = not inSpace or planet ~= "moon"
+			end
+		elseif home == "people" or home == "traffic" then
+			keep = f:GetAttribute("Zone") ~= zone
+		end
+		if keep then
+			want[f] = true
+		end
 	end
 	want[false] = nil
-	-- bring back what should be seen again
+	-- bring back what should be seen again (twice: a folder may come back first, then what goes inside it)
+	for _ = 1, 2 do
 	for f in pairs(hidden) do
 		if not want[f] then
 			local home = f:GetAttribute("HomeParent")
@@ -204,6 +242,10 @@ local function cull()
 			elseif home == "planets" then
 				local sp = world:FindFirstChild("space")
 				parent = sp and sp:FindFirstChild("Planets")
+			elseif home == "people" then
+				parent = world:FindFirstChild("People")
+			elseif home == "traffic" then
+				parent = workspace:FindFirstChild("Traffic")
 			else
 				parent = world
 			end
@@ -212,6 +254,7 @@ local function cull()
 				hidden[f] = nil
 			end
 		end
+	end
 	end
 	for f in pairs(want) do
 		if f.Parent and f.Parent ~= stash then
@@ -222,6 +265,10 @@ local function cull()
 				home = "space"
 			elseif f.Parent.Name == "Planets" then
 				home = "planets"
+			elseif f.Parent.Name == "People" then -- (People may already be put away in this same pass)
+				home = "people"
+			elseif f.Parent.Name == "Traffic" then
+				home = "traffic"
 			end
 			f:SetAttribute("HomeParent", home)
 			f.Parent = stash
