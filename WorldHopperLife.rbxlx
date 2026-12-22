@@ -220,6 +220,11 @@ local CATALOG = {
 			{ name = "Laksa", emoji = "🍜", price = 10, shape = "bowl", color = Color3.fromRGB(230, 140, 60) },
 			{ name = "Kaya Toast", emoji = "🍞", price = 5, shape = "slice", color = Color3.fromRGB(220, 170, 90) },
 		},
+		mexico = {
+			{ name = "Tacos al Pastor", emoji = "🌮", price = 8, shape = "slice", color = Color3.fromRGB(220, 160, 80) },
+			{ name = "Elote", emoji = "🌽", price = 4, shape = "stick", color = Color3.fromRGB(245, 210, 80) },
+			{ name = "Churros con Chocolate", emoji = "🍫", price = 5, shape = "stick", color = Color3.fromRGB(200, 140, 70) },
+		},
 		kenya = {
 			{ name = "Nyama Choma", emoji = "🍖", price = 12, shape = "bowl", color = Color3.fromRGB(150, 80, 40) },
 			{ name = "Mandazi", emoji = "🍩", price = 4, shape = "round", color = Color3.fromRGB(220, 170, 90) },
@@ -364,7 +369,7 @@ local function defaults()
 		followers = 0, autographs = {}, collectorBonus = false, footballWins = 0, haircutsDone = 0,
 		pets = {}, pet = "", outfits = { "default" }, outfit = "default", accs = {}, accOn = {},
 		pilotFlights = 0, trainings = 0, penaltyWins = 0,
-		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
+		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
 		homeCity = "home", -- the city you start in when you join (pick it in 📱 Travel)
 		stamps = {}, badges = {}, daily = {}, -- 🛂 World Passport stamps / city badges, today's challenges
 	}
@@ -3737,6 +3742,108 @@ promptHandlers.bkDeliver = function(plr)
 	end)
 end
 
+-- 🇲🇽 Mexico City: the trajinera race round the Xochimilco canals, and the swan boats on the Chapultepec lake
+local MX_TIME = 180
+promptHandlers.mxRace = function(plr)
+	local s, d = Session[plr], Data[plr]
+	local X = WB.mxRace
+	local root, hum = getRoot(plr)
+	if not (X and root and hum and d) or s.zone ~= X.zone or s.tour or s.race or s.parasail or s.bkDel or s.bjRide then
+		return
+	end
+	if (root.Position - X.kiosk).Magnitude > 80 then
+		return
+	end
+	local model = WB.buildTrajinera(X.spawn)
+	launchCraft(plr, model, 34, "Punt 🚣")
+	local cps = X.cps
+	local del = { i = 1, t0 = os.clock() }
+	s.bkDel = del
+	local function tell(extra)
+		local cp = cps[del.i]
+		local info = { i = del.i, n = #cps, timeLeft = math.max(0, MX_TIME - (os.clock() - del.t0)) }
+		if cp then
+			local last = del.i == #cps
+			info.stop = cp
+			info.title = (last and "🏁 Race to the FINISH! " or "🚩 Checkpoint ") .. del.i .. "/" .. #cps
+				.. (del.i > 1 and string.format(" · %.1f s", os.clock() - del.t0) or "")
+			info.tag = last and "🏁 FINISH" or ("🚩 " .. del.i)
+		end
+		for k, v in pairs(extra or {}) do
+			info[k] = v
+		end
+		ClientRE:FireClient(plr, "bkDeliver", info)
+	end
+	notify(plr, "🚣 Trajinera race! Steer with W A S D (controller: triggers + left stick) through all 10 checkpoints. Gold under 70 s!", "good")
+	tell()
+	task.spawn(function()
+		local away = 0
+		while s.bkDel == del and Session[plr] == s do
+			task.wait(0.2)
+			local seat = model.Parent and model:FindFirstChild("DriverSeat")
+			local _, h = getRoot(plr)
+			if seat and h and seat.Occupant == h then
+				away = 0
+			else
+				away += 0.2
+			end
+			if not model.Parent or s.vehicle ~= model or s.zone ~= X.zone or away > 10 or os.clock() - del.t0 > MX_TIME then
+				s.bkDel = nil
+				tell({ done = true, ok = false, doneTitle = "🚣 Race over — " .. (del.i - 1) .. "/" .. #cps .. " checkpoints", doneSub = "Go back to the Xochimilco dock to race again" })
+				notify(plr, "🚣 Race over! Try again at the Xochimilco dock.", "bad")
+				break
+			end
+			local cp = cps[del.i]
+			local pos = model.PrimaryPart and model.PrimaryPart.Position
+			if cp and pos and Vector3.new(pos.X - cp.X, 0, pos.Z - cp.Z).Magnitude < 20 then
+				del.i += 1
+				if del.i > #cps then
+					s.bkDel = nil
+					local secs = math.floor((os.clock() - del.t0) * 10) / 10
+					local medal, cash = "🥉 Bronze", 80
+					if secs <= 70 then
+						medal, cash = "🥇 GOLD", 250
+					elseif secs <= 90 then
+						medal, cash = "🥈 Silver", 150
+					end
+					addCash(plr, cash)
+					local best = tonumber(d.xochiBest) or 0
+					local isBest = best <= 0 or secs < best
+					if isBest then
+						d.xochiBest = secs
+					end
+					tell({
+						done = true, ok = true, doneTitle = medal .. "! " .. string.format("%.1f", secs) .. " s · +$" .. cash,
+						doneSub = isBest and "⭐ New personal best!" or string.format("Your best: %.1f s", best),
+					})
+					notify(plr, "🏁 " .. medal .. " in the trajinera race: " .. string.format("%.1f", secs) .. " s! +$" .. cash, "good")
+					if not d.xochiRace then
+						d.xochiRace = true
+						addXP(plr, 80, "Trajinera race")
+						createPost(plr, "Raced a trajinera round the canals of Xochimilco 🚣🌺 " .. string.format("%.1f", secs) .. " s — " .. medal .. "!")
+					end
+					break
+				end
+				tell()
+			end
+		end
+	end)
+end
+
+promptHandlers.mxSwan = function(plr)
+	local s = Session[plr]
+	local W = WB.mxSwanSpot
+	local root, hum = getRoot(plr)
+	if not (W and root and hum) or s.zone ~= W.zone or s.tour or s.race or s.parasail or s.bkDel or s.bjRide then
+		return
+	end
+	if (root.Position - W.kiosk).Magnitude > 60 then
+		return
+	end
+	launchCraft(plr, WB.buildSwan(W.cf), 16, "Pedal 🦢")
+	notify(plr, "🦢 Pedal round the lake! W A S D (controller: triggers + left stick). Jump to get off.", "good")
+end
+
 -- 🦒 Nairobi: the self-drive safari jeep, feeding the giraffes, and the safari photo passport
 promptHandlers.keJeep = function(plr)
 	local s = Session[plr]
@@ -5557,6 +5664,14 @@ local STYLES = {
 		awnings = { C(0, 102, 51), C(187, 0, 0), C(30, 30, 30) },
 		traffic = { "car", "car", "bus", "taxi" }, taxiColor = C(250, 250, 250),
 	},
+	-- Mexico City: colonial fronts in terracotta and pastel mixed with modern towers; pink-and-white taxis
+	mexico = {
+		floors = { 4, 26 }, glass = 0.5, big = 0.35, trees = true,
+		walls = { { C(214, 120, 80), M.Plaster }, { C(236, 204, 140), M.Plaster }, { C(200, 70, 80), M.Plaster }, { C(222, 220, 214), M.Concrete }, { C(146, 60, 48), M.Brick } },
+		glassColors = { C(70, 110, 130), C(110, 150, 165), C(50, 80, 100), C(140, 130, 110) }, windowGlass = C(55, 70, 82), frame = C(215, 212, 205),
+		awnings = { C(0, 104, 71), C(206, 17, 38), C(240, 150, 40) },
+		traffic = { "car", "car", "bus", "taxi" }, taxiColor = C(232, 96, 150),
+	},
 	riyadh = {
 		floors = { 4, 22 }, glass = 0.45, big = 0.35, palms = true,
 		walls = { { C(214, 190, 150), M.Sandstone }, { C(232, 220, 195), M.Limestone }, { C(196, 160, 115), M.Sandstone }, { C(240, 236, 226), M.Concrete } },
@@ -6626,7 +6741,7 @@ local CITY_PROPS = {
 	london = { "phonebox", "postbox" }, nyc = { "hydrant", "hotdog" }, paris = { "cafe", "morris" },
 	tokyo = { "vending", "lanterns" }, barcelona = { "mosaicbench", "orangetree" }, rio = { "coconut", "hydrant" },
 	cairo = { "spicestall", "spicestall" }, agra = { "chai", "cow" }, madrid = { "cafe", "orangetree" },
-	riyadh = { "coffeecart", "majlis" }, beijing = { "lanterns", "vending" }, sydney = { "cafe", "hydrant" }, singapore = { "vending", "cafe" }, bangkok = { "cafe", "vending" }, nairobi = { "cafe", "vending" },
+	riyadh = { "coffeecart", "majlis" }, beijing = { "lanterns", "vending" }, sydney = { "cafe", "hydrant" }, singapore = { "vending", "cafe" }, bangkok = { "cafe", "vending" }, nairobi = { "cafe", "vending" }, mexico = { "cafe", "vending" },
 }
 
 local function cityGrid(z, opts)
@@ -7143,7 +7258,7 @@ local SNACK_LOOK = {
 	india = { C(240, 130, 30), C(255, 255, 255), "CHAAT & CHAI" }, space = { C(40, 45, 60), C(120, 200, 255), "SPACE FOOD" },
 	zoo = { C(60, 120, 50), C(255, 230, 120), "ZOO CAFÉ" },
 	china = { C(172, 34, 28), C(255, 215, 80), "饺子 DUMPLING HOUSE" }, australia = { C(0, 110, 60), C(255, 205, 0), "AUSSIE PIE SHOP" },
-	saudi = { C(0, 108, 53), C(255, 255, 255), "QAHWA & KABSA" }, singapore = { C(237, 41, 57), C(255, 255, 255), "HAWKER STALL" }, thailand = { C(165, 25, 49), C(255, 255, 255), "PAD THAI & MORE" }, kenya = { C(0, 102, 51), C(255, 255, 255), "NYAMA CHOMA GRILL" }, amazon = { C(40, 90, 40), C(250, 200, 60), "JUNGLE LODGE CAFÉ" },
+	saudi = { C(0, 108, 53), C(255, 255, 255), "QAHWA & KABSA" }, singapore = { C(237, 41, 57), C(255, 255, 255), "HAWKER STALL" }, thailand = { C(165, 25, 49), C(255, 255, 255), "PAD THAI & MORE" }, kenya = { C(0, 102, 51), C(255, 255, 255), "NYAMA CHOMA GRILL" }, mexico = { C(0, 104, 71), C(255, 255, 255), "TACOS · ELOTES · CHURROS" }, amazon = { C(40, 90, 40), C(250, 200, 60), "JUNGLE LODGE CAFÉ" },
 }
 
 -- snack counter: walk along it, each food has its own buy button
@@ -7223,6 +7338,7 @@ local HISTORY = {
 	madrid = { "MADRID, SPAIN", "👑 Madrid became the capital of Spain in 1561", "🏰 Its Royal Palace is one of the biggest palaces in Europe", "🖼️ The Prado art museum opened in 1819", "⛰️ At about 650 m high, it is one of the highest capitals in Europe" },
 	china = { "BEIJING, CHINA", "🧱 The Great Wall is over 21,000 km long and was built over 2,000 years", "🏯 The Forbidden City palace has almost 9,000 rooms", "🌊 The Yellow River is named after the yellow mud it carries", "🧭 Paper, the compass and fireworks were invented in China" },
 	australia = { "SYDNEY, AUSTRALIA", "🪃 Aboriginal people have lived in Australia for more than 60,000 years", "🎭 The Opera House opened in 1973 — its roof looks like sails", "🌉 The Harbour Bridge (1932) is nicknamed 'the Coathanger'", "🦘 Kangaroos and koalas live in the wild only in Australia" },
+	mexico = { "MEXICO CITY, MEXICO", "🏛️ Mexico City is built on top of Tenochtitlan, the Aztec capital that stood on an island in a lake", "🌮 Tacos al pastor are cooked on a spinning spit, with a pineapple on top!", "🍫 Chocolate first came from Mexico and Central America — the Aztecs drank it as a bitter, spicy drink", "🌺 Xochimilco's floating gardens have been farmed since Aztec times", "🗣️ '¡Hola!' means 'Hello!' and '¡Gracias!' means 'Thank you!'" },
 	kenya = { "NAIROBI, KENYA", "🦒 Nairobi is the only capital city with a national park full of wild animals right next to it", "🏃 Kenya's runners are some of the fastest long-distance runners in the world", "☕ Kenyan tea and coffee are drunk all over the world", "🗣️ 'Jambo!' means 'Hello!' in Swahili", "🌍 The name Nairobi comes from a Maasai phrase meaning 'cool water'" },
 	thailand = { "BANGKOK, THAILAND", "🛕 Bangkok has more than 400 Buddhist temples, called 'wats'", "🛶 It was once called the 'Venice of the East' because of all its canals", "🐘 The elephant is Thailand's national animal", "🙏 People say hello with a 'wai': palms together and a little bow", "📜 Bangkok's full name in Thai is one of the longest place names in the world" },
 	singapore = { "SINGAPORE", "🦁 'Singapura' means 'Lion City'", "🏝️ Singapore is an island, a city and a country all at once", "🌳 It's called a 'City in a Garden' — trees and plants grow everywhere, even up the buildings", "🗣️ It has four official languages: English, Malay, Mandarin and Tamil", "🚢 Its port is one of the busiest in the world" },
@@ -7565,7 +7681,7 @@ local function airportArea(z)
 		london = { C(170, 20, 30), C(255, 255, 255) }, egypt = { C(30, 30, 30), C(235, 200, 120) }, india = { C(255, 140, 30), C(20, 100, 40) },
 		madrid = { C(245, 245, 245), C(95, 40, 125) }, saudi = { C(0, 108, 53), C(255, 255, 255) },
 		china = { C(190, 20, 30), C(255, 215, 0) }, australia = { C(0, 110, 60), C(255, 205, 0) }, singapore = { C(237, 41, 57), C(255, 255, 255) },
-		thailand = { C(45, 42, 110), C(255, 255, 255) }, kenya = { C(0, 102, 51), C(255, 255, 255) },
+		thailand = { C(45, 42, 110), C(255, 255, 255) }, kenya = { C(0, 102, 51), C(255, 255, 255) }, mexico = { C(0, 104, 71), C(206, 17, 38) },
 	}
 	local wc = WELCOME[z.id]
 	if wc then
@@ -7609,6 +7725,7 @@ WB.ZONE_LIST = {
 	{ id = "singapore", name = "Singapore", short = "Singapore", emoji = "🦁", origin = V(-6000, 0, -3000) },
 	{ id = "thailand", name = "Bangkok, Thailand", short = "Bangkok", emoji = "🛕", origin = V(0, 0, 6000) },
 	{ id = "kenya", name = "Nairobi, Kenya", short = "Nairobi", emoji = "🦒", origin = V(3000, 0, 6000) },
+	{ id = "mexico", name = "Mexico City, Mexico", short = "Mexico City", emoji = "🌮", origin = V(-3000, 0, 6000) },
 	{ id = "space", name = "The Moon", short = "Moon Base", emoji = "🌙", origin = V(0, 2500, -14000) },
 }
 WB.zones = {}
@@ -28129,6 +28246,1129 @@ function WB.buildSafariJeep(cf)
 	return m
 end
 
+---------------- MEXICO: Mexico City, Chapultepec, Xochimilco and Teotihuacan ----------------
+Lands.MX_GREEN, Lands.MX_RED = C(0, 104, 71), C(206, 17, 38)
+Lands.MX_TEZONTLE, Lands.MX_CANTERA = C(146, 60, 48), C(214, 198, 168)
+
+-- the Mexican flag on a tall pole: green, white and red with the eagle on a cactus in the middle (it waves: tag WaveFlag)
+function Lands.mxFlag(f, base, poleH, w, out)
+	local nc = { CanCollide = false, CanQuery = false, CastShadow = false }
+	vcyl(f, poleH, math.max(0.5, w / 18), base + V(0, poleH / 2, 0), C(225, 225, 230), M.Metal)
+	ball(f, math.max(0.9, w / 12), base + V(0, poleH + w / 30, 0), C(230, 190, 60), M.Metal, nc)
+	local m = Instance.new("Model")
+	m.Name = "Flag"
+	local h = w * 4 / 7
+	local n = 15
+	out = V(out.X, 0, out.Z).Unit
+	local top = base + V(0, poleH - 0.5, 0)
+	local cf0 = CFrame.fromMatrix(top, out, Vector3.yAxis)
+	local cw = w / n
+	local x0 = math.max(0.4, w / 40)
+	for k = 1, n do
+		local x = x0 + (k - 0.5) * cw
+		local col = k <= 5 and Lands.MX_GREEN or k <= 10 and C(250, 250, 248) or Lands.MX_RED
+		local p = box(m, V(cw + 0.05, h, 0.2), cf0 * CFrame.new(x, -h / 2, 0), col, M.Fabric, nc)
+		p:SetAttribute("U", x / w)
+	end
+	-- the emblem: an eagle on a cactus, inside a green wreath
+	local ex, ey = x0 + w / 2, -h / 2
+	local s = h * 0.09
+	local function em(size, dx, dy, col)
+		local p = Lands.blob(m, size, cf0 * CFrame.new(ex + dx, ey + dy, 0), col, M.Fabric, nc)
+		p:SetAttribute("U", (ex + dx) / w)
+	end
+	em(V(s * 1.3, s * 2, 0.5), 0, s * 0.2, C(120, 72, 30)) -- the eagle
+	em(V(s * 2.8, s * 0.9, 0.5), -s * 0.2, s * 1.1, C(100, 60, 26)) -- its spread wings
+	em(V(s * 0.6, s * 0.6, 0.55), s * 0.7, s * 1.5, C(110, 66, 28)) -- its head
+	em(V(s * 1.1, s * 0.3, 0.55), s * 0.6, s * 0.6, C(70, 130, 70)) -- the snake in its beak
+	em(V(s * 1.3, s * 0.9, 0.5), 0, -s * 1.2, C(60, 130, 60)) -- the cactus
+	for k = 0, 6 do
+		local a = math.rad(200 + k * 23.3)
+		em(V(s * 0.5, s * 0.5, 0.5), math.cos(a) * s * 2.3, math.sin(a) * s * 2.3 + s * 0.2, k % 2 == 0 and C(40, 120, 60) or C(60, 140, 70))
+	end
+	m:SetAttribute("Center", top)
+	CollectionService:AddTag(m, "WaveFlag")
+	m.Parent = f
+	return m
+end
+
+-- a mariachi: black charro suit, a big silver-trimmed sombrero, a red bow tie and an instrument
+function Lands.mxMariachi(f, cf, inst)
+	WB.npc(f, "Mariachi", cf, { shirt = C(26, 26, 30), pants = C(26, 26, 30), skin = C(190, 140, 100) })
+	local nc = { CanCollide = false, CanQuery = false }
+	local hat = C(32, 30, 32)
+	vcyl(f, 0.25, 4.6, (cf * CFrame.new(0, 5, 0)).Position, hat, M.Fabric, nc)
+	vcyl(f, 0.12, 4.65, (cf * CFrame.new(0, 5.17, 0)).Position, C(205, 205, 210), M.Metal, nc)
+	vcyl(f, 1.5, 1.6, (cf * CFrame.new(0, 5.8, 0)).Position, hat, M.Fabric, nc)
+	Lands.blob(f, V(0.9, 0.35, 0.3), cf * CFrame.new(0, 4.05, -0.55), C(190, 20, 30), M.Fabric, nc) -- bow tie
+	for _, sx in ipairs({ -1, 1 }) do
+		for k = 0, 3 do
+			ball(f, 0.18, (cf * CFrame.new(sx * 0.62, 0.6 + k * 0.45, -0.1)).Position, C(215, 215, 220), M.Metal, nc) -- silver buttons down the trousers
+		end
+	end
+	local wood, dark = C(170, 110, 55), C(60, 40, 25)
+	if inst == "guitar" or inst == "guitarron" then
+		local big = inst == "guitarron"
+		local bcf = cf * CFrame.new(0.2, big and 2.6 or 2.8, -0.85) * CFrame.Angles(0, 0, math.rad(55))
+		Lands.blob(f, big and V(2.6, 3, 1.1) or V(1.7, 2.2, 0.5), bcf, wood, M.Wood, nc)
+		ball(f, big and 0.9 or 0.6, (bcf * CFrame.new(0, 0, -(big and 0.56 or 0.27))).Position, dark, M.Wood, nc)
+		box(f, V(0.35, big and 3 or 2.6, 0.2), bcf * CFrame.new(0, big and 2.8 or 2.3, 0), dark, M.Wood, nc)
+	elseif inst == "trumpet" then
+		box(f, V(0.25, 0.25, 1.8), cf * CFrame.new(0, 4.3, -1.2), C(225, 185, 70), M.Metal, nc)
+		local b = box(f, V(0.6, 0.9, 0.9), cf * CFrame.new(0, 4.3, -2.2) * CFrame.Angles(0, math.rad(90), 0), C(225, 185, 70), M.Metal, nc)
+		b.Shape = Enum.PartType.Cylinder
+	else -- violin
+		Lands.blob(f, V(0.9, 1.5, 0.35), cf * CFrame.new(-0.55, 4.05, -0.5) * CFrame.Angles(math.rad(70), 0, math.rad(30)), C(150, 70, 30), M.Wood, nc)
+		box(f, V(0.1, 0.1, 2.6), cf * CFrame.new(0.2, 4.1, -0.9) * CFrame.Angles(0, math.rad(40), 0), C(230, 220, 190), M.Wood, nc)
+	end
+end
+
+-- a stone feathered-serpent head looking out along cf's -Z
+function Lands.mxSerpent(f, cf, s, col)
+	col = col or C(170, 160, 140)
+	local nc = { CanCollide = false }
+	Lands.blob(f, V(3.4, 2.8, 4.2) * s, cf, col, M.Slate)
+	Lands.blob(f, V(3, 1.6, 3) * s, cf * CFrame.new(0, -0.6 * s, -1.6 * s), col, M.Slate, nc) -- the snout
+	for _, sx in ipairs({ -1, 1 }) do
+		ball(f, 0.7 * s, (cf * CFrame.new(sx * 1.05 * s, 0.6 * s, -1.4 * s)).Position, C(45, 42, 40), M.Slate, nc) -- eyes
+		box(f, V(0.35, 0.9, 0.35) * s, cf * CFrame.new(sx * 0.7 * s, -1.35 * s, -2.7 * s), C(235, 230, 215), M.Slate, nc) -- fangs
+	end
+	for k = 0, 7 do -- the collar of feathers
+		local a = math.rad(k * 45)
+		Lands.blob(f, V(1.5, 1.5, 0.8) * s, cf * CFrame.new(math.cos(a) * 1.9 * s, math.sin(a) * 1.7 * s, 1.5 * s), col:Lerp(C(0, 0, 0), 0.12), M.Slate, nc)
+	end
+end
+
+-- a string of papel picado (cut paper flags) sagging between two points
+function Lands.mxPicado(f, a, b, sag)
+	local nc = { CanCollide = false, CanQuery = false, CastShadow = false }
+	local cols = { C(235, 60, 140), C(250, 140, 30), C(40, 170, 90), C(40, 140, 220), C(250, 210, 40), C(150, 70, 200) }
+	local function at(t)
+		return a:Lerp(b, t) - V(0, sag * 4 * t * (1 - t), 0)
+	end
+	local n = 10
+	for i = 1, n do
+		local p, q = at((i - 1) / n), at(i / n)
+		box(f, V(0.08, 0.08, (q - p).Magnitude), CFrame.lookAt((p + q) / 2, q), C(240, 240, 240), M.SmoothPlastic, nc)
+	end
+	local len = (b - a).Magnitude
+	local k = 0
+	for d = 0.8, len - 0.8, 1.7 do
+		local t = d / len
+		local p = at(t)
+		k += 1
+		box(f, V(1.2, 1.5, 0.05), CFrame.lookAt(p - V(0, 0.8, 0), p - V(0, 0.8, 0) + (b - a):Cross(Vector3.yAxis)), cols[k % #cols + 1], M.SmoothPlastic, nc)
+	end
+end
+
+-- 🇲🇽 THE ZÓCALO: the giant flag in the middle, mariachis, Aztec dancers, papel picado and taco stands
+function Lands.mxZocalo(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local c = P(-55, 0, -55)
+	local stone = C(176, 166, 150)
+	box(f, V(86, 0.4, 86), CFrame.new(c + V(0, LIFT, 0)), stone, M.Granite)
+	for k = -3, 3 do
+		box(f, V(0.3, 0.4, 86), CFrame.new(c + V(k * 12, LIFT + 0.03, 0)), C(150, 140, 126), M.Granite, nc)
+		box(f, V(86, 0.4, 0.3), CFrame.new(c + V(0, LIFT + 0.03, k * 12)), C(150, 140, 126), M.Granite, nc)
+	end
+	local top = LIFT + 0.2
+	box(f, V(12, 1.4, 12), CFrame.new(c + V(0, top + 0.7, 0)), C(150, 140, 125), M.Granite)
+	box(f, V(9, 1, 9), CFrame.new(c + V(0, top + 1.9, 0)), C(165, 155, 140), M.Granite)
+	Lands.mxFlag(f, c + V(0, top + 2.4, 0), 50, 26, V(1, 0, 0.35))
+	WB.bcnNight(f, c + V(0, top + 2.6, 6.5), 60, 2.2, C(255, 225, 180), c + V(0, 50, 0))
+	-- the mariachi band
+	for i, inst in ipairs({ "guitar", "guitarron", "trumpet", "violin", "trumpet" }) do
+		local x = 12 + i * 4
+		local p = c + V(x, top, 26 - math.abs(i - 3) * 1.5)
+		Lands.mxMariachi(f, CFrame.lookAt(p, c + V(4, top, 0)), inst)
+	end
+	-- Aztec dancers with tall feather headdresses round a big drum
+	local dc = c + V(0, top, -28)
+	vcyl(f, 3, 2.4, dc + V(0, 1.5, 0), C(120, 70, 40), M.Wood)
+	vcyl(f, 0.1, 2.3, dc + V(0, 3.05, 0), C(220, 200, 160), M.Fabric, nc)
+	local feathers = { C(200, 30, 40), C(30, 140, 80), C(240, 190, 40), C(30, 90, 190) }
+	for i = 0, 4 do
+		local a = i / 5 * math.pi * 2
+		local p = dc + V(math.cos(a) * 6, 0, math.sin(a) * 6)
+		local cf = CFrame.lookAt(p, dc)
+		WB.npc(f, "Dancer", cf, { shirt = C(200, 150, 60), pants = C(150, 40, 40), skin = C(180, 125, 85) })
+		for k = -4, 4 do
+			box(f, V(0.25, 3, 0.1), cf * CFrame.new(0, 5.1, 0.35) * CFrame.Angles(0, 0, math.rad(k * 16)) * CFrame.new(0, 1.4, 0), feathers[(k + 4) % 4 + 1], M.Fabric, nc)
+		end
+		box(f, V(2, 0.3, 1.4), cf * CFrame.new(0, 4.95, 0), C(240, 190, 40), M.Metal, nc) -- the headband
+		box(f, V(1.8, 1.2, 0.2), cf * CFrame.new(0, 1.8, -0.6), C(180, 40, 40), M.Fabric, nc) -- apron
+	end
+	-- papel picado strung across the two sides of the square
+	for _, zz in ipairs({ -40, 40 }) do
+		for _, xx in ipairs({ -41, 41 }) do
+			vcyl(f, 14, 0.4, c + V(xx, 7, zz), C(90, 80, 70), M.Wood)
+		end
+		Lands.mxPicado(f, c + V(-41, 13.6, zz), c + V(41, 13.6, zz), 2)
+	end
+	snackStand(f, c + V(-30, 0, 33), c + V(-30, 0, 10), "mexico")
+	snackStand(f, c + V(-34, 0, -10), c + V(-10, 0, -10), "mexico")
+	local s1 = sign(f, "🇲🇽 THE ZÓCALO · Plaza de la Constitución", CFrame.lookAt(c + V(0, 4, 43.5), c + V(0, 4, 60)), V(30, 2.4, 0.4), C(40, 30, 25), C(255, 230, 170))
+	s1.CanCollide = false
+	for _, sx in ipairs({ -1, 1 }) do
+		vcyl(f, 4, 0.4, c + V(sx * 14, 2, 43.5), C(60, 50, 45), M.Metal)
+	end
+	addPerson({ zone = z.id, path = { c + V(-38, top, 20), c + V(-10, top, 38), c + V(30, top, 10) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { c + V(38, top, -36), c + V(-30, top, -38), c + V(-38, top, 0) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { c + V(-20, top, 12), c + V(20, top, -12) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(c + V(8, top, 18), c + V(18, top, 26)) })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(c + V(6, top, -20), c + V(0, top, -28)), wave = true })
+	WB.mx = WB.mx or {}
+	WB.mx.zocalo = CFrame.lookAt(c + V(0, 3, 30), c + V(0, 3, 0))
+end
+
+-- ⛪ THE METROPOLITAN CATHEDRAL: twin bell towers with bell-shaped caps, a baroque facade, a dome and an atrium
+function Lands.mxCathedral(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local cc = P(-55, 0, -170)
+	local stone, light, dark = C(176, 166, 148), C(198, 188, 168), C(150, 140, 124)
+	box(f, V(40, 30, 64), CFrame.new(cc + V(0, 15, 0)), stone, M.Sandstone) -- the nave
+	box(f, V(41, 1, 65), CFrame.new(cc + V(0, 30.5, 0)), light, M.Sandstone)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(14, 22, 60), CFrame.new(cc + V(sx * 27, 11, -2)), stone, M.Sandstone) -- aisles
+		box(f, V(8, 16, 56), CFrame.new(cc + V(sx * 38, 8, -4)), dark, M.Sandstone) -- side chapels
+		for zz = -26, 18, 11 do
+			box(f, V(0.4, 6, 2.6), CFrame.new(cc + V(sx * 42.1, 9, zz)), C(50, 50, 60), M.Glass, nc)
+			box(f, V(0.4, 7, 3), CFrame.new(cc + V(sx * 20.1, 24, zz)), C(50, 50, 60), M.Glass, nc)
+		end
+	end
+	-- the twin bell towers
+	for _, sx in ipairs({ -1, 1 }) do
+		local tc = cc + V(sx * 26, 0, 28)
+		box(f, V(16, 40, 16), CFrame.new(tc + V(0, 20, 0)), stone, M.Sandstone)
+		box(f, V(17.4, 1.4, 17.4), CFrame.new(tc + V(0, 40.7, 0)), light, M.Sandstone)
+		box(f, V(12, 14, 12), CFrame.new(tc + V(0, 48.4, 0)), light, M.Sandstone)
+		for _, face in ipairs({ V(0, 0, 1), V(0, 0, -1), V(1, 0, 0), V(-1, 0, 0) }) do
+			local side = V(-face.Z, 0, face.X)
+			for _, k in ipairs({ -1, 1 }) do
+				local p = tc + V(0, 47.5, 0) + face * 6.05 + side * k * 2.8
+				box(f, V(2.6, 7, 0.3), CFrame.lookAt(p, p + face), C(30, 28, 28), M.Slate, nc)
+				local ar = box(f, V(0.3, 2.6, 2.6), CFrame.lookAt(p + V(0, 3.5, 0), p + V(0, 3.5, 0) + face) * CFrame.Angles(0, math.rad(90), 0), C(30, 28, 28), M.Slate, nc)
+				ar.Shape = Enum.PartType.Cylinder
+			end
+		end
+		Lands.blob(f, V(3, 3.6, 3), CFrame.new(tc + V(0, 47, 0)), C(170, 130, 60), M.Metal, nc) -- the bell
+		box(f, V(13.6, 1, 13.6), CFrame.new(tc + V(0, 55.9, 0)), light, M.Sandstone)
+		Lands.blob(f, V(11, 13, 11), CFrame.new(tc + V(0, 57, 0)), C(140, 132, 118), M.Slate) -- the bell-shaped cap
+		vcyl(f, 2, 2, tc + V(0, 64.4, 0), light, M.Sandstone)
+		ball(f, 1.6, tc + V(0, 66, 0), C(200, 170, 80), M.Metal)
+		box(f, V(0.4, 3, 0.4), CFrame.new(tc + V(0, 68.2, 0)), C(60, 55, 50), M.Metal, nc)
+		box(f, V(1.8, 0.4, 0.4), CFrame.new(tc + V(0, 68.8, 0)), C(60, 55, 50), M.Metal, nc)
+		for _, y in ipairs({ 14, 28 }) do
+			box(f, V(3, 6, 0.3), CFrame.new(tc + V(0, y, 8.1)), C(40, 38, 40), M.Slate, nc)
+		end
+		box(f, V(5, 10, 0.4), CFrame.new(tc + V(0, 5, 8.15)), C(70, 45, 30), M.Wood, nc) -- side door
+		for _, k in ipairs({ -1, 1 }) do
+			for _, y in ipairs({ 14, 50 }) do
+				box(f, V(0.6, 0.6, 1), CFrame.new(tc + V(k * 8.3, y, 8.3)), light, M.Sandstone, nc)
+				box(f, V(0.6, 0.6, 1), CFrame.new(tc + V(k * 8.3, y + 0.6, 8.3)) * CFrame.Angles(0, 0, math.rad(45)), light, M.Sandstone, nc)
+			end
+		end
+	end
+	-- the central baroque facade: three tiers of columns, the great door and the clock
+	box(f, V(36, 36, 4), CFrame.new(cc + V(0, 18, 32)), light, M.Sandstone)
+	box(f, V(8, 14, 0.4), CFrame.new(cc + V(0, 7, 34.2)), C(70, 45, 30), M.Wood, nc)
+	local arc = box(f, V(0.4, 8, 8), CFrame.new(cc + V(0, 14, 34.2)) * CFrame.Angles(0, math.rad(90), 0), C(70, 45, 30), M.Wood, nc)
+	arc.Shape = Enum.PartType.Cylinder
+	for _, x in ipairs({ -10, -6, 6, 10 }) do
+		vcyl(f, 14, 1.6, cc + V(x, 7, 34.9), light, M.Marble)
+		vcyl(f, 10, 1.3, cc + V(x, 20, 34.9), light, M.Marble)
+		box(f, V(2.2, 0.8, 2.2), CFrame.new(cc + V(x, 14.4, 34.9)), stone, M.Sandstone, nc)
+	end
+	box(f, V(36.6, 1.2, 1.6), CFrame.new(cc + V(0, 15, 34.6)), stone, M.Sandstone, nc)
+	box(f, V(36.6, 1.2, 1.6), CFrame.new(cc + V(0, 25.6, 34.6)), stone, M.Sandstone, nc)
+	box(f, V(4, 6, 0.3), CFrame.new(cc + V(0, 20.5, 34.2)), C(60, 60, 70), M.Glass, nc) -- the choir window
+	box(f, V(14, 10, 3), CFrame.new(cc + V(0, 41, 32)), light, M.Sandstone)
+	local clock = box(f, V(0.4, 5, 5), CFrame.new(cc + V(0, 41, 33.6)) * CFrame.Angles(0, math.rad(90), 0), C(245, 240, 225), M.SmoothPlastic, nc)
+	clock.Shape = Enum.PartType.Cylinder
+	box(f, V(0.3, 1.9, 0.1), CFrame.new(cc + V(0, 41.8, 33.85)), C(20, 20, 20), M.SmoothPlastic, nc)
+	box(f, V(1.4, 0.3, 0.1), CFrame.new(cc + V(0.6, 41, 33.85)), C(20, 20, 20), M.SmoothPlastic, nc)
+	for i, x in ipairs({ -4.5, 0, 4.5 }) do -- statues of Faith, Hope and Charity on top
+		Lands.blob(f, V(1.6, 3.2, 1.4), CFrame.new(cc + V(x, 47.6 + (i == 2 and 0.6 or 0), 32)), light, M.Marble, nc)
+		ball(f, 1, cc + V(x, 49.6 + (i == 2 and 0.6 or 0), 32), light, M.Marble, nc)
+	end
+	-- the dome over the crossing
+	local dm = cc + V(0, 0, -6)
+	vcyl(f, 8, 18, dm + V(0, 34, 0), light, M.Sandstone)
+	for k = 0, 7 do
+		local a = k / 8 * math.pi * 2
+		local p = dm + V(math.cos(a) * 9.05, 34, math.sin(a) * 9.05)
+		box(f, V(2, 4, 0.3), CFrame.lookAt(p, p + V(math.cos(a), 0, math.sin(a))), C(50, 50, 60), M.Glass, nc)
+	end
+	Lands.blob(f, V(18, 16, 18), CFrame.new(dm + V(0, 38, 0)), C(150, 142, 128), M.Slate)
+	vcyl(f, 4, 4, dm + V(0, 47.6, 0), light, M.Sandstone)
+	Lands.blob(f, V(4.4, 3, 4.4), CFrame.new(dm + V(0, 49.6, 0)), C(150, 142, 128), M.Slate)
+	box(f, V(0.4, 3, 0.4), CFrame.new(dm + V(0, 52.4, 0)), C(60, 55, 50), M.Metal, nc)
+	box(f, V(1.8, 0.4, 0.4), CFrame.new(dm + V(0, 53, 0)), C(60, 55, 50), M.Metal, nc)
+	-- the atrium in front, behind an iron railing
+	box(f, V(84, 0.4, 13), CFrame.new(cc + V(0, LIFT + 0.05, 41)), C(168, 158, 142), M.Granite)
+	for x = -41, 41, 3 do
+		if math.abs(x) > 6 then
+			box(f, V(0.25, 3.2, 0.25), CFrame.new(cc + V(x, 1.8, 47.3)), C(35, 35, 38), M.Metal)
+		end
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(35, 0.3, 0.3), CFrame.new(cc + V(sx * 24, 3.3, 47.3)), C(35, 35, 38), M.Metal, nc)
+		WB.bcnNight(f, cc + V(sx * 14, 1, 46), 60, 2.4, C(255, 215, 160), cc + V(sx * 8, 30, 34))
+	end
+	local s = sign(f, "⛪ METROPOLITAN CATHEDRAL", CFrame.lookAt(cc + V(0, 4.2, 47.6), cc + V(0, 4.2, 60)), V(18, 1.8, 0.3), C(40, 30, 25), C(255, 230, 170))
+	s.CanCollide = false
+	addPerson({ zone = z.id, path = { cc + V(-36, 0.5, 42), cc + V(36, 0.5, 42) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(cc + V(4, 0.5, 40), cc + V(0, 20, 30)) })
+end
+
+-- 🏛️ THE NATIONAL PALACE: a long red tezontle front with stone-framed windows, iron balconies and the bell over the middle door
+function Lands.mxPalace(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local red, stone = Lands.MX_TEZONTLE, Lands.MX_CANTERA
+	local FX = 16 -- the front wall (it faces west, onto the Zócalo)
+	box(f, V(64, 30, 82), CFrame.new(P(48, 15, -55)), red, M.Brick)
+	box(f, V(0.6, 3, 82), CFrame.new(P(FX - 0.3, 1.5, -55)), stone, M.Sandstone) -- stone base
+	for _, y in ipairs({ 10, 20, 29.5 }) do
+		box(f, V(1, 0.8, 82.4), CFrame.new(P(FX - 0.4, y, -55)), stone, M.Sandstone, nc) -- cornices
+	end
+	for zz = -91, -19, 7 do
+		if math.abs(zz + 55) > 8 then
+			for fl = 0, 2 do
+				local y = 5.5 + fl * 10
+				box(f, V(0.5, 6.4, 3.8), CFrame.new(P(FX - 0.25, y, zz)), stone, M.Sandstone, nc)
+				box(f, V(0.3, 5.4, 2.6), CFrame.new(P(FX - 0.55, y - 0.2, zz)), C(45, 55, 65), M.Glass, nc)
+				if fl == 1 then
+					box(f, V(1.6, 0.3, 4.4), CFrame.new(P(FX - 0.8, y - 3.2, zz)), stone, M.Sandstone, nc)
+					box(f, V(0.2, 1.6, 4.4), CFrame.new(P(FX - 1.5, y - 2.3, zz)), C(30, 30, 32), M.Metal, nc)
+				end
+			end
+		end
+	end
+	for zz = -95, -15, 4 do
+		box(f, V(1.4, 1.6, 1.4), CFrame.new(P(FX + 0.6, 30.8, zz)), red, M.Brick, nc) -- the merlons
+	end
+	-- the corner towers and the central bay with the bell
+	for _, zz in ipairs({ -92, -18 }) do
+		box(f, V(4, 33, 10), CFrame.new(P(FX - 1, 16.5, zz)), red, M.Brick)
+		box(f, V(4.4, 1, 10.4), CFrame.new(P(FX - 1, 33.5, zz)), stone, M.Sandstone, nc)
+	end
+	box(f, V(4, 30, 18), CFrame.new(P(FX - 2, 15, -55)), stone, M.Sandstone)
+	box(f, V(4, 8, 10), CFrame.new(P(FX - 2, 34, -55)), stone, M.Sandstone)
+	box(f, V(0.3, 9, 6), CFrame.new(P(FX - 4.1, 4.5, -55)), C(70, 45, 30), M.Wood, nc)
+	local da = box(f, V(0.3, 6, 6), CFrame.new(P(FX - 4.1, 9, -55)), C(70, 45, 30), M.Wood, nc)
+	da.Shape = Enum.PartType.Cylinder
+	box(f, V(2.6, 0.4, 12), CFrame.new(P(FX - 5.2, 12.2, -55)), stone, M.Sandstone) -- the main balcony
+	box(f, V(0.2, 1.8, 12), CFrame.new(P(FX - 6.4, 13.3, -55)), C(30, 30, 32), M.Metal, nc)
+	box(f, V(0.3, 7, 4), CFrame.new(P(FX - 4.1, 16.5, -55)), C(45, 55, 65), M.Glass, nc)
+	box(f, V(0.3, 5, 4.4), CFrame.new(P(FX - 4.1, 33.5, -55)), C(30, 28, 28), M.Slate, nc) -- the bell niche
+	Lands.blob(f, V(2.4, 3, 2.4), CFrame.new(P(FX - 3.4, 33.2, -55)), C(175, 135, 60), M.Metal, nc)
+	local ck = box(f, V(0.3, 4, 4), CFrame.new(P(FX - 4.1, 26, -55)) * CFrame.Angles(0, 0, 0), C(245, 240, 225), M.SmoothPlastic, nc)
+	ck.Shape = Enum.PartType.Cylinder
+	Lands.mxFlag(f, P(FX + 14, 30, -55), 12, 8, V(-1, 0, 0.3))
+	for _, zz in ipairs({ -80, -30 }) do
+		box(f, V(0.3, 9, 5), CFrame.new(P(FX - 0.6, 4.5, zz)), C(70, 45, 30), M.Wood, nc)
+		WB.bcnNight(f, P(FX - 3, 0.6, zz + 6), 60, 2.2, C(255, 210, 150), P(FX, 20, zz))
+	end
+	local s = sign(f, "🏛️ NATIONAL PALACE · Palacio Nacional", CFrame.lookAt(P(FX - 4.4, 4, -70), P(-20, 4, -70)), V(14, 1.8, 0.3), C(40, 30, 25), C(255, 230, 170))
+	s.CanCollide = false
+	addPerson({ zone = z.id, path = { P(FX - 6, 0.4, -94), P(FX - 6, 0.4, -16) }, minY = o.Y - 20 })
+end
+
+-- 🎭 PALACIO DE BELLAS ARTES: white marble, an orange-and-gold tiled dome with an eagle on top, corner domes, arches
+function Lands.mxBellasArtes(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local marble, cream = C(240, 236, 226), C(222, 214, 198)
+	local orange, gold = C(232, 128, 36), C(245, 196, 60)
+	local cz, FX = -55, -140 -- the front faces east
+	box(f, V(68, 2, 74), CFrame.new(P(-172, 1, cz)), cream, M.Marble)
+	box(f, V(64, 22, 70), CFrame.new(P(-172, 13, cz)), marble, M.Marble)
+	box(f, V(65, 1.2, 71), CFrame.new(P(-172, 24.6, cz)), cream, M.Marble)
+	for k = 1, 3 do
+		box(f, V(2, 2 - (k - 1) * 0.66, 34), CFrame.new(P(FX + 4 + k * 2, (2 - (k - 1) * 0.66) / 2, cz)), cream, M.Marble) -- the front steps
+	end
+	box(f, V(4, 26, 30), CFrame.new(P(FX + 2, 15, cz)), marble, M.Marble) -- the portico
+	for _, dz in ipairs({ -8, 0, 8 }) do
+		box(f, V(0.4, 9, 5.4), CFrame.new(P(FX + 4.1, 6.5, cz + dz)), C(60, 50, 45), M.Glass, nc)
+		local a = box(f, V(0.42, 5.4, 5.4), CFrame.new(P(FX + 4.1, 11, cz + dz)), C(60, 50, 45), M.Glass, nc)
+		a.Shape = Enum.PartType.Cylinder
+	end
+	for _, dz in ipairs({ -12, -4, 4, 12 }) do
+		vcyl(f, 15, 1.6, P(FX + 4.9, 9.5, cz + dz), marble, M.Marble)
+		box(f, V(2.2, 1, 2.2), CFrame.new(P(FX + 4.9, 17.4, cz + dz)), gold, M.Marble, nc)
+	end
+	for i, dz in ipairs({ -10, 0, 10 }) do -- sculpture groups over the portico
+		Lands.blob(f, V(3, 4, 2.4), CFrame.new(P(FX + 3, 30, cz + dz)), cream, M.Marble, nc)
+		ball(f, 1.2, P(FX + 3, 32.4, cz + dz + (i - 2) * 0.6), cream, M.Marble, nc)
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		for x = -196, -150, 9 do
+			box(f, V(3, 8, 0.4), CFrame.new(P(x, 12, cz + side * 35.2)), C(60, 70, 85), M.Glass, nc)
+			local a = box(f, V(0.42, 3, 3), CFrame.new(P(x, 16, cz + side * 35.2)) * CFrame.Angles(0, math.rad(90), 0), C(60, 70, 85), M.Glass, nc)
+			a.Shape = Enum.PartType.Cylinder
+		end
+	end
+	-- the four corner pavilions with little tiled domes
+	for _, q in ipairs({ { -147, cz - 28 }, { -147, cz + 28 }, { -197, cz - 28 }, { -197, cz + 28 } }) do
+		local pc = P(q[1], 0, q[2])
+		box(f, V(14, 28, 14), CFrame.new(pc + V(0, 16, 0)), marble, M.Marble)
+		box(f, V(15, 1, 15), CFrame.new(pc + V(0, 30.5, 0)), cream, M.Marble)
+		Lands.blob(f, V(10, 10, 10), CFrame.new(pc + V(0, 31, 0)), orange, M.Slate)
+		vcyl(f, 2, 1.6, pc + V(0, 37, 0), gold, M.Metal)
+		box(f, V(3, 6, 0.4), CFrame.new(pc + V(0, 18, q[2] < cz and -7.1 or 7.1)), C(60, 70, 85), M.Glass, nc)
+	end
+	-- the great dome: drum, orange tiles with golden ribs, the lantern and the eagle
+	local dc = P(-172, 0, cz)
+	vcyl(f, 6, 28, dc + V(0, 27, 0), marble, M.Marble)
+	vcyl(f, 1.2, 29, dc + V(0, 30.4, 0), gold, M.Marble)
+	Lands.blob(f, V(26, 26, 26), CFrame.new(dc + V(0, 31, 0)), orange, M.Slate)
+	for r = 0, 7 do
+		local a = r / 8 * math.pi * 2
+		for t = 0, 6 do
+			local th = math.rad(6 + t * 12)
+			local pos = dc + V(math.cos(a) * 13.1 * math.cos(th), 31 + 13.1 * math.sin(th), math.sin(a) * 13.1 * math.cos(th))
+			local tan = V(-math.cos(a) * math.sin(th), math.cos(th), -math.sin(a) * math.sin(th))
+			box(f, V(1, 0.6, 2.6), CFrame.lookAt(pos, pos + tan), gold, M.Slate, nc)
+		end
+	end
+	vcyl(f, 4, 8, dc + V(0, 45.5, 0), marble, M.Marble)
+	Lands.blob(f, V(8, 6, 8), CFrame.new(dc + V(0, 47.6, 0)), gold, M.Slate)
+	ball(f, 1.6, dc + V(0, 51.2, 0), gold, M.Metal)
+	Lands.blob(f, V(5, 1, 0.5), CFrame.new(dc + V(0, 52.4, 0)), gold, M.Metal, nc) -- the eagle's wings
+	ball(f, 0.8, dc + V(0, 53.2, 0), gold, M.Metal, nc)
+	for _, dz in ipairs({ -1, 1 }) do
+		WB.bcnNight(f, P(FX + 14, 1, cz + dz * 14), 60, 2.6, C(255, 236, 205), P(FX, 26, cz))
+	end
+	WB.bcnNight(f, dc + V(0, 40, 16), 30, 1.6, C(255, 200, 120))
+	for _, zz in ipairs({ -94, -16 }) do
+		tree(f, P(-128, 0, zz), C(60, 110, 55), 16)
+	end
+	local s = sign(f, "🎭 PALACIO DE BELLAS ARTES · Palace of Fine Arts", CFrame.lookAt(P(-125, 3, cz - 21), P(-100, 3, cz - 21)), V(20, 1.8, 0.3), C(40, 30, 25), C(255, 230, 170))
+	s.CanCollide = false
+	addPerson({ zone = z.id, path = { P(-130, 0.4, -92), P(-130, 0.4, -18) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(P(-128, 0.4, cz + 4), P(-140, 30, cz)) })
+	WB.mx = WB.mx or {}
+	WB.mx.bellas = CFrame.lookAt(P(-118, 3, cz), P(-140, 3, cz))
+end
+
+-- 🪽 THE ANGEL OF INDEPENDENCE: a tall column with a golden angel holding up a laurel wreath, on a round plaza
+function Lands.mxAngel(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local ac = o + V(-165, 0, -165)
+	vcyl(f, 0.4, 82, ac + V(0, LIFT, 0), C(172, 164, 150), M.Granite)
+	vcyl(f, 0.5, 52, ac + V(0, LIFT + 0.05, 0), C(80, 130, 60), M.Grass)
+	vcyl(f, 0.55, 34, ac + V(0, LIFT + 0.08, 0), C(172, 164, 150), M.Granite)
+	for k = 0, 19 do -- a ring of flowers
+		local a = k / 20 * math.pi * 2
+		ball(f, 1.4, ac + V(math.cos(a) * 21, 0.9, math.sin(a) * 21), k % 2 == 0 and C(230, 60, 90) or C(250, 160, 30), M.Grass, nc)
+	end
+	local stone = C(214, 206, 190)
+	box(f, V(26, 3, 26), CFrame.new(ac + V(0, 1.5, 0)), C(190, 182, 168), M.Granite)
+	box(f, V(20, 3, 20), CFrame.new(ac + V(0, 4.5, 0)), stone, M.Marble)
+	box(f, V(16, 6, 16), CFrame.new(ac + V(0, 9, 0)), stone, M.Marble)
+	local bronze = C(78, 66, 44)
+	for _, q in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
+		local p = ac + V(q[1] * 10.5, 3, q[2] * 10.5)
+		Lands.blob(f, V(2.6, 4.4, 2.6), CFrame.new(p + V(0, 2.2, 0)), bronze, M.Metal)
+		ball(f, 1.3, p + V(0, 4.9, 0), bronze, M.Metal, nc)
+	end
+	Lands.blob(f, V(4, 3, 6), CFrame.new(ac + V(0, 7.5, 9.5)), bronze, M.Metal) -- the lion led by a child
+	ball(f, 2, ac + V(0, 9, 12), bronze, M.Metal, nc)
+	vcyl(f, 54, 5, ac + V(0, 39, 0), stone, M.Marble)
+	for y = 18, 62, 9 do
+		vcyl(f, 0.8, 5.8, ac + V(0, y, 0), C(170, 140, 60), M.Metal, nc)
+	end
+	box(f, V(7, 2, 7), CFrame.new(ac + V(0, 67, 0)), stone, M.Marble)
+	vcyl(f, 2, 4, ac + V(0, 69, 0), stone, M.Marble)
+	-- the golden angel (she faces the avenue, to the south)
+	local gold = C(232, 184, 60)
+	local gx = { Reflectance = 0.15, CanCollide = false }
+	Lands.blob(f, V(2.2, 5.6, 2.2), CFrame.new(ac + V(0, 72.8, 0)), gold, M.Metal, gx)
+	ball(f, 1.4, ac + V(0, 76.4, 0), gold, M.Metal, gx)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.3, 6, 2.8), CFrame.new(ac + V(sx * 1.4, 75, -1.2)) * CFrame.Angles(math.rad(20), 0, math.rad(sx * -28)), gold, M.Metal, gx)
+	end
+	box(f, V(0.5, 3.4, 0.5), CFrame.new(ac + V(1.3, 77.8, 0.2)) * CFrame.Angles(0, 0, math.rad(-12)), gold, M.Metal, gx)
+	for k = 0, 7 do
+		local a = k / 8 * math.pi * 2
+		ball(f, 0.45, ac + V(1.7 + math.cos(a) * 0.8, 80, math.sin(a) * 0.8), gold, M.Metal, gx)
+	end
+	WB.bcnNight(f, ac + V(0, 71, 3), 16, 2.4, C(255, 220, 160))
+	for _, q in ipairs({ { 1, 1 }, { -1, -1 } }) do
+		WB.bcnNight(f, ac + V(q[1] * 14, 1, q[2] * 14), 60, 2.4, C(255, 225, 180), ac + V(0, 40, 0))
+	end
+	local s = sign(f, "🪽 ANGEL OF INDEPENDENCE", CFrame.lookAt(ac + V(0, 7.5, 8.25), ac + V(0, 7.5, 20)), V(11, 1.4, 0.3), C(50, 40, 30), C(255, 225, 150))
+	s.CanCollide = false
+	for _, q in ipairs({ { -40, -40 }, { 40, -40 }, { -40, 40 }, { 40, 40 } }) do
+		tree(f, ac + V(q[1], 0, q[2]), C(70, 115, 55), 15)
+	end
+	addPerson({ zone = z.id, path = { ac + V(-36, 0.4, 10), ac + V(0, 0.4, 37), ac + V(36, 0.4, 10) }, minY = o.Y - 20 })
+	WB.mx = WB.mx or {}
+	WB.mx.angel = CFrame.lookAt(ac + V(0, 3, 32), ac + V(0, 30, 0))
+end
+
+-- 🐍 THE TEMPLO MAYOR: the dug-up base of the Aztecs' great temple, with serpent heads and a wooden walkway
+function Lands.mxTemplo(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local tc = o + V(58, 0, -168)
+	local stone = C(150, 140, 125)
+	box(f, V(84, 0.4, 84), CFrame.new(tc + V(-3, LIFT, 3)), C(140, 120, 95), M.Ground)
+	for i = 0, 3 do
+		local s = 44 - i * 8
+		box(f, V(s, 2.6, s), CFrame.new(tc + V(0, 1.3 + i * 2.6, 0)), i % 2 == 0 and stone or stone:Lerp(C(0, 0, 0), 0.1), M.Cobblestone)
+	end
+	for _, sz in ipairs({ -1, 1 }) do -- the twin stairways (to the shrines of the rain god and the war god) face west
+		wedge(f, V(9, 10.4, 16), CFrame.lookAt(tc + V(-22, 5.2, sz * 9), tc + V(-40, 5.2, sz * 9)), C(165, 155, 140), M.Cobblestone)
+		Lands.mxSerpent(f, CFrame.lookAt(tc + V(-31, 1.6, sz * 9 + 5.6), tc + V(-50, 1.6, sz * 9 + 5.6)), 0.7)
+		Lands.mxSerpent(f, CFrame.lookAt(tc + V(-31, 1.6, sz * 9 - 5.6), tc + V(-50, 1.6, sz * 9 - 5.6)), 0.7)
+	end
+	vcyl(f, 0.6, 8, tc + V(-38, 0.6, 0), C(185, 165, 130), M.Slate) -- the great round moon-goddess stone
+	-- the wooden walkway round the dig
+	for _, q in ipairs({ { 0, -38, 80, 4 }, { 0, 38, 80, 4 }, { 38, 0, 4, 72 } }) do
+		box(f, V(q[3], 1, q[4]), CFrame.new(tc + V(q[1], 1.5, q[2])), C(130, 95, 60), M.WoodPlanks)
+	end
+	local s = sign(f, "🐍 TEMPLO MAYOR · Great Temple of the Aztecs", CFrame.lookAt(tc + V(-42, 3, 38), tc + V(-60, 3, 38)), V(16, 1.8, 0.3), C(50, 40, 30), C(255, 225, 150))
+	s.CanCollide = false
+	addPerson({ zone = z.id, path = { tc + V(-34, 2, -38), tc + V(34, 2, -38) }, minY = o.Y - 20 })
+end
+
+-- 🏰 CHAPULTEPEC: the wooded hill with the castle on top (a lift goes up), and the boating lake below it
+function Lands.mxChapultepec(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local hc = P(-820, 0, -200)
+	local H, R0, RB = 44, 40, 115
+	WB.bcnHill(hc, R0, RB, H, M.Grass, 4)
+	local function hillY(r)
+		if r <= R0 then
+			return H
+		end
+		return H * math.max(0, 1 - (r - R0) / (RB - R0)) ^ 1.4
+	end
+	for k, q in ipairs({ { 0.7, 70 }, { 2.3, 85 }, { 3.6, 64 }, { 4.6, 92 }, { 5.6, 76 } }) do
+		local p = hc + V(math.cos(q[1]) * q[2], 0, math.sin(q[1]) * q[2])
+		Terrain:FillBall(p + V(0, hillY(q[2]) - 2, 0), 7 + k % 3 * 2, M.Rock)
+	end
+	local wood = folder("HillTrees", f)
+	for k = 1, 46 do
+		local a = k * 2.399
+		local r = 46 + (k * 29) % 62
+		local p = hc + V(math.cos(a) * r, 0, math.sin(a) * r)
+		if not (math.abs(p.X - hc.X) < 12 and p.Z > hc.Z) then
+			tree(wood, p + V(0, hillY(r) - 1, 0), k % 3 == 0 and C(70, 110, 52) or C(52, 92, 46), 16 + (k % 4) * 2)
+		end
+	end
+	-- the castle on the hilltop
+	local FY = H + 1
+	local cream, stone, glassC = C(236, 226, 200), C(200, 190, 170), C(60, 80, 100)
+	box(f, V(78, 4, 52), CFrame.new(hc + V(0, H - 1, 0)), stone, M.Sandstone)
+	box(f, V(60, 12, 16), CFrame.new(hc + V(0, FY + 6, -12)), cream, M.Plaster)
+	box(f, V(61, 1, 17), CFrame.new(hc + V(0, FY + 12.5, -12)), stone, M.Sandstone)
+	box(f, V(40, 9, 12), CFrame.new(hc + V(-6, FY + 17.5, -14)), cream, M.Plaster)
+	box(f, V(41, 1, 13), CFrame.new(hc + V(-6, FY + 22.5, -14)), stone, M.Sandstone)
+	for x = -27, 27, 5 do
+		box(f, V(2.4, 5, 0.3), CFrame.new(hc + V(x, FY + 6, -3.9)), glassC, M.Glass, nc)
+		box(f, V(2.8, 0.4, 0.5), CFrame.new(hc + V(x, FY + 8.8, -3.8)), stone, M.Sandstone, nc)
+	end
+	for x = -24, 12, 6 do
+		box(f, V(2.2, 4.5, 0.3), CFrame.new(hc + V(x, FY + 17.5, -7.9)), glassC, M.Glass, nc)
+	end
+	-- the colonnade on the terrace
+	for x = -26, 26, 4 do
+		vcyl(f, 10, 1.1, hc + V(x, FY + 5, 3.5), cream, M.Marble)
+	end
+	box(f, V(56, 1, 8.4), CFrame.new(hc + V(0, FY + 10.5, 0)), stone, M.Sandstone)
+	-- the tall watchtower with the flag, and the round bastion
+	local tw = hc + V(22, 0, -14)
+	box(f, V(9, 30, 9), CFrame.new(tw + V(0, FY + 15, 0)), cream, M.Plaster)
+	box(f, V(10, 1, 10), CFrame.new(tw + V(0, FY + 30.5, 0)), stone, M.Sandstone)
+	for _, q in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 }, { 0, 1 }, { 0, -1 }, { 1, 0 }, { -1, 0 } }) do
+		box(f, V(1.4, 1.4, 1.4), CFrame.new(tw + V(q[1] * 4.3, FY + 31.7, q[2] * 4.3)), stone, M.Sandstone, nc)
+	end
+	for _, y in ipairs({ 18, 25 }) do
+		box(f, V(2, 4, 0.3), CFrame.new(tw + V(0, FY + y, 4.6)), glassC, M.Glass, nc)
+	end
+	Lands.mxFlag(f, tw + V(0, FY + 31, 0), 10, 7, V(1, 0, 0.4))
+	local bs = hc + V(-32, 0, -4)
+	vcyl(f, 14, 16, bs + V(0, FY + 7, 0), stone, M.Sandstone)
+	for k = 0, 9 do
+		local a = k / 10 * math.pi * 2
+		box(f, V(1.6, 1.6, 1.6), CFrame.new(bs + V(math.cos(a) * 7.4, FY + 14.8, math.sin(a) * 7.4)), stone, M.Sandstone, nc)
+	end
+	-- terrace garden, fountain and balustrade
+	local fc = hc + V(0, FY, 15)
+	vcyl(f, 1.4, 9, fc + V(0, 0.7, 0), stone, M.Marble)
+	vcyl(f, 0.2, 8, fc + V(0, 1.35, 0), C(80, 150, 190), M.Glass, { Transparency = 0.2, CanCollide = false })
+	vcyl(f, 3, 0.8, fc + V(0, 1.5, 0), stone, M.Marble)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, x in ipairs({ 10, 22 }) do
+			box(f, V(8, 1.6, 2), CFrame.new(hc + V(sx * x, FY + 0.8, 10)), C(55, 95, 45), M.LeafyGrass)
+			box(f, V(8, 1.6, 2), CFrame.new(hc + V(sx * x, FY + 0.8, 20)), C(55, 95, 45), M.LeafyGrass)
+		end
+	end
+	for _, q in ipairs({ { 0, 25.7, 78, 0.6 }, { 0, -25.7, 78, 0.6 }, { 38.7, 0, 0.6, 52 }, { -38.7, 0, 0.6, 52 } }) do
+		box(f, V(q[3], 1.4, q[4]), CFrame.new(hc + V(q[1], FY + 0.7, q[2])), stone, M.Sandstone)
+	end
+	for _, q in ipairs({ { -20, 26 }, { 20, 26 }, { 38, -20 } }) do
+		WB.bcnNight(f, hc + V(q[1], FY + 1, q[2]), 50, 2, C(255, 210, 150), hc + V(q[1] * 0.4, FY + 10, -6))
+	end
+	-- the lift: a door at the foot of the hill and a lift house on the terrace
+	local lb = hc + V(0, 0, RB + 6)
+	box(f, V(12, 10, 8), CFrame.new(lb + V(0, 5, 0)), stone, M.Sandstone)
+	box(f, V(5, 7, 0.4), CFrame.new(lb + V(0, 3.5, 4.1)), C(40, 50, 60), M.Metal, nc)
+	local up = box(f, V(2, 4, 1.4), CFrame.new(lb + V(5, 2, 5)), C(40, 50, 60), M.Metal)
+	prompt(up, "Lift to the castle 🏰", "Chapultepec Castle", "towerLift", "chapultepec:0:1")
+	WB.label(up, "🛗 LIFT · CHAPULTEPEC CASTLE", 4, C(255, 230, 170), 14, 2)
+	local lt = hc + V(30, FY, 18)
+	box(f, V(6, 8, 6), CFrame.new(lt + V(0, 4, 0)), cream, M.Plaster)
+	local dn = box(f, V(2, 4, 1.4), CFrame.new(lt + V(0, 2, 3.7)), C(40, 50, 60), M.Metal)
+	prompt(dn, "Lift back down 🛗", "Chapultepec Park", "towerLift", "chapultepec:1:0")
+	WB.lifts = WB.lifts or {}
+	WB.lifts.chapultepec = {
+		zone = z.id, heights = { [0] = 0, [1] = 45 }, icon = "🏰",
+		names = { [0] = "Chapultepec Park", [1] = "Chapultepec Castle" },
+		spots = {
+			[0] = CFrame.lookAt(lb + V(0, 3, 14), lb + V(0, 3, 40)),
+			[1] = CFrame.lookAt(hc + V(24, FY + 3, 14), hc + V(24, FY + 3, 60)),
+		},
+		msg = { [1] = "🏰 Chapultepec Castle — the only castle in North America where an emperor lived! The whole city is below you" },
+		xp = "Chapultepec Castle", post = "Up at Chapultepec Castle above Mexico City 🏰🇲🇽",
+	}
+	local cs = sign(f, "🏰 CHAPULTEPEC CASTLE · Castillo de Chapultepec", CFrame.lookAt(lb + V(0, 11, 4.3), lb + V(0, 11, 20)), V(18, 1.6, 0.3), C(50, 40, 30), C(255, 225, 150))
+	cs.CanCollide = false
+	-- the grasshopper: "Chapultepec" means Grasshopper Hill
+	local gp = lb + V(-24, 0, 10)
+	box(f, V(6, 2, 6), CFrame.new(gp + V(0, 1, 0)), stone, M.Sandstone)
+	local gg = C(70, 150, 60)
+	Lands.blob(f, V(2.4, 2.4, 7), CFrame.new(gp + V(0, 3.6, 0)), gg, M.SmoothPlastic)
+	Lands.blob(f, V(2, 2.2, 2.4), CFrame.new(gp + V(0, 4.2, -3.6)), gg, M.SmoothPlastic)
+	for _, sx in ipairs({ -1, 1 }) do
+		ball(f, 0.6, gp + V(sx * 0.8, 4.8, -4.6), C(20, 20, 20), M.SmoothPlastic, nc)
+		box(f, V(0.4, 3.6, 0.6), CFrame.new(gp + V(sx * 1.3, 4.2, 1.6)) * CFrame.Angles(math.rad(-50), 0, 0), gg, M.SmoothPlastic, nc)
+		box(f, V(0.3, 3, 0.3), CFrame.new(gp + V(sx * 1.4, 3.2, 3.2)) * CFrame.Angles(math.rad(35), 0, 0), gg, M.SmoothPlastic, nc)
+		box(f, V(0.2, 0.2, 4), CFrame.new(gp + V(sx * 0.5, 5.6, -5.4)) * CFrame.Angles(math.rad(30), sx * 0.3, 0), gg, M.SmoothPlastic, nc)
+	end
+	-- the boating lake
+	local LX1, LZ1, LX2, LZ2 = -930, -20, -710, 90
+	waterRect(z, LX1, LZ1, LX2, LZ2, { "x1", "x2", "z1", "z2" })
+	fillRect(z, LX1 - 8, LZ1 - 8, LX2 + 8, LZ1, M.Pavement)
+	fillRect(z, LX1 - 8, LZ2, LX2 + 8, LZ2 + 8, M.Pavement)
+	fillRect(z, LX1 - 8, LZ1, LX1, LZ2, M.Pavement)
+	fillRect(z, LX2, LZ1, LX2 + 8, LZ2, M.Pavement)
+	local lake = folder("Lake", f)
+	for x = LX1, LX2, 22 do
+		for _, zz in ipairs({ LZ1 - 14, LZ2 + 14 }) do
+			tree(lake, P(x, 0, zz), C(60, 105, 50), 15)
+		end
+	end
+	for k = 0, 5 do
+		Lands.mxSwan(lake, CFrame.lookAt(P(-900 + k * 30, 0, 30 + (k % 2) * 22), P(-860 + k * 30, 0, 10 + (k % 3) * 20)))
+	end
+	-- the paddle-boat pier: hire a swan boat
+	box(f, V(20, 1, 10), CFrame.new(P(-820, 0.5, LZ1 + 3)), C(130, 95, 60), M.WoodPlanks)
+	local sb = box(f, V(4, 3, 1.4), CFrame.new(P(-830, 1.5, LZ1 - 6)), C(240, 240, 245), M.Wood)
+	prompt(sb, "Paddle a swan boat 🦢", "Free! Paddle round the lake", "mxSwan", nil)
+	WB.label(sb, "🦢 SWAN PADDLE BOATS", 4, C(220, 240, 255), 12, 2)
+	local ls = sign(f, "🌳 CHAPULTEPEC PARK · Boating Lake", CFrame.lookAt(P(-806, 4, LZ1 - 6), P(-806, 4, LZ1 - 30)), V(14, 1.6, 0.3), C(40, 70, 40), C(240, 255, 220))
+	ls.CanCollide = false
+	addPerson({ zone = z.id, path = { P(LX1 - 4, 0.4, LZ1 - 4), P(LX2 + 4, 0.4, LZ1 - 4), P(LX2 + 4, 0.4, LZ2 + 4) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { lb + V(-10, 0.4, 16), lb + V(-30, 0.4, 30), P(-900, 0.4, LZ1 - 4) }, minY = o.Y - 20 })
+	WB.mxSwanSpot = { cf = CFrame.lookAt(P(-820, 0.2, LZ1 + 16), P(-820, 0.2, LZ1 + 60)), kiosk = sb.Position, zone = z.id }
+	WB.mx = WB.mx or {}
+	WB.mx.castle = WB.lifts.chapultepec.spots[1]
+	WB.mx.lake = CFrame.lookAt(P(-820, 3, LZ1 - 12), P(-820, 3, LZ1 + 20))
+	local tf = wood
+	tf:SetAttribute("NearCenter", hc)
+	tf:SetAttribute("NearRadius", 700)
+	CollectionService:AddTag(tf, "NearOnly")
+end
+
+-- a white swan pedal boat (front = -Z, origin at the waterline)
+function Lands.mxSwan(f, cf)
+	local nc = { CanCollide = false }
+	local white = C(248, 248, 250)
+	box(f, V(4.4, 1.6, 6.4), cf * CFrame.new(0, 0.4, 0), white, M.SmoothPlastic)
+	Lands.blob(f, V(4.6, 2.4, 7), cf * CFrame.new(0, 0.8, 0.4), white, M.SmoothPlastic, nc)
+	box(f, V(3.4, 0.4, 2.2), cf * CFrame.new(0, 1.5, 0.8), C(60, 140, 200), M.SmoothPlastic, nc) -- the seat
+	box(f, V(0.9, 4, 0.9), cf * CFrame.new(0, 3, -2.8) * CFrame.Angles(math.rad(-12), 0, 0), white, M.SmoothPlastic, nc)
+	Lands.blob(f, V(1.2, 1.2, 1.8), cf * CFrame.new(0, 5, -3.5), white, M.SmoothPlastic, nc)
+	box(f, V(0.5, 0.4, 1.1), cf * CFrame.new(0, 4.8, -4.6), C(245, 140, 30), M.SmoothPlastic, nc)
+	for _, sx in ipairs({ -1, 1 }) do
+		ball(f, 0.3, (cf * CFrame.new(sx * 0.5, 5.2, -3.9)).Position, C(20, 20, 20), M.SmoothPlastic, nc)
+		Lands.blob(f, V(0.6, 1.8, 4), cf * CFrame.new(sx * 2.3, 1.6, 1) * CFrame.Angles(0, 0, sx * 0.3), white, M.SmoothPlastic, nc) -- wings
+	end
+end
+
+-- 🦢 the drivable swan boat (WB.buildSwan): same as the moored ones, with a root, a seat and a wake
+function WB.buildSwan(cf)
+	local m = Instance.new("Model")
+	m.Name = "SwanBoat"
+	local root = box(m, V(4.4, 2, 6.4), cf * CFrame.new(0, 0.2, 0), C(250, 250, 250), SMOOTH, {
+		Name = "Root", Transparency = 1, CustomPhysicalProperties = PhysicalProperties.new(0.5, 0, 0, 100, 1),
+	})
+	m.PrimaryPart = root
+	Lands.mxSwan(m, cf)
+	Lands.mxCraftBits(m, cf, 3.4, 1.4)
+	return m
+end
+
+-- the wake emitter and the driver's seat every paddled craft needs
+function Lands.mxCraftBits(m, cf, sternZ, seatY)
+	local wakeP = box(m, V(3, 0.2, 1), cf * CFrame.new(0, -0.4, sternZ), C(255, 255, 255), SMOOTH, { Name = "WakeEmitter", Transparency = 1, CanCollide = false, CanQuery = false })
+	local wake = Instance.new("ParticleEmitter")
+	wake.Name = "Wake"
+	wake.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	wake.Color = ColorSequence.new(C(225, 232, 220))
+	wake.LightEmission = 0.2
+	wake.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 4) })
+	wake.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+	wake.Lifetime = NumberRange.new(1, 1.8)
+	wake.Speed = NumberRange.new(1.5, 3.5)
+	wake.SpreadAngle = Vector2.new(30, 10)
+	wake.EmissionDirection = Enum.NormalId.Back
+	wake.Rate = 0
+	wake.Parent = wakeP
+	local seat = Instance.new("VehicleSeat")
+	seat.Name = "DriverSeat"
+	seat.Size = V(2, 0.4, 1.6)
+	seat.CFrame = cf * CFrame.new(0, seatY, sternZ - 1.6)
+	seat.Anchored = true
+	seat.Transparency = 1
+	seat.HeadsUpDisplay = false
+	seat.Parent = m
+	return seat
+end
+
+-- 🚣 a trajinera: the flat Xochimilco boat with a painted arch at the front bearing a name, a roof, a long table and benches
+-- (front = -Z, origin at the waterline)
+Lands.MX_BOAT_COLS = {
+	{ C(220, 40, 60), C(250, 200, 40) }, { C(40, 120, 200), C(250, 140, 30) }, { C(40, 150, 80), C(240, 60, 140) },
+	{ C(250, 170, 30), C(160, 60, 180) }, { C(230, 80, 40), C(60, 170, 200) }, { C(150, 60, 180), C(250, 220, 60) },
+}
+Lands.MX_BOAT_NAMES = { "Lupita", "Rosita", "Xóchitl", "Marisol", "Paloma", "Esperanza", "Alegría", "Mi Amor" }
+function Lands.mxTrajinera(f, cf, seed, name)
+	local nc = { CanCollide = false }
+	local cols = Lands.MX_BOAT_COLS[(seed - 1) % #Lands.MX_BOAT_COLS + 1]
+	local hull, wood = C(60, 70, 60), C(150, 110, 70)
+	box(f, V(7, 1.4, 20), cf * CFrame.new(0, 0.1, 0), hull, M.Wood)
+	wedge(f, V(7, 1.4, 2.4), cf * CFrame.new(0, 0.1, -11.2) * CFrame.Angles(0, math.pi, 0), hull, M.Wood)
+	box(f, V(7.1, 0.5, 20.1), cf * CFrame.new(0, 0.7, 0), cols[1], M.Wood, nc) -- painted gunwale
+	box(f, V(6.4, 0.3, 19.6), cf * CFrame.new(0, 0.85, 0), wood, M.WoodPlanks)
+	box(f, V(2, 0.3, 13), cf * CFrame.new(0, 3.1, 0.5), C(200, 160, 110), M.Wood) -- the long table
+	for _, zz in ipairs({ -5, 6 }) do
+		box(f, V(0.4, 2.2, 0.4), cf * CFrame.new(0, 1.9, zz), wood, M.Wood, nc)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(1.2, 0.3, 13), cf * CFrame.new(sx * 2.5, 2.1, 0.5), C(130, 90, 55), M.Wood) -- benches
+		for _, zz in ipairs({ -9, -3, 3, 9 }) do
+			box(f, V(0.3, 6.6, 0.3), cf * CFrame.new(sx * 3.3, 4.2, zz), C(240, 240, 235), M.Wood, nc)
+		end
+	end
+	box(f, V(7.4, 0.4, 20), cf * CFrame.new(0, 7.6, 0), cols[2], M.Wood, nc) -- the roof
+	box(f, V(7.6, 0.5, 20.2), cf * CFrame.new(0, 7.2, 0), cols[1], M.Wood, nc)
+	-- the painted arch over the front with the boat's name and a row of flowers
+	local ar = cf * CFrame.new(0, 8.9, -10.2)
+	box(f, V(7.8, 2.6, 0.3), ar, cols[1], M.Wood, nc)
+	local _, lab = sign(f, name or "Xóchitl", ar * CFrame.new(0, 0, -0.2), V(7, 1.8, 0.1), cols[1], C(255, 255, 255))
+	if lab then
+		lab.Font = Enum.Font.FredokaOne
+	end
+	local fl = { C(240, 60, 120), C(250, 210, 40), C(250, 130, 30), C(255, 255, 255) }
+	for k = 0, 6 do
+		ball(f, 0.7, (ar * CFrame.new(-3.3 + k * 1.1, 1.5 + math.sin(k / 6 * math.pi) * 0.6, 0)).Position, fl[k % 4 + 1], M.SmoothPlastic, nc)
+	end
+	box(f, V(0.25, 0.25, 9), cf * CFrame.new(2.4, 3.2, 9) * CFrame.Angles(math.rad(-38), 0, 0), C(150, 120, 80), M.Wood, nc) -- the punting pole
+end
+
+-- the drivable trajinera for the race
+function WB.buildTrajinera(cf, name)
+	local m = Instance.new("Model")
+	m.Name = "Trajinera"
+	local root = box(m, V(7, 2, 22), cf * CFrame.new(0, 0.2, 0), C(60, 70, 60), SMOOTH, {
+		Name = "Root", Transparency = 1, CustomPhysicalProperties = PhysicalProperties.new(0.5, 0, 0, 100, 1),
+	})
+	m.PrimaryPart = root
+	Lands.mxTrajinera(m, cf, math.random(1, 6), name or Lands.MX_BOAT_NAMES[math.random(#Lands.MX_BOAT_NAMES)])
+	Lands.mxCraftBits(m, cf, 10.4, 1.2)
+	return m
+end
+
+-- 🌺 XOCHIMILCO: a ring of canals round four flower-garden islands (chinampas) lined with tall ahuejote trees,
+-- moored trajineras, a mariachi boat and the race dock
+Lands.MX_CANALS = { { 650, -340, 1150, -300 }, { 650, -800, 1150, -760 }, { 650, -800, 690, -300 }, { 1110, -800, 1150, -300 }, { 690, -570, 1110, -530 }, { 880, -760, 920, -340 } }
+function Lands.mxXochimilco(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	for _, c in ipairs(Lands.MX_CANALS) do
+		waterRect(z, c[1], c[2], c[3], c[4])
+	end
+	local deco = folder("XochiDecor", f)
+	local flowers = { C(250, 150, 20), C(235, 50, 120), C(210, 30, 40), C(250, 220, 50), C(150, 70, 200), C(255, 255, 255) }
+	local islands = { { 690, -530, 880, -340 }, { 920, -530, 1110, -340 }, { 690, -760, 880, -570 }, { 920, -760, 1110, -570 } }
+	for ii, isl in ipairs(islands) do
+		local x1, z1, x2, z2 = isl[1], isl[2], isl[3], isl[4]
+		-- ahuejote trees: tall and narrow, planted along the edges to hold the island together
+		for x = x1 + 6, x2 - 6, 21 do
+			for _, zz in ipairs({ z1 + 5, z2 - 5 }) do
+				local p = P(x, 0, zz)
+				vcyl(deco, 10, 1, p + V(0, 5, 0), C(100, 85, 65), M.Wood)
+				Lands.blob(deco, V(5.5, 24, 5.5), CFrame.new(p + V(0, 18, 0)), (x + zz) % 2 == 0 and C(70, 110, 55) or C(58, 98, 48), M.LeafyGrass, nc)
+			end
+		end
+		for zz = z1 + 26, z2 - 26, 21 do
+			for _, x in ipairs({ x1 + 5, x2 - 5 }) do
+				local p = P(x, 0, zz)
+				vcyl(deco, 10, 1, p + V(0, 5, 0), C(100, 85, 65), M.Wood)
+				Lands.blob(deco, V(5.5, 24, 5.5), CFrame.new(p + V(0, 18, 0)), C(64, 104, 50), M.LeafyGrass, nc)
+			end
+		end
+		-- rows of flowers, a dirt path and a greenhouse
+		local cx = (x1 + x2) / 2
+		for r = 0, 5 do
+			local zz = z1 + 30 + r * 20
+			for _, sx in ipairs({ -1, 1 }) do
+				box(deco, V(60, 0.8, 5), CFrame.new(P(cx + sx * 40, LIFT + 0.2, zz)), flowers[(r + ii + (sx > 0 and 2 or 0)) % #flowers + 1], M.Grass)
+			end
+		end
+		box(deco, V(8, 0.4, z2 - z1 - 20), CFrame.new(P(cx, LIFT, (z1 + z2) / 2)), C(130, 100, 70), M.Ground, nc)
+		local gh = P(cx, 0, z1 + 14)
+		box(deco, V(20, 8, 10), CFrame.new(gh + V(0, 4, 0)), C(220, 235, 230), M.Glass, { Transparency = 0.5 })
+		box(deco, V(20.4, 0.4, 10.4), CFrame.new(gh + V(0, 8.2, 0)), C(240, 240, 240), M.Metal, nc)
+		if ii == 1 or ii == 4 then
+			addPerson({ zone = z.id, path = { P(cx, 0.4, z1 + 24), P(cx, 0.4, z2 - 12) }, minY = o.Y - 20 })
+		end
+	end
+	deco:SetAttribute("NearCenter", P(900, 0, -550))
+	deco:SetAttribute("NearRadius", 750)
+	CollectionService:AddTag(deco, "NearOnly")
+	-- moored trajineras in the middle canal, and the mariachi boat
+	local boats = folder("Trajineras", f)
+	for i, q in ipairs({ { 892, -720 }, { 908, -690 }, { 892, -650 }, { 908, -470 }, { 892, -430 }, { 908, -390 } }) do
+		Lands.mxTrajinera(boats, CFrame.lookAt(P(q[1], 0, q[2]), P(q[1], 0, q[2] - 10)), i, Lands.MX_BOAT_NAMES[i])
+	end
+	local mb = CFrame.lookAt(P(900, 0, -610), P(900, 0, -620))
+	Lands.mxTrajinera(boats, mb, 3, "Mariachi")
+	for i, inst in ipairs({ "guitar", "trumpet", "guitarron" }) do
+		Lands.mxMariachi(boats, mb * CFrame.new(-1.6 + (i - 1) * 1.6, 1, -6 + (i % 2) * 0.6) * CFrame.Angles(0, math.rad(180), 0), inst)
+	end
+	-- the embarcadero (dock) on the west bank with the race office
+	local dk = P(636, 0, -560)
+	box(f, V(28, 1, 44), CFrame.new(dk + V(0, 0.5, 0)), C(130, 95, 60), M.WoodPlanks)
+	for _, zz in ipairs({ -20, -8, 8, 20 }) do
+		local p = dk + V(13, 0, zz)
+		vcyl(f, 9, 0.8, p + V(0, 4.5, 0), C(240, 240, 235), M.Wood, nc)
+	end
+	for k, zz in ipairs({ -22, 22 }) do
+		local p = dk + V(-4, 0, zz)
+		box(f, V(1.2, 12, 1.2), CFrame.new(p + V(-6, 6, 0)), Lands.MX_BOAT_COLS[k][1], M.Wood)
+		box(f, V(1.2, 12, 1.2), CFrame.new(p + V(6, 6, 0)), Lands.MX_BOAT_COLS[k][1], M.Wood)
+		local ab, lab = sign(f, "🌺 XOCHIMILCO · Embarcadero", CFrame.lookAt(p + V(0, 11, 0), p + V(0, 11, zz * 2)), V(13.2, 2.2, 0.4), Lands.MX_BOAT_COLS[k][2], C(255, 255, 255))
+		ab.CanCollide = false
+		if lab then
+			lab.Font = Enum.Font.FredokaOne
+		end
+	end
+	Lands.mxPicado(f, dk + V(-10, 9, -22), dk + V(-10, 9, 22), 1.6)
+	local hut = dk + V(-6, 1, 0)
+	box(f, V(8, 7, 10), CFrame.new(hut + V(0, 3.5, 0)), C(250, 200, 60), M.Plaster)
+	box(f, V(9, 0.6, 11), CFrame.new(hut + V(0, 7.3, 0)), C(220, 40, 60), M.Wood)
+	local rb = box(f, V(1.4, 3, 4), CFrame.new(hut + V(4.7, 1.5, 0)), C(220, 40, 60), M.Wood)
+	prompt(rb, "Trajinera race 🚣", "10 checkpoints round the canals", "mxRace", nil)
+	WB.label(rb, "🚣 TRAJINERA RACE · beat 70s for gold!", 4, C(255, 230, 160), 16, 2)
+	snackStand(f, dk + V(-24, 0, 14), dk + V(0, 0, 14), "mexico")
+	addPerson({ zone = z.id, path = { dk + V(-8, 1.4, -18), dk + V(-8, 1.4, 18) }, minY = o.Y - 20 })
+	WB.mxRace = {
+		zone = z.id, kiosk = rb.Position,
+		spawn = CFrame.lookAt(P(670, 0, -560), P(670, 0, -600)),
+		cps = {
+			P(670, 0, -420), P(730, 0, -320), P(900, 0, -320), P(1070, 0, -320), P(1130, 0, -440),
+			P(1130, 0, -660), P(1070, 0, -780), P(880, 0, -780), P(730, 0, -780), P(670, 0, -650),
+		},
+	}
+	WB.mx = WB.mx or {}
+	WB.mx.xochi = CFrame.lookAt(dk + V(-8, 3, 0), dk + V(20, 3, 0))
+end
+
+-- a stepped pyramid: tiers of sloping wall (talud) and upright panel (tablero), with a staircase up one face (dir = outwards)
+function Lands.mxPyramid(f, c, sizes, hs, col, dir, sw)
+	local nc = { CanCollide = false, CanQuery = false }
+	local dark = col:Lerp(C(0, 0, 0), 0.16)
+	local y = 0
+	for i, s in ipairs(sizes) do
+		local h = hs[i]
+		box(f, V(s, h * 0.45, s), CFrame.new(c + V(0, y + h * 0.225, 0)), dark, M.Cobblestone)
+		box(f, V(s - 3, h * 0.55 + 0.02, s - 3), CFrame.new(c + V(0, y + h * 0.725, 0)), col, M.Cobblestone)
+		y += h
+	end
+	local T, st = y, sizes[#sizes] / 2
+	local run = T * 1.15
+	dir = V(dir.X, 0, dir.Z).Unit
+	local right = V(-dir.Z, 0, dir.X)
+	local mid = c + dir * (st + run / 2) + V(0, T / 2, 0)
+	wedge(f, V(sw, T, run), CFrame.lookAt(mid, mid + dir), C(170, 158, 140), M.Cobblestone)
+	for _, sx in ipairs({ -1, 1 }) do
+		local pm = mid + right * sx * (sw / 2 + 0.7) + V(0, 0.5, 0)
+		wedge(f, V(1.4, T, run), CFrame.lookAt(pm, pm + dir), dark, M.Cobblestone)
+	end
+	local n = math.floor(T / 1.4)
+	for k = 1, n - 1 do
+		local p = c + dir * (st + run * (1 - k / n)) + V(0, T * k / n, 0)
+		box(f, V(sw, 0.2, 0.5), CFrame.lookAt(p, p + dir), dark, M.Cobblestone, nc)
+	end
+	box(f, V(sizes[#sizes] - 4, 0.6, sizes[#sizes] - 4), CFrame.new(c + V(0, T + 0.3, 0)), C(160, 148, 130), M.Cobblestone)
+	return T
+end
+
+-- an agave: a rosette of stiff blue-green leaves
+function Lands.mxAgave(f, p, s)
+	local nc = { CanCollide = false, CanQuery = false }
+	for k = 0, 7 do
+		local a = k / 8 * math.pi * 2 + s
+		local out = V(math.cos(a), 0, math.sin(a))
+		local tilt = k % 2 == 0 and 40 or 25
+		box(f, V(0.7 * s, 0.2, 3.4 * s), CFrame.lookAt(p, p + out) * CFrame.Angles(math.rad(tilt), 0, 0) * CFrame.new(0, 0, -1.6 * s), C(110, 150, 130), M.Grass, nc)
+	end
+	box(f, V(0.6 * s, 2.4 * s, 0.6 * s), CFrame.new(p + V(0, 1.2 * s, 0)), C(100, 140, 115), M.Grass, nc)
+end
+
+-- a prickly-pear cactus (nopal): flat oval pads growing out of each other
+function Lands.mxNopal(f, p, s)
+	local g = C(80, 140, 70)
+	Lands.blob(f, V(2.2, 3, 0.5) * s, CFrame.new(p + V(0, 1.5 * s, 0)), g, M.Grass)
+	Lands.blob(f, V(1.8, 2.4, 0.45) * s, CFrame.new(p + V(1.2 * s, 3.6 * s, 0)) * CFrame.Angles(0, 0.6, math.rad(-25)), g, M.Grass, { CanCollide = false })
+	Lands.blob(f, V(1.8, 2.4, 0.45) * s, CFrame.new(p + V(-1.1 * s, 3.5 * s, 0.2)) * CFrame.Angles(0, -0.5, math.rad(25)), g, M.Grass, { CanCollide = false })
+	ball(f, 0.5 * s, p + V(1.6 * s, 4.9 * s, 0), C(220, 40, 90), M.SmoothPlastic, { CanCollide = false }) -- a red fruit (tuna)
+end
+
+-- an organ-pipe cactus: tall ribbed columns
+function Lands.mxCactus(f, p, s)
+	local g = C(70, 120, 70)
+	for k = 0, 3 do
+		local a = k * 1.7
+		local h = (9 + (k % 3) * 3) * s
+		vcyl(f, h, 1.4 * s, p + V(math.cos(a) * 1.1 * s, h / 2, math.sin(a) * 1.1 * s), g, M.Grass)
+		ball(f, 1.4 * s, p + V(math.cos(a) * 1.1 * s, h, math.sin(a) * 1.1 * s), g, M.Grass, { CanCollide = false })
+	end
+end
+
+-- 🎈 a hot-air balloon (pos = the bottom of the basket): a striped envelope, ropes, a burner and a wicker basket
+function Lands.mxBalloon(f, pos, c1, c2, s)
+	s = s or 1
+	local nc = { CanCollide = false, CanQuery = false }
+	box(f, V(4.5, 3.5, 4.5) * s, CFrame.new(pos + V(0, 1.75 * s, 0)), C(150, 110, 60), M.WoodPlanks)
+	box(f, V(4.8, 0.4, 4.8) * s, CFrame.new(pos + V(0, 3.6 * s, 0)), C(110, 70, 40), M.Fabric, nc)
+	for _, q in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
+		local a = pos + V(q[1] * 2.2, 3.6, q[2] * 2.2) * s
+		local b = pos + V(q[1] * 2.6, 9.4, q[2] * 2.6) * s
+		box(f, V(0.12, 0.12, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), C(60, 50, 40), M.Fabric, nc)
+	end
+	box(f, V(1.4, 1.2, 1.4) * s, CFrame.new(pos + V(0, 7, 0) * s), C(90, 90, 95), M.Metal, nc)
+	for k = 0, 4 do
+		local d = (5 + k * 4.4) * s
+		vcyl(f, 2.7 * s, d, pos + V(0, 9.4 + k * 2.6, 0) * s, k % 2 == 0 and c1 or c2, M.Fabric, nc)
+	end
+	Lands.blob(f, V(26, 26, 26) * s, CFrame.new(pos + V(0, 26, 0) * s), c1, M.Fabric, nc)
+	Lands.blob(f, V(26.3, 26.3, 7) * s, CFrame.new(pos + V(0, 26, 0) * s), c2, M.Fabric, nc)
+	Lands.blob(f, V(7, 26.3, 26.3) * s, CFrame.new(pos + V(0, 26, 0) * s), c2, M.Fabric, nc)
+	vcyl(f, 0.6 * s, 6 * s, pos + V(0, 39, 0) * s, c2, M.Fabric, nc)
+end
+
+-- 🔺 TEOTIHUACAN, the City of the Gods: the Avenue of the Dead, the Pyramids of the Sun and the Moon,
+-- the Feathered Serpent temple, agaves and cacti, and hot-air balloons floating over it all at sunrise
+function Lands.mxTeotihuacan(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	fillRect(z, -790, -1345, -470, -720, M.Ground)
+	local AX = -700
+	box(f, V(36, 0.4, 435), CFrame.new(P(AX, LIFT, -1007.5)), C(150, 134, 114), M.Cobblestone)
+	local stone = C(140, 128, 112)
+	-- the platforms lining the avenue
+	for zz = -840, -1180, -56 do
+		for _, sx in ipairs({ -1, 1 }) do
+			if not (sx > 0 and zz < -980 and zz > -1140) then
+				local p = P(AX + sx * 31, 0, zz)
+				box(f, V(20, 3, 24), CFrame.new(p + V(0, 1.5, 0)), stone:Lerp(C(0, 0, 0), 0.12), M.Cobblestone)
+				box(f, V(17, 3, 21), CFrame.new(p + V(0, 4.5, 0)), stone, M.Cobblestone)
+				local sp = p + V(-sx * 12.5, 3, 0)
+				wedge(f, V(6, 6, 5), CFrame.lookAt(sp, sp + V(-sx, 0, 0)), C(160, 148, 130), M.Cobblestone)
+			end
+		end
+	end
+	-- the Pyramid of the Sun (east of the avenue, stairs facing west)
+	local sun = P(-590, 0, -1060)
+	local ST = Lands.mxPyramid(f, sun, { 120, 100, 80, 62, 46 }, { 14, 12, 10, 9, 7 }, stone, V(-1, 0, 0), 14)
+	-- the Pyramid of the Moon (at the north end, stairs facing down the avenue)
+	local moon = P(AX, 0, -1290)
+	local MT = Lands.mxPyramid(f, moon, { 80, 64, 50, 38 }, { 12, 10, 8, 6 }, stone, V(0, 0, 1), 12)
+	box(f, V(70, 0.4, 40), CFrame.new(P(AX, LIFT + 0.02, -1205)), C(156, 140, 120), M.Cobblestone) -- the Plaza of the Moon
+	vcyl(f, 2, 10, P(AX, 1, -1205), stone, M.Cobblestone) -- the altar in the middle
+	-- the Citadel and the Temple of the Feathered Serpent (at the south end)
+	local cit = P(-600, 0, -800)
+	for _, q in ipairs({ { 0, -64, 140, 12 }, { 0, 64, 140, 12 }, { -64, 0, 12, 116 }, { 64, 0, 12, 116 } }) do
+		box(f, V(q[3], 6, q[4]), CFrame.new(cit + V(q[1], 3, q[2])), stone, M.Cobblestone)
+	end
+	for _, zz in ipairs({ -36, 0, 36 }) do
+		box(f, V(10, 4, 10), CFrame.new(cit + V(-64, 8, zz)), stone:Lerp(C(255, 255, 255), 0.06), M.Cobblestone)
+	end
+	local sp = cit + V(-73, 3, 0)
+	wedge(f, V(14, 6, 6), CFrame.lookAt(sp, sp + V(-1, 0, 0)), C(160, 148, 130), M.Cobblestone)
+	local sp2 = cit + V(-55, 3, 0)
+	wedge(f, V(14, 6, 6), CFrame.lookAt(sp2, sp2 + V(1, 0, 0)), C(160, 148, 130), M.Cobblestone)
+	local fs = cit + V(20, 0, 0)
+	Lands.mxPyramid(f, fs, { 44, 38, 32, 26, 20, 14 }, { 3.5, 3.5, 3.5, 3.5, 3.5, 3.5 }, C(150, 138, 120), V(-1, 0, 0), 10)
+	for i = 1, 3 do
+		local hx = 22 - (i - 1) * 3
+		for _, sz in ipairs({ -1, 1 }) do
+			Lands.mxSerpent(f, CFrame.lookAt(fs + V(-hx - 1.2, (i - 0.5) * 3.5, sz * 12), fs + V(-hx - 20, (i - 0.5) * 3.5, sz * 12)), 0.75, C(165, 150, 125))
+		end
+	end
+	for _, sz in ipairs({ -1, 1 }) do
+		Lands.mxSerpent(f, CFrame.lookAt(fs + V(-32, 1.4, sz * 7.4), fs + V(-52, 1.4, sz * 7.4)), 0.9, C(165, 150, 125))
+	end
+	-- the entrance
+	local en = P(AX, 0, -760)
+	local es = sign(f, "🔺 TEOTIHUACAN · City of the Gods", CFrame.lookAt(en + V(0, 9, 0), en + V(0, 9, 30)), V(26, 3, 0.5), C(90, 60, 40), C(255, 225, 160))
+	es.CanCollide = true
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(2, 10.5, 2), CFrame.new(en + V(sx * 14, 5.25, 0)), C(120, 90, 60), M.Wood)
+	end
+	snackStand(f, en + V(-30, 0, 14), en + V(-30, 0, 34), "mexico")
+	-- desert plants all round (only drawn when you're nearby)
+	local deco = folder("TeoDecor", f)
+	local keep = {
+		{ -745, -1340, -655, -730 }, { -676, -1126, -524, -994 }, { -750, -1340, -650, -1180 },
+		{ -680, -880, -520, -720 }, { -1060, -1060, -880, -940 }, { -740, -1230, -660, -1180 },
+	}
+	local function free(x, zz)
+		for _, r in ipairs(keep) do
+			if x > r[1] - 6 and x < r[3] + 6 and zz > r[2] - 6 and zz < r[4] + 6 then
+				return false
+			end
+		end
+		return true
+	end
+	local rr = Random.new(5150)
+	local placed = 0
+	for _ = 1, 400 do
+		if placed >= 130 then
+			break
+		end
+		local x, zz = rr:NextNumber(-1100, -320), rr:NextNumber(-1350, -720)
+		if free(x, zz) then
+			placed += 1
+			local p = P(x, 0, zz)
+			local kind = placed % 6
+			if kind <= 2 then
+				Lands.mxAgave(deco, p, rr:NextNumber(0.8, 1.4))
+			elseif kind <= 4 then
+				Lands.mxNopal(deco, p, rr:NextNumber(0.8, 1.3))
+			else
+				Lands.mxCactus(deco, p, rr:NextNumber(0.8, 1.2))
+			end
+		end
+	end
+	deco:SetAttribute("NearCenter", P(-710, 0, -1030))
+	deco:SetAttribute("NearRadius", 800)
+	CollectionService:AddTag(deco, "NearOnly")
+	-- balloons floating over the pyramids
+	local bal = folder("Balloons", f)
+	for _, q in ipairs({
+		{ -850, 110, -900, C(230, 50, 60), C(250, 200, 40) }, { -620, 150, -1180, C(40, 120, 210), C(255, 255, 255) },
+		{ -760, 180, -840, C(250, 140, 30), C(140, 50, 170) }, { -500, 130, -950, C(40, 160, 90), C(250, 220, 60) },
+		{ -980, 90, -1180, C(220, 40, 120), C(60, 180, 220) }, { -680, 210, -1080, C(250, 210, 40), C(220, 60, 40) },
+		{ -430, 170, -1240, C(150, 60, 190), C(250, 150, 40) },
+	}) do
+		Lands.mxBalloon(bal, P(q[1], q[2], q[3]), q[4], q[5], 1)
+	end
+	-- the balloon launch field, with one balloon being filled and a basket waiting
+	local bf = P(-960, 0, -1000)
+	box(f, V(90, 0.4, 70), CFrame.new(bf + V(0, LIFT, 0)), C(120, 140, 70), M.Grass)
+	Lands.mxBalloon(f, bf + V(-24, 0.4, -16), C(230, 60, 60), C(250, 220, 60), 1)
+	Lands.blob(f, V(10, 10, 40), CFrame.new(bf + V(24, 2, -20)) * CFrame.Angles(0, 0.3, 0), C(40, 120, 210), M.Fabric) -- a balloon being filled with air
+	Lands.blob(f, V(10.4, 10.4, 10), CFrame.new(bf + V(26, 2.5, -14)) * CFrame.Angles(0, 0.3, 0), C(255, 255, 255), M.Fabric, nc)
+	box(f, V(4.5, 3.5, 4.5), CFrame.new(bf + V(16, 2.1, -32)), C(150, 110, 60), M.WoodPlanks)
+	local kb = box(f, V(4, 3, 1.4), CFrame.new(bf + V(0, 1.9, 18)), C(250, 200, 60), M.Wood)
+	prompt(kb, "Hot-air balloon ride 🎈", "Float over the pyramids", "bjRide", "balloon")
+	WB.label(kb, "🎈 HOT-AIR BALLOON RIDES", 4, C(255, 230, 160), 14, 2)
+	addPerson({ zone = z.id, cf = CFrame.lookAt(bf + V(4, 0.6, 22), bf + V(4, 0.6, 40)), wave = true })
+	addPerson({ zone = z.id, path = { en + V(-6, 0.6, -10), P(AX - 6, 0.6, -1180) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { P(AX + 6, 0.6, -1170), P(AX + 6, 0.6, -790) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(sun + V(4, ST + 0.6, 6), sun + V(-40, ST, 20)) })
+	local wp = {}
+	for _, q in ipairs({
+		{ -960, 0.6, -1000 }, { -948, 28, -1010 }, { -900, 80, -1030 }, { -780, 120, -1060 }, { -640, 140, -1075 },
+		{ -580, 150, -1150 }, { -640, 160, -1255 }, { -760, 150, -1285 }, { -870, 120, -1210 }, { -940, 70, -1110 },
+		{ -968, 25, -1040 }, { -962, 0.6, -1012 },
+	}) do
+		table.insert(wp, P(q[1], q[2], q[3]))
+	end
+	local pts = Lands.smoothPath(wp, 2, 4)
+	WB.bjRides = WB.bjRides or {}
+	WB.bjRides.balloon = {
+		zone = z.id, kind = "balloon", name = "Balloon over Teotihuacan", pts = pts, arrive = CFrame.lookAt(bf + V(0, 3, 26), bf + V(0, 3, 50)), xp = 50,
+		msg = "🎈 What a flight over the City of the Gods!", post = "Floated over the pyramids of Teotihuacan in a hot-air balloon 🎈🔺🇲🇽",
+		tips = Lands.tipsAlong(pts, {
+			{ P(-760, 0, -1060), "🛣️ Below: the Avenue of the Dead — over 2 km long!" },
+			{ P(-600, 0, -1070), "☀️ The Pyramid of the Sun: one of the biggest pyramids in the world, built nearly 2,000 years ago" },
+			{ P(-660, 0, -1255), "🌙 The Pyramid of the Moon, at the end of the avenue" },
+			{ P(-880, 0, -1200), "🌵 Agaves and prickly pears — the red fruit of the cactus is called a 'tuna'!" },
+		}, "🎈 Whoooosh goes the burner! Q / E (L1 / R1) to change speed"),
+	}
+	WB.mx = WB.mx or {}
+	WB.mx.sunTop = CFrame.lookAt(sun + V(0, ST + 3.6, 0), moon + V(0, MT, 0))
+	WB.mx.teo = CFrame.lookAt(en + V(0, 3, 12), en + V(0, 3, -20))
+end
+
+function Lands.buildMexico(z)
+	baseZone(z, M.Grass)
+	local f = z.folder
+	cityGrid(z, {
+		style = "mexico",
+		reserved = {
+			R(-98, -98, -12, -12), R(-98, -208, -12, -122), R(12, -98, 98, -12),
+			R(-208, -98, -122, -12), R(-208, -208, -122, -122), R(12, -208, 98, -122),
+		},
+	})
+	for _, b in ipairs({
+		{ "mxZocalo", "Zocalo" }, { "mxCathedral", "Cathedral" }, { "mxPalace", "NationalPalace" }, { "mxBellasArtes", "BellasArtes" },
+		{ "mxAngel", "AngelOfIndependence" }, { "mxTemplo", "TemploMayor" }, { "mxChapultepec", "Chapultepec" },
+		{ "mxXochimilco", "Xochimilco" }, { "mxTeotihuacan", "Teotihuacan" },
+	}) do
+		local bf = folder(b[2], f)
+		local okB, errB = pcall(Lands[b[1]], z, bf)
+		if not okB then
+			warn("[WorldBuilder] " .. b[1] .. " failed: " .. tostring(errB))
+		end
+		task.wait()
+	end
+end
+
 function Lands.buildChina(z)
 	baseZone(z, M.Grass)
 	local o, f = z.origin, z.folder
@@ -31873,7 +33113,7 @@ function WB.build(catalog)
 		home = buildHome, spain = buildSpain, usa = buildUSA, japan = buildJapan,
 		france = buildFrance, dubai = buildDubai, brazil = buildBrazil, space = buildMoon,
 		london = buildLondon, egypt = buildEgypt, india = buildIndia, madrid = buildMadrid,
-		saudi = buildSaudi, china = Lands.buildChina, australia = Lands.buildAustralia, singapore = Lands.buildSingapore, thailand = Lands.buildThailand, kenya = Lands.buildKenya,
+		saudi = buildSaudi, china = Lands.buildChina, australia = Lands.buildAustralia, singapore = Lands.buildSingapore, thailand = Lands.buildThailand, kenya = Lands.buildKenya, mexico = Lands.buildMexico,
 	}
 	for _, z in ipairs(WB.ZONE_LIST) do
 		local ok, err = pcall(builders[z.id], z, catalog)
@@ -32120,6 +33360,13 @@ function WB.build(catalog)
 			{ "🍜 Chinatown hawker centre", V(-275, 0, -30), "Chicken rice, laksa and kaya toast" },
 			{ "🌙 Night Zoo", V(-700, 0, -640), "Tigers, elephants and lions — by night, on a tram" },
 		},
+		mexico = {
+			{ "🇲🇽 The Zócalo", V(-55, 0, -12), "The giant flag, the mariachis and the Cathedral" },
+			{ "🎭 Palacio de Bellas Artes", V(-118, 0, -55), "The marble palace with the golden dome" },
+			{ "🏰 Chapultepec", V(-820, 0, -62), "The castle on the hill (take the lift) and the swan boats" },
+			{ "🌺 Xochimilco", V(615, 0, -560), "Colourful trajinera boats and the canal race" },
+			{ "🔺 Teotihuacan", V(-700, 0, -745), "The Pyramids of the Sun and the Moon, and balloon rides" },
+		},
 		kenya = {
 			{ "🦒 National Park gate", V(0, 0, -585), "Safari jeeps, guided safaris and the photo passport" },
 			{ "🥬 Giraffe feeding", V(-138, 0, -614), "Feed the giraffes from a high platform" },
@@ -32224,6 +33471,17 @@ function WB.build(catalog)
 		}) do
 			if WB.sg[e[1]] then
 				table.insert(WB.zones.singapore.taxi, { name = e[2], cf = WB.sg[e[1]], desc = e[3] })
+			end
+		end
+	end
+	if WB.mx and WB.zones.mexico and WB.zones.mexico.taxi then
+		for _, e in ipairs({
+			{ "castle", "🏰 Chapultepec Castle", "The terrace, high above the city" },
+			{ "sunTop", "☀️ Top of the Pyramid of the Sun", "The view down the Avenue of the Dead" },
+			{ "angel", "🪽 Angel of Independence", "The golden angel on her column" },
+		}) do
+			if WB.mx[e[1]] then
+				table.insert(WB.zones.mexico.taxi, { name = e[2], cf = WB.mx[e[1]], desc = e[3] })
 			end
 		end
 	end
@@ -33761,7 +35019,7 @@ local function attachBeam()
 	end
 end
 
-local function makeMarker(pos, house, item)
+local function makeMarker(pos, house, item, tag)
 	clearMarker()
 	marker = Instance.new("Part")
 	marker.Name = "DeliveryMarker"
@@ -33803,7 +35061,7 @@ local function makeMarker(pos, house, item)
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
 	t.BackgroundTransparency = 1
-	t.Text = "🏠 " .. tostring(house) .. " · " .. tostring(item)
+	t.Text = tag and tostring(tag) or ("🏠 " .. tostring(house) .. " · " .. tostring(item))
 	t.TextScaled = true
 	t.Font = FONT
 	t.TextColor3 = C(255, 240, 190)
@@ -33826,7 +35084,10 @@ function BK.deliver(info)
 		active = false
 		clearMarker()
 		card.Visible = true
-		if info.ok then
+		if info.doneTitle then
+			title.Text = tostring(info.doneTitle)
+			sub.Text = tostring(info.doneSub or "")
+		elseif info.ok then
 			title.Text = "🏆 All deliveries done! +$" .. tostring(info.cash or 0)
 			sub.Text = "⏱️ " .. tostring(info.secs or 0) .. " seconds — can you beat it?"
 		else
@@ -33843,9 +35104,9 @@ function BK.deliver(info)
 	active = true
 	endsAt = os.clock() + (tonumber(info.timeLeft) or 300)
 	card.Visible = true
-	title.Text = "📦 " .. tostring(info.i) .. "/" .. tostring(info.n) .. " · Take " .. tostring(info.item) .. " to house " .. tostring(info.house)
+	title.Text = info.title and tostring(info.title) or "📦 " .. tostring(info.i) .. "/" .. tostring(info.n) .. " · Take " .. tostring(info.item) .. " to house " .. tostring(info.house)
 	if typeof(info.stop) == "Vector3" then
-		makeMarker(info.stop, info.house, info.item)
+		makeMarker(info.stop, info.house, info.item, info.tag)
 	end
 end
 
@@ -35039,6 +36300,41 @@ local function makeJeep(parent)
 	return m
 end
 
+-- a hot-air balloon: the basket floor at y 0, a striped envelope above, a burner with a flickering flame
+local function makeBalloon(parent)
+	local m = Instance.new("Model")
+	m.Name = "Balloon"
+	local c1, c2 = C(230, 50, 60), C(250, 200, 40)
+	local wicker = C(150, 110, 60)
+	part(m, V(5, 0.3, 5), CFrame.new(0, 0.15, 0), C(110, 80, 50), Enum.Material.WoodPlanks)
+	for _, sx in ipairs({ -1, 1 }) do
+		part(m, V(5, 3.4, 0.3), CFrame.new(0, 1.7, sx * 2.5), wicker, Enum.Material.WoodPlanks)
+		part(m, V(0.3, 3.4, 5), CFrame.new(sx * 2.5, 1.7, 0), wicker, Enum.Material.WoodPlanks)
+		part(m, V(5.4, 0.4, 0.5), CFrame.new(0, 3.5, sx * 2.5), C(110, 70, 40), Enum.Material.Fabric)
+		part(m, V(0.5, 0.4, 5.4), CFrame.new(sx * 2.5, 3.5, 0), C(110, 70, 40), Enum.Material.Fabric)
+	end
+	for _, q in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
+		local a, b = V(q[1] * 2.4, 3.6, q[2] * 2.4), V(q[1] * 2.6, 9.4, q[2] * 2.6)
+		part(m, V(0.12, 0.12, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), C(60, 50, 40), Enum.Material.Fabric)
+	end
+	part(m, V(1.4, 1.2, 1.4), CFrame.new(0, 7.2, 0), C(90, 90, 95), Enum.Material.Metal)
+	local flame = part(m, V(0.9, 2, 0.9), CFrame.new(0, 8.8, 0), C(255, 150, 40), Enum.Material.Neon, 0.2)
+	flame.Name = "Flame"
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness = C(255, 170, 80), 16, 1.6
+	light.Parent = flame
+	for k = 0, 4 do
+		local d = 5 + k * 4.4
+		local b = part(m, V(2.7, d, d), CFrame.new(0, 9.4 + k * 2.6, 0) * CFrame.Angles(0, 0, math.rad(90)), k % 2 == 0 and c1 or c2, Enum.Material.Fabric)
+		b.Shape = Enum.PartType.Cylinder
+	end
+	blob(m, V(26, 26, 26), CFrame.new(0, 26, 0), c1, Enum.Material.Fabric)
+	blob(m, V(26.3, 26.3, 7), CFrame.new(0, 26, 0), c2, Enum.Material.Fabric)
+	blob(m, V(7, 26.3, 26.3), CFrame.new(0, 26, 0), c2, Enum.Material.Fabric)
+	m.Parent = parent
+	return m
+end
+
 -- a Flyer capsule: a glass tube along its own Z axis with a floor and a rail
 local function makeCapsule(parent)
 	local m = Instance.new("Model")
@@ -35092,7 +36388,8 @@ function BJ.ride(info)
 	local isJeep = kind == "jeep"
 	local isLand = isTram or isTuk or isJeep
 	local isCap = kind == "capsule"
-	local isBoat = not (sled or isLand or isCap)
+	local isBal = kind == "balloon"
+	local isBoat = not (sled or isLand or isCap or isBal)
 	local longtail = kind == "longtail"
 	local dragon = kind == "boat"
 	-- the path, measured
@@ -35129,6 +36426,8 @@ function BJ.ride(info)
 		cars = { makeTramCar(fx(), false), makeTramCar(fx(), false) }
 	elseif isCap then
 		veh = makeCapsule(fx())
+	elseif isBal then
+		veh = makeBalloon(fx())
 	elseif isTuk then
 		veh = makeTukTuk(fx())
 	elseif isJeep then
@@ -35141,10 +36440,11 @@ function BJ.ride(info)
 		veh = makeBumboat(fx())
 	end
 	oars = oars or {}
+	local flame = isBal and veh:FindFirstChild("Flame")
 	-- speed: the toboggan has 3 modes (brake / normal / fast), the boat 4 rowing speeds
-	local MODES = sled and { 0.45, 1, 1.5 } or isCap and { 0.5, 1, 2, 3 } or (isTuk or isJeep) and { 0.75, 1, 1.5, 2 } or { 0.5, 1, 1.6, 2.4 }
-	local BASE = isCap and 4 or isTram and 6 or isJeep and 22 or (isTuk or longtail) and 15 or (kind == "bumboat") and 7 or 6
-	local ICON = isCap and "🎡 Speed " or isTram and "🚋 Speed " or isTuk and "🛺 Speed " or isJeep and "🚙 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or "🛶 Speed "
+	local MODES = sled and { 0.45, 1, 1.5 } or (isCap or isBal) and { 0.5, 1, 2, 3 } or (isTuk or isJeep) and { 0.75, 1, 1.5, 2 } or { 0.5, 1, 1.6, 2.4 }
+	local BASE = isCap and 4 or isBal and 9 or isTram and 6 or isJeep and 22 or (isTuk or longtail) and 15 or (kind == "bumboat") and 7 or 6
+	local ICON = isCap and "🎡 Speed " or isBal and "🎈 Speed " or isTram and "🚋 Speed " or isTuk and "🛺 Speed " or isJeep and "🚙 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or "🛶 Speed "
 	local NAMES = sled and { "🐢 Brake", "🛷 Normal", "🚀 Fast" } or nil
 	local si = 2
 	local fr, lab, minus, plus = speedUI()
@@ -35178,6 +36478,9 @@ function BJ.ride(info)
 	if isCap then
 		-- you stand in the capsule to enjoy the view
 		SEAT = CFrame.new(0, -1.85 + (r15 and (hum.HipHeight + hrp.Size.Y / 2) or 3), -2.5)
+	elseif isBal then
+		-- you stand in the basket, holding the rim
+		SEAT = CFrame.new(0, 0.3 + (r15 and (hum.HipHeight + hrp.Size.Y / 2) or 3), 0.9)
 	else
 		hum.Sit = true
 		SEAT = sled and CFrame.new(0, 0.5 + seatUp, 0.4) or isTram and CFrame.new(0, 2 + seatUp, 0.3)
@@ -35238,6 +36541,13 @@ function BJ.ride(info)
 		local cf
 		if sled then
 			cf = CFrame.lookAt(p, p + d) * CFrame.Angles(0, 0, roll)
+		elseif isBal then
+			-- the balloon drifts, turning slowly, while the burner flickers
+			cf = CFrame.new(p) * CFrame.Angles(0, t * 0.05, 0) * CFrame.new(0, math.sin(t * 0.7) * 0.12, 0)
+			if flame then
+				flame.Transparency = 0.1 + math.random() * 0.4
+				flame.Size = V(0.9, 1.4 + math.random() * 1.4, 0.9)
+			end
 		elseif isCap then
 			-- the capsule always hangs level and looks out across the bay
 			local look = FACE or V(0, 0, 1)
@@ -35707,13 +37017,13 @@ local hidden = {}
 -- every city is far apart, but you could still see the tall towers of the others across the sea: only show the one you're in
 local ZONE_IDS = {
 	home = true, spain = true, usa = true, japan = true, france = true, dubai = true, brazil = true,
-	london = true, egypt = true, india = true, madrid = true, saudi = true, space = true, china = true, australia = true, singapore = true, thailand = true, kenya = true,
+	london = true, egypt = true, india = true, madrid = true, saudi = true, space = true, china = true, australia = true, singapore = true, thailand = true, kenya = true, mexico = true,
 }
 -- where each city is (the Moon is far away up in the sky and is never "flown into")
 local ZONE_AT = {
 	home = { 0, 0 }, spain = { 3000, 0 }, usa = { -3000, 0 }, japan = { 0, 3000 }, france = { 0, -3000 }, dubai = { 3000, 3000 },
 	brazil = { -3000, 3000 }, london = { 3000, -3000 }, egypt = { -3000, -3000 }, india = { 6000, 0 }, madrid = { 6000, 3000 },
-	saudi = { 6000, -3000 }, china = { -6000, 0 }, australia = { -6000, 3000 }, singapore = { -6000, -3000 }, thailand = { 0, 6000 }, kenya = { 3000, 6000 },
+	saudi = { 6000, -3000 }, china = { -6000, 0 }, australia = { -6000, 3000 }, singapore = { -6000, -3000 }, thailand = { 0, 6000 }, kenya = { 3000, 6000 }, mexico = { -3000, 6000 },
 }
 local viewZoneId = nil
 local lastZoneSeen, zoneChangedAt = nil, 0
@@ -38664,6 +39974,7 @@ local SKY = {
 	china = { clock = 10.5, density = 0.36, haze = 1.9, color = RGB(226, 220, 204), decay = RGB(170, 150, 118), tint = RGB(255, 246, 232), sat = 0.1, cover = 0.4 },
 	australia = { clock = 13, density = 0.18, haze = 0.4, color = RGB(186, 212, 240), decay = RGB(90, 130, 180), tint = RGB(250, 252, 255), sat = 0.25, cover = 0.2 },
 	-- Singapore: warm tropical evening — golden sky, the city lights and the Supertrees just coming on
+	mexico = { clock = 15.6, density = 0.24, haze = 1.1, color = RGB(225, 210, 190), decay = RGB(150, 120, 100), tint = RGB(255, 245, 232), sat = 0.2, cover = 0.35, ambient = RGB(118, 112, 108), bright = 2.7 },
 	kenya = { clock = 16.9, density = 0.22, haze = 0.9, color = RGB(240, 206, 160), decay = RGB(180, 120, 80), tint = RGB(255, 240, 220), sat = 0.22, cover = 0.3, ambient = RGB(120, 112, 104), bright = 2.8 },
 	thailand = { clock = 16.3, density = 0.26, haze = 1.1, color = RGB(236, 212, 178), decay = RGB(170, 125, 95), tint = RGB(255, 243, 226), sat = 0.2, cover = 0.4, ambient = RGB(122, 114, 108), bright = 2.7 },
 	singapore = { clock = 18.05, density = 0.3, haze = 1.5, color = RGB(242, 200, 170), decay = RGB(150, 100, 120), tint = RGB(255, 242, 230), sat = 0.18, cover = 0.35, ambient = RGB(128, 118, 132), bright = 2.6 },
@@ -38687,7 +39998,8 @@ local WATER = {
 	china = { RGB(170, 134, 66), 0.05, 0.12, 6, 0.25 }, australia = { RGB(15, 115, 165), 0.6, 0.2, 9, 0.3 },
 	singapore = { RGB(28, 112, 122), 0.5, 0.12, 7, 0.32 },
 	thailand = { RGB(118, 104, 66), 0.06, 0.1, 5, 0.3 },
-	kenya = { RGB(96, 92, 62), 0.08, 0.12, 4, 0.25 }, -- the muddy hippo pool -- the Chao Phraya and the canals: muddy green-brown -- Marina Bay: green-blue, calm
+	kenya = { RGB(96, 92, 62), 0.08, 0.12, 4, 0.25 }, -- the muddy hippo pool
+	mexico = { RGB(70, 98, 66), 0.1, 0.1, 3, 0.2 }, -- the green canals of Xochimilco and the Chapultepec lake -- the Chao Phraya and the canals: muddy green-brown -- Marina Bay: green-blue, calm
 	-- murky Amazon: dark tea-brown, gentle ripples, a little reflective
 	amazon = { RGB(104, 80, 46), 0.06, 0.1, 5, 0.45 }, -- café-au-lait, murky: you can't see the bottom
 }

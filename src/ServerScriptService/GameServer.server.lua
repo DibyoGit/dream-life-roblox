@@ -214,6 +214,11 @@ local CATALOG = {
 			{ name = "Laksa", emoji = "🍜", price = 10, shape = "bowl", color = Color3.fromRGB(230, 140, 60) },
 			{ name = "Kaya Toast", emoji = "🍞", price = 5, shape = "slice", color = Color3.fromRGB(220, 170, 90) },
 		},
+		mexico = {
+			{ name = "Tacos al Pastor", emoji = "🌮", price = 8, shape = "slice", color = Color3.fromRGB(220, 160, 80) },
+			{ name = "Elote", emoji = "🌽", price = 4, shape = "stick", color = Color3.fromRGB(245, 210, 80) },
+			{ name = "Churros con Chocolate", emoji = "🍫", price = 5, shape = "stick", color = Color3.fromRGB(200, 140, 70) },
+		},
 		kenya = {
 			{ name = "Nyama Choma", emoji = "🍖", price = 12, shape = "bowl", color = Color3.fromRGB(150, 80, 40) },
 			{ name = "Mandazi", emoji = "🍩", price = 4, shape = "round", color = Color3.fromRGB(220, 170, 90) },
@@ -358,7 +363,7 @@ local function defaults()
 		followers = 0, autographs = {}, collectorBonus = false, footballWins = 0, haircutsDone = 0,
 		pets = {}, pet = "", outfits = { "default" }, outfit = "default", accs = {}, accOn = {},
 		pilotFlights = 0, trainings = 0, penaltyWins = 0,
-		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
+		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
 		homeCity = "home", -- the city you start in when you join (pick it in 📱 Travel)
 		stamps = {}, badges = {}, daily = {}, -- 🛂 World Passport stamps / city badges, today's challenges
 	}
@@ -3729,6 +3734,108 @@ promptHandlers.bkDeliver = function(plr)
 			end
 		end
 	end)
+end
+
+-- 🇲🇽 Mexico City: the trajinera race round the Xochimilco canals, and the swan boats on the Chapultepec lake
+local MX_TIME = 180
+promptHandlers.mxRace = function(plr)
+	local s, d = Session[plr], Data[plr]
+	local X = WB.mxRace
+	local root, hum = getRoot(plr)
+	if not (X and root and hum and d) or s.zone ~= X.zone or s.tour or s.race or s.parasail or s.bkDel or s.bjRide then
+		return
+	end
+	if (root.Position - X.kiosk).Magnitude > 80 then
+		return
+	end
+	local model = WB.buildTrajinera(X.spawn)
+	launchCraft(plr, model, 34, "Punt 🚣")
+	local cps = X.cps
+	local del = { i = 1, t0 = os.clock() }
+	s.bkDel = del
+	local function tell(extra)
+		local cp = cps[del.i]
+		local info = { i = del.i, n = #cps, timeLeft = math.max(0, MX_TIME - (os.clock() - del.t0)) }
+		if cp then
+			local last = del.i == #cps
+			info.stop = cp
+			info.title = (last and "🏁 Race to the FINISH! " or "🚩 Checkpoint ") .. del.i .. "/" .. #cps
+				.. (del.i > 1 and string.format(" · %.1f s", os.clock() - del.t0) or "")
+			info.tag = last and "🏁 FINISH" or ("🚩 " .. del.i)
+		end
+		for k, v in pairs(extra or {}) do
+			info[k] = v
+		end
+		ClientRE:FireClient(plr, "bkDeliver", info)
+	end
+	notify(plr, "🚣 Trajinera race! Steer with W A S D (controller: triggers + left stick) through all 10 checkpoints. Gold under 70 s!", "good")
+	tell()
+	task.spawn(function()
+		local away = 0
+		while s.bkDel == del and Session[plr] == s do
+			task.wait(0.2)
+			local seat = model.Parent and model:FindFirstChild("DriverSeat")
+			local _, h = getRoot(plr)
+			if seat and h and seat.Occupant == h then
+				away = 0
+			else
+				away += 0.2
+			end
+			if not model.Parent or s.vehicle ~= model or s.zone ~= X.zone or away > 10 or os.clock() - del.t0 > MX_TIME then
+				s.bkDel = nil
+				tell({ done = true, ok = false, doneTitle = "🚣 Race over — " .. (del.i - 1) .. "/" .. #cps .. " checkpoints", doneSub = "Go back to the Xochimilco dock to race again" })
+				notify(plr, "🚣 Race over! Try again at the Xochimilco dock.", "bad")
+				break
+			end
+			local cp = cps[del.i]
+			local pos = model.PrimaryPart and model.PrimaryPart.Position
+			if cp and pos and Vector3.new(pos.X - cp.X, 0, pos.Z - cp.Z).Magnitude < 20 then
+				del.i += 1
+				if del.i > #cps then
+					s.bkDel = nil
+					local secs = math.floor((os.clock() - del.t0) * 10) / 10
+					local medal, cash = "🥉 Bronze", 80
+					if secs <= 70 then
+						medal, cash = "🥇 GOLD", 250
+					elseif secs <= 90 then
+						medal, cash = "🥈 Silver", 150
+					end
+					addCash(plr, cash)
+					local best = tonumber(d.xochiBest) or 0
+					local isBest = best <= 0 or secs < best
+					if isBest then
+						d.xochiBest = secs
+					end
+					tell({
+						done = true, ok = true, doneTitle = medal .. "! " .. string.format("%.1f", secs) .. " s · +$" .. cash,
+						doneSub = isBest and "⭐ New personal best!" or string.format("Your best: %.1f s", best),
+					})
+					notify(plr, "🏁 " .. medal .. " in the trajinera race: " .. string.format("%.1f", secs) .. " s! +$" .. cash, "good")
+					if not d.xochiRace then
+						d.xochiRace = true
+						addXP(plr, 80, "Trajinera race")
+						createPost(plr, "Raced a trajinera round the canals of Xochimilco 🚣🌺 " .. string.format("%.1f", secs) .. " s — " .. medal .. "!")
+					end
+					break
+				end
+				tell()
+			end
+		end
+	end)
+end
+
+promptHandlers.mxSwan = function(plr)
+	local s = Session[plr]
+	local W = WB.mxSwanSpot
+	local root, hum = getRoot(plr)
+	if not (W and root and hum) or s.zone ~= W.zone or s.tour or s.race or s.parasail or s.bkDel or s.bjRide then
+		return
+	end
+	if (root.Position - W.kiosk).Magnitude > 60 then
+		return
+	end
+	launchCraft(plr, WB.buildSwan(W.cf), 16, "Pedal 🦢")
+	notify(plr, "🦢 Pedal round the lake! W A S D (controller: triggers + left stick). Jump to get off.", "good")
 end
 
 -- 🦒 Nairobi: the self-drive safari jeep, feeding the giraffes, and the safari photo passport

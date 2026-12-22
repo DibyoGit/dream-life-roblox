@@ -81,7 +81,7 @@ local function attachBeam()
 	end
 end
 
-local function makeMarker(pos, house, item)
+local function makeMarker(pos, house, item, tag)
 	clearMarker()
 	marker = Instance.new("Part")
 	marker.Name = "DeliveryMarker"
@@ -123,7 +123,7 @@ local function makeMarker(pos, house, item)
 	local t = Instance.new("TextLabel")
 	t.Size = UDim2.fromScale(1, 1)
 	t.BackgroundTransparency = 1
-	t.Text = "🏠 " .. tostring(house) .. " · " .. tostring(item)
+	t.Text = tag and tostring(tag) or ("🏠 " .. tostring(house) .. " · " .. tostring(item))
 	t.TextScaled = true
 	t.Font = FONT
 	t.TextColor3 = C(255, 240, 190)
@@ -146,7 +146,10 @@ function BK.deliver(info)
 		active = false
 		clearMarker()
 		card.Visible = true
-		if info.ok then
+		if info.doneTitle then
+			title.Text = tostring(info.doneTitle)
+			sub.Text = tostring(info.doneSub or "")
+		elseif info.ok then
 			title.Text = "🏆 All deliveries done! +$" .. tostring(info.cash or 0)
 			sub.Text = "⏱️ " .. tostring(info.secs or 0) .. " seconds — can you beat it?"
 		else
@@ -163,9 +166,9 @@ function BK.deliver(info)
 	active = true
 	endsAt = os.clock() + (tonumber(info.timeLeft) or 300)
 	card.Visible = true
-	title.Text = "📦 " .. tostring(info.i) .. "/" .. tostring(info.n) .. " · Take " .. tostring(info.item) .. " to house " .. tostring(info.house)
+	title.Text = info.title and tostring(info.title) or "📦 " .. tostring(info.i) .. "/" .. tostring(info.n) .. " · Take " .. tostring(info.item) .. " to house " .. tostring(info.house)
 	if typeof(info.stop) == "Vector3" then
-		makeMarker(info.stop, info.house, info.item)
+		makeMarker(info.stop, info.house, info.item, info.tag)
 	end
 end
 

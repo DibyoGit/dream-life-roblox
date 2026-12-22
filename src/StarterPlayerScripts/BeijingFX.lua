@@ -375,6 +375,41 @@ local function makeJeep(parent)
 	return m
 end
 
+-- a hot-air balloon: the basket floor at y 0, a striped envelope above, a burner with a flickering flame
+local function makeBalloon(parent)
+	local m = Instance.new("Model")
+	m.Name = "Balloon"
+	local c1, c2 = C(230, 50, 60), C(250, 200, 40)
+	local wicker = C(150, 110, 60)
+	part(m, V(5, 0.3, 5), CFrame.new(0, 0.15, 0), C(110, 80, 50), Enum.Material.WoodPlanks)
+	for _, sx in ipairs({ -1, 1 }) do
+		part(m, V(5, 3.4, 0.3), CFrame.new(0, 1.7, sx * 2.5), wicker, Enum.Material.WoodPlanks)
+		part(m, V(0.3, 3.4, 5), CFrame.new(sx * 2.5, 1.7, 0), wicker, Enum.Material.WoodPlanks)
+		part(m, V(5.4, 0.4, 0.5), CFrame.new(0, 3.5, sx * 2.5), C(110, 70, 40), Enum.Material.Fabric)
+		part(m, V(0.5, 0.4, 5.4), CFrame.new(sx * 2.5, 3.5, 0), C(110, 70, 40), Enum.Material.Fabric)
+	end
+	for _, q in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
+		local a, b = V(q[1] * 2.4, 3.6, q[2] * 2.4), V(q[1] * 2.6, 9.4, q[2] * 2.6)
+		part(m, V(0.12, 0.12, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), C(60, 50, 40), Enum.Material.Fabric)
+	end
+	part(m, V(1.4, 1.2, 1.4), CFrame.new(0, 7.2, 0), C(90, 90, 95), Enum.Material.Metal)
+	local flame = part(m, V(0.9, 2, 0.9), CFrame.new(0, 8.8, 0), C(255, 150, 40), Enum.Material.Neon, 0.2)
+	flame.Name = "Flame"
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness = C(255, 170, 80), 16, 1.6
+	light.Parent = flame
+	for k = 0, 4 do
+		local d = 5 + k * 4.4
+		local b = part(m, V(2.7, d, d), CFrame.new(0, 9.4 + k * 2.6, 0) * CFrame.Angles(0, 0, math.rad(90)), k % 2 == 0 and c1 or c2, Enum.Material.Fabric)
+		b.Shape = Enum.PartType.Cylinder
+	end
+	blob(m, V(26, 26, 26), CFrame.new(0, 26, 0), c1, Enum.Material.Fabric)
+	blob(m, V(26.3, 26.3, 7), CFrame.new(0, 26, 0), c2, Enum.Material.Fabric)
+	blob(m, V(7, 26.3, 26.3), CFrame.new(0, 26, 0), c2, Enum.Material.Fabric)
+	m.Parent = parent
+	return m
+end
+
 -- a Flyer capsule: a glass tube along its own Z axis with a floor and a rail
 local function makeCapsule(parent)
 	local m = Instance.new("Model")
@@ -428,7 +463,8 @@ function BJ.ride(info)
 	local isJeep = kind == "jeep"
 	local isLand = isTram or isTuk or isJeep
 	local isCap = kind == "capsule"
-	local isBoat = not (sled or isLand or isCap)
+	local isBal = kind == "balloon"
+	local isBoat = not (sled or isLand or isCap or isBal)
 	local longtail = kind == "longtail"
 	local dragon = kind == "boat"
 	-- the path, measured
@@ -465,6 +501,8 @@ function BJ.ride(info)
 		cars = { makeTramCar(fx(), false), makeTramCar(fx(), false) }
 	elseif isCap then
 		veh = makeCapsule(fx())
+	elseif isBal then
+		veh = makeBalloon(fx())
 	elseif isTuk then
 		veh = makeTukTuk(fx())
 	elseif isJeep then
@@ -477,10 +515,11 @@ function BJ.ride(info)
 		veh = makeBumboat(fx())
 	end
 	oars = oars or {}
+	local flame = isBal and veh:FindFirstChild("Flame")
 	-- speed: the toboggan has 3 modes (brake / normal / fast), the boat 4 rowing speeds
-	local MODES = sled and { 0.45, 1, 1.5 } or isCap and { 0.5, 1, 2, 3 } or (isTuk or isJeep) and { 0.75, 1, 1.5, 2 } or { 0.5, 1, 1.6, 2.4 }
-	local BASE = isCap and 4 or isTram and 6 or isJeep and 22 or (isTuk or longtail) and 15 or (kind == "bumboat") and 7 or 6
-	local ICON = isCap and "🎡 Speed " or isTram and "🚋 Speed " or isTuk and "🛺 Speed " or isJeep and "🚙 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or "🛶 Speed "
+	local MODES = sled and { 0.45, 1, 1.5 } or (isCap or isBal) and { 0.5, 1, 2, 3 } or (isTuk or isJeep) and { 0.75, 1, 1.5, 2 } or { 0.5, 1, 1.6, 2.4 }
+	local BASE = isCap and 4 or isBal and 9 or isTram and 6 or isJeep and 22 or (isTuk or longtail) and 15 or (kind == "bumboat") and 7 or 6
+	local ICON = isCap and "🎡 Speed " or isBal and "🎈 Speed " or isTram and "🚋 Speed " or isTuk and "🛺 Speed " or isJeep and "🚙 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or "🛶 Speed "
 	local NAMES = sled and { "🐢 Brake", "🛷 Normal", "🚀 Fast" } or nil
 	local si = 2
 	local fr, lab, minus, plus = speedUI()
@@ -514,6 +553,9 @@ function BJ.ride(info)
 	if isCap then
 		-- you stand in the capsule to enjoy the view
 		SEAT = CFrame.new(0, -1.85 + (r15 and (hum.HipHeight + hrp.Size.Y / 2) or 3), -2.5)
+	elseif isBal then
+		-- you stand in the basket, holding the rim
+		SEAT = CFrame.new(0, 0.3 + (r15 and (hum.HipHeight + hrp.Size.Y / 2) or 3), 0.9)
 	else
 		hum.Sit = true
 		SEAT = sled and CFrame.new(0, 0.5 + seatUp, 0.4) or isTram and CFrame.new(0, 2 + seatUp, 0.3)
@@ -574,6 +616,13 @@ function BJ.ride(info)
 		local cf
 		if sled then
 			cf = CFrame.lookAt(p, p + d) * CFrame.Angles(0, 0, roll)
+		elseif isBal then
+			-- the balloon drifts, turning slowly, while the burner flickers
+			cf = CFrame.new(p) * CFrame.Angles(0, t * 0.05, 0) * CFrame.new(0, math.sin(t * 0.7) * 0.12, 0)
+			if flame then
+				flame.Transparency = 0.1 + math.random() * 0.4
+				flame.Size = V(0.9, 1.4 + math.random() * 1.4, 0.9)
+			end
 		elseif isCap then
 			-- the capsule always hangs level and looks out across the bay
 			local look = FACE or V(0, 0, 1)
