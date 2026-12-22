@@ -264,6 +264,7 @@ local content = new("ScrollingFrame", {
 })
 
 local currentApp = "home"
+local passportCity = nil -- the city page open in the 🛂 Passport app
 local hairUnlocked = false
 local closetUnlocked = false
 local busy = false
@@ -311,6 +312,7 @@ local APPS = {
 	{ id = "garage", icon = "🏎️", name = "Garage", color = Color3.fromRGB(255, 170, 0) },
 	{ id = "house", icon = "🏠", name = "Home", color = Color3.fromRGB(80, 200, 120) },
 	{ id = "taxi", icon = "📍", name = "Places", color = Color3.fromRGB(235, 175, 20) },
+	{ id = "passport", icon = "🛂", name = "Passport", color = Color3.fromRGB(150, 40, 60) },
 	{ id = "space", icon = "🚀", name = "Space", color = Color3.fromRGB(70, 40, 140) },
 	{ id = "tube", icon = "▶️", name = "TubeStar", color = Color3.fromRGB(235, 50, 50) },
 	{ id = "chirp", icon = "🐦", name = "Chirp", color = Color3.fromRGB(30, 170, 240) },
@@ -578,6 +580,93 @@ renderers.space = function()
 				closePhone()
 				Action:FireServer("spaceFlight", dst[1])
 			end, 56).RichText = true
+		end
+	end
+end
+
+-- 🛂 World Passport: a page per city, a stamp per famous place, plus today's 3 challenges
+renderers.passport = function()
+	if not catalog then
+		T("⏳ Loading your passport... try again in a few seconds.", 16)
+		Action:FireServer("ready")
+		return
+	end
+	local stamps, badges = state.stamps or {}, state.badges or {}
+	local GOLDC = Color3.fromRGB(255, 215, 90)
+	if passportCity then
+		local z
+		for _, zz in ipairs(catalog.zones) do
+			if zz.id == passportCity then
+				z = zz
+			end
+		end
+		local list = catalog.taxi and catalog.taxi[passportCity] or {}
+		local book = stamps[passportCity] or {}
+		B("⬅ All cities", Color3.fromRGB(70, 75, 100), function()
+			passportCity = nil
+			render()
+		end, 38)
+		T((z and (z.emoji .. " <b>" .. z.name .. "</b>") or passportCity) .. (badges[passportCity] and "   🏅 COMPLETE!" or ""), 20)
+		local here = passportCity == state.zone
+		T(here and "Walk up to a place to get its stamp — or tap a missing one to take a taxi there." or "✈️ Fly here to collect these stamps.", 13, Color3.fromRGB(190, 200, 230))
+		for i = 2, #list do
+			local p = list[i]
+			if book[p.name] then
+				T("✅ " .. p.name, 16, GOLDC, true)
+			elseif here then
+				B("⬜ " .. p.name .. "\n<font size=\"12\">🚕 Taxi there ($" .. (catalog.taxiFare or 20) .. ")</font>", Color3.fromRGB(150, 110, 30), function()
+					closePhone()
+					Action:FireServer("taxi", i)
+				end, 52).RichText = true
+			else
+				T("⬜ " .. p.name, 15, Color3.fromRGB(160, 165, 185))
+			end
+		end
+		return
+	end
+	-- today's challenges
+	T("📅 <b>Today's challenges</b>", 18)
+	local daily = state.daily
+	if type(daily) == "table" and type(daily.list) == "table" then
+		for _, c in ipairs(daily.list) do
+			T((c.done and "✅ " or "⬜ ") .. c.text .. "   <b>" .. (c.got or 0) .. "/" .. c.need .. "</b>", 15, c.done and Color3.fromRGB(150, 255, 170) or WHITE)
+		end
+		T(daily.bonus and "🌟 All done! New challenges tomorrow." or "💵 $500 + XP each · finish all 3 for a $1,500 bonus", 13, GOLDC)
+	else
+		T("⏳ Your challenges arrive in a moment...", 14)
+	end
+	-- the passport book
+	local total, got, cities = 0, 0, 0
+	for _, z in ipairs(catalog.zones) do
+		local list = catalog.taxi and catalog.taxi[z.id] or {}
+		local book = stamps[z.id] or {}
+		total += math.max(0, #list - 1)
+		for i = 2, #list do
+			if book[list[i].name] then
+				got += 1
+			end
+		end
+		if badges[z.id] then
+			cities += 1
+		end
+	end
+	T("🛂 <b>World Passport</b>   " .. got .. "/" .. total .. " stamps · 🏅 " .. cities .. " cities", 18)
+	T("Visit famous places to collect stamps ($100 each). Get every stamp in a city for a 🏅 badge and $2,000. 🎁 3 badges: World Explorer outfit · 6 badges: Globetrotter Jacket.", 13, Color3.fromRGB(190, 200, 230))
+	for _, z in ipairs(catalog.zones) do
+		local list = catalog.taxi and catalog.taxi[z.id]
+		if list and #list > 1 then
+			local book, n = stamps[z.id] or {}, 0
+			for i = 2, #list do
+				if book[list[i].name] then
+					n += 1
+				end
+			end
+			local col = badges[z.id] and Color3.fromRGB(170, 130, 30) or (z.id == state.zone and Color3.fromRGB(40, 120, 200) or Color3.fromRGB(55, 62, 95))
+			B(z.emoji .. "  " .. z.name .. "   " .. n .. "/" .. (#list - 1) .. (badges[z.id] and "  🏅" or "") .. (z.id == state.zone and "  📍 you're here" or ""), col, function()
+				passportCity = z.id
+				render()
+				content.CanvasPosition = Vector2.zero
+			end, 44)
 		end
 	end
 end
@@ -1196,6 +1285,8 @@ renderers.closet = function()
 			B((wearing and "✅ Wearing: " or "👕 Wear ") .. o.name, col, function()
 				Action:FireServer("wearOutfit", o.id)
 			end)
+		elseif o.passport then
+			T("🔒 " .. o.name .. " — get " .. o.passport .. " city badges in your 🛂 Passport", 14, Color3.fromRGB(200, 190, 150))
 		elseif closetUnlocked then
 			B("🛒 Buy " .. o.name .. " — $" .. fmt(o.price), col, function()
 				Action:FireServer("buyOutfit", o.id)
@@ -1225,6 +1316,7 @@ renderers.help = function()
 		end)
 	end
 	T("<b>How to get rich 💰</b>\n• ✂ Barber job (Sunny City)\n• 👨‍✈️ Pilot job — desk at every airport\n• ⚽ Footballer job — Coach Marco at the Barcelona stadium\n• 🥅 Penalty shootout vs superstars (press F near a star)\n• ▶️ Record TubeStar videos\n• 🎮 Win Football 27 on your GameStation\n• 💵 Payday every minute", 15)
+	T("<b>🛂 World Passport</b>\n• Walk up to famous places to collect stamps ($100 each)\n• Every stamp in a city = 🏅 badge + $2,000\n• 3 badges: World Explorer outfit · 6 badges: Globetrotter Jacket\n• 📅 3 new daily challenges every day — $500 each, $1,500 bonus for all 3", 15, Color3.fromRGB(255, 215, 90))
 	T("<b>Where is everything? 🗺</b>\n• Spawn → Sunny City plaza\n• West side of main road: Barber, Tech World, Pet Shop, Drip Fashion\n• East side: Supercar Dealer, houses\n• South: Airport + Jet Sales\n• North-west: Space Center 🚀\n• Countries: Barcelona, New York, Tokyo, Paris, Dubai, Rio, London, Cairo, Agra + the Moon", 15)
 	T("<b>Prices</b>\nFlight $100 • Moon trip $2,000\nGameStation 5 $500 • Haircut $25\nPets $1,000 – $50,000 • Clothes $300 – $25,000\nCars $2,000 – $75,000\nHouse $50,000 • Jet $100,000\nSpaceship $250,000", 15, Color3.fromRGB(190, 220, 255))
 end
@@ -2786,7 +2878,7 @@ local function academyDrill(d)
 	end
 end
 
-ToClient.OnClientEvent:Connect(function(kind, a, b, c)
+ToClient.OnClientEvent:Connect(function(kind, a, b, c, e)
 	if Prog.onEvent(kind, a, b, c) then
 		return
 	end
@@ -2802,6 +2894,21 @@ ToClient.OnClientEvent:Connect(function(kind, a, b, c)
 		end
 	elseif kind == "notify" then
 		notify(a, b)
+	elseif kind == "stamp" then
+		-- 🛂 a big passport stamp thumps onto the screen
+		notify("🛂 Passport stamp: " .. tostring(a) .. "  (" .. tostring(c) .. "/" .. tostring(e) .. " in " .. tostring(b) .. ")  +$100", "good")
+		local st = new("TextLabel", {
+			AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.38), Size = UDim2.fromOffset(330, 120), Rotation = -8,
+			BackgroundColor3 = Color3.fromRGB(255, 246, 225), BackgroundTransparency = 0.05, TextColor3 = Color3.fromRGB(170, 30, 50),
+			Font = FONT, TextSize = 22, TextWrapped = true, Text = "🛂 STAMPED!\n" .. tostring(a), Parent = overlayGui,
+		}, { corner(16), new("UIStroke", { Color = Color3.fromRGB(170, 30, 50), Thickness = 4, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
+		local sc = new("UIScale", { Scale = 2.2, Parent = st })
+		TweenService:Create(sc, TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		task.delay(2.2, function()
+			TweenService:Create(st, TweenInfo.new(0.5), { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
+			task.wait(0.55)
+			st:Destroy()
+		end)
 	elseif kind == "openApp" then
 		if a == "hair" then
 			hairUnlocked = true

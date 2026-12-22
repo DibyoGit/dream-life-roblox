@@ -239,6 +239,9 @@ local CATALOG = {
 		{ id = "pilot", name = "Pilot Uniform", price = 1500, shirt = Color3.fromRGB(245, 245, 250), pants = Color3.fromRGB(20, 30, 70) },
 		{ id = "astro", name = "Astronaut Suit", price = 5000, shirt = Color3.fromRGB(250, 250, 250), pants = Color3.fromRGB(230, 230, 235) },
 		{ id = "suit", name = "Billionaire Suit", price = 10000, shirt = Color3.fromRGB(20, 20, 25), pants = Color3.fromRGB(15, 15, 18) },
+		-- 🛂 passport rewards (not for sale: complete that many cities' passport pages)
+		{ id = "explorer", name = "World Explorer 🧭", price = 0, passport = 3, shirt = Color3.fromRGB(196, 165, 112), pants = Color3.fromRGB(88, 84, 58) },
+		{ id = "globetrotter", name = "Globetrotter Jacket 🌍", price = 0, passport = 6, shirt = Color3.fromRGB(28, 112, 196), pants = Color3.fromRGB(236, 226, 200) },
 	},
 	ACCESSORIES = {
 		{ id = "cap", name = "Cool Cap 🧢", price = 300 },
@@ -330,6 +333,7 @@ local function defaults()
 		pilotFlights = 0, trainings = 0, penaltyWins = 0,
 		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
 		homeCity = "home", -- the city you start in when you join (pick it in 📱 Travel)
+		stamps = {}, badges = {}, daily = {}, -- 🛂 World Passport stamps / city badges, today's challenges
 	}
 end
 
@@ -478,6 +482,7 @@ local function sendState(plr)
 		streak = d.streak, dailyReady = s and s.dailyReady or false, dailyDay = dailyDay(d),
 		bestRace = d.bestRace, races = d.races, racing = s and s.race ~= nil or false,
 		homeCity = d.homeCity or "home",
+		stamps = d.stamps, badges = d.badges, daily = d.daily,
 	})
 end
 
@@ -3612,7 +3617,7 @@ end
 actions.buyOutfit = function(plr, id)
 	local d = Data[plr]
 	local o = outfitById[id]
-	if not o or table.find(d.outfits, id) or not atCloset(plr) then
+	if not o or o.passport or table.find(d.outfits, id) or not atCloset(plr) then
 		return
 	end
 	if trySpend(plr, o.price) then
@@ -4333,3 +4338,239 @@ task.spawn(function()
 		task.wait(studio and 20 or 120)
 	end
 end)
+
+------------------------------------------------------------------
+-- 🛂 World Passport + 📅 daily challenges
+-- Walk up to a famous place (the ones in 📱 Places) to get its stamp.
+-- Every stamp in a city = a city badge 🏅; badges unlock passport outfits.
+-- Three new challenges every day, on top of the 7-day login reward.
+------------------------------------------------------------------
+local PASSPORT = {
+	stampCash = 100, stampXP = 25, cityCash = 2000, cityXP = 300,
+	taskCash = 500, taskXP = 75, bonusCash = 1500, bonusXP = 150,
+	near = 34,
+	pool = {
+		{ id = "visit", text = "📍 Visit 3 famous places (📱 Places)", need = 3 },
+		{ id = "job", text = "💼 Do a job: pilot flight, football training or barber shift", need = 1 },
+		{ id = "food", text = "🍔 Buy 2 snacks or meals", need = 2 },
+		{ id = "taxi", text = "🚕 Take 2 taxi rides", need = 2 },
+		{ id = "fly", text = "✈️ Fly to another city", need = 1 },
+		{ id = "lift", text = "🛗 Ride a tower lift", need = 1 },
+		{ id = "video", text = "🎬 Record a TubeStar video", need = 1 },
+		{ id = "race", text = "🏁 Finish a street race", need = 1 },
+		{ id = "post", text = "🐦 Post on Chirp", need = 1 },
+		{ id = "fun", text = "🎢 Finish a fun ride (parasail, dune buggy, big wheel, sky capsule, jungle boat or gift catch)", need = 1 },
+	},
+}
+
+-- a new set of 3 challenges each day (the first is always "visit places")
+function PASSPORT.ensureDaily(plr)
+	local d = Data[plr]
+	local t = today()
+	if type(d.daily) == "table" and d.daily.day == t and type(d.daily.list) == "table" then
+		return false
+	end
+	local rng = Random.new(t * 131 + math.abs(plr.UserId) % 100000)
+	local idx = {}
+	for i = 2, #PASSPORT.pool do
+		table.insert(idx, i)
+	end
+	local list = {}
+	for n = 1, 3 do
+		local p = PASSPORT.pool[n == 1 and 1 or table.remove(idx, rng:NextInteger(1, #idx))]
+		table.insert(list, { id = p.id, text = p.text, need = p.need, got = 0, done = false })
+	end
+	d.daily = { day = t, list = list, seen = {}, bonus = false }
+	return true
+end
+
+function PASSPORT.progress(plr, id, n)
+	local d = Data[plr]
+	if not d then
+		return
+	end
+	PASSPORT.ensureDaily(plr)
+	local changed = false
+	for _, c in ipairs(d.daily.list) do
+		if c.id == id and not c.done then
+			changed = true
+			c.got = math.min(c.need, (c.got or 0) + (n or 1))
+			if c.got >= c.need then
+				c.done = true
+				d.cash += PASSPORT.taskCash
+				notify(plr, "✅ Daily challenge done: " .. c.text .. "  +$" .. fmt(PASSPORT.taskCash), "good")
+				addXP(plr, PASSPORT.taskXP, "Daily challenge")
+			end
+		end
+	end
+	if changed and not d.daily.bonus then
+		local all = true
+		for _, c in ipairs(d.daily.list) do
+			all = all and c.done
+		end
+		if all then
+			d.daily.bonus = true
+			d.cash += PASSPORT.bonusCash
+			notify(plr, "🌟 ALL 3 daily challenges done! Bonus +$" .. fmt(PASSPORT.bonusCash) .. ". New ones tomorrow!", "good")
+			addXP(plr, PASSPORT.bonusXP, "Daily bonus")
+		end
+	end
+	if changed then
+		sendState(plr)
+	end
+end
+
+function PASSPORT.visit(plr, d, zone, list, name)
+	PASSPORT.ensureDaily(plr)
+	d.daily.seen = d.daily.seen or {}
+	if not d.daily.seen[name] then
+		d.daily.seen[name] = true
+		PASSPORT.progress(plr, "visit", 1)
+	end
+	d.stamps = type(d.stamps) == "table" and d.stamps or {}
+	d.badges = type(d.badges) == "table" and d.badges or {}
+	local book = d.stamps[zone.id] or {}
+	d.stamps[zone.id] = book
+	if book[name] then
+		return
+	end
+	book[name] = true
+	local got, total = 0, #list - 1
+	for i = 2, #list do
+		if book[list[i].name] then
+			got += 1
+		end
+	end
+	d.cash += PASSPORT.stampCash
+	ClientRE:FireClient(plr, "stamp", name, zone.emoji .. " " .. zone.name, got, total)
+	addXP(plr, PASSPORT.stampXP, "Passport stamp")
+	if got >= total and total > 0 and not d.badges[zone.id] then
+		d.badges[zone.id] = true
+		d.cash += PASSPORT.cityCash
+		local nb = 0
+		for _ in pairs(d.badges) do
+			nb += 1
+		end
+		notify(plr, "🏅 CITY COMPLETE! Every stamp in " .. zone.name .. "! +$" .. fmt(PASSPORT.cityCash) .. " (" .. nb .. " cities done)", "good")
+		addXP(plr, PASSPORT.cityXP, "City badge")
+		for _, other in ipairs(Players:GetPlayers()) do
+			if other ~= plr then
+				notify(other, "🏅 " .. plr.DisplayName .. " completed the " .. zone.name .. " passport page!")
+			end
+		end
+		for _, o in ipairs(CATALOG.OUTFITS) do
+			if o.passport and nb >= o.passport and not table.find(d.outfits, o.id) then
+				table.insert(d.outfits, o.id)
+				notify(plr, "🎁 Passport reward: " .. o.name .. "! Wear it from 📱 Closet.", "good")
+			end
+		end
+	end
+	sendState(plr)
+end
+
+function PASSPORT.check(plr, d, s)
+	if PASSPORT.ensureDaily(plr) then
+		sendState(plr)
+	end
+	local zone = WB.zones[s.zone]
+	local list = zone and zone.taxi
+	local root = getRoot(plr)
+	if not (list and root) then
+		return
+	end
+	local p = root.Position
+	for i = 2, #list do
+		local t = list[i]
+		local tp = t.pos or (t.cf and t.cf.Position)
+		if tp then
+			local dx, dz = p.X - tp.X, p.Z - tp.Z
+			if dx * dx + dz * dz < PASSPORT.near * PASSPORT.near and math.abs(p.Y - tp.Y) < (t.pos and 80 or 30) then
+				PASSPORT.visit(plr, d, zone, list, t.name)
+			end
+		end
+	end
+end
+
+task.spawn(function()
+	while true do
+		task.wait(2)
+		for plr, d in pairs(Data) do
+			local s = Session[plr]
+			if s and plr.Parent and not s.traveling and not s.taxi then
+				local ok, err = pcall(PASSPORT.check, plr, d, s)
+				if not ok then
+					warn("[Passport] " .. tostring(err))
+				end
+			end
+		end
+	end
+end)
+
+-- count challenge progress by watching what the normal game handlers did
+do
+	local function hookDaily(tbl, name, id, snap, ok)
+		local f = tbl[name]
+		if not f then
+			return
+		end
+		tbl[name] = function(plr, ...)
+			local before = Data[plr] and Session[plr] and snap(plr)
+			f(plr, ...)
+			if before ~= nil and Data[plr] and Session[plr] and ok(before, snap(plr)) then
+				pcall(PASSPORT.progress, plr, id, 1)
+			end
+		end
+	end
+	local function less(a, b)
+		return b < a
+	end
+	local function more(a, b)
+		return b > a
+	end
+	local function turnedOn(a, b)
+		return (not a) and b
+	end
+	local function wasOn(a)
+		return a
+	end
+	local function sflag(field)
+		return function(p)
+			local v = Session[p][field]
+			return v ~= nil and v ~= false
+		end
+	end
+	local function dnum(field)
+		return function(p)
+			return tonumber(Data[p][field]) or 0
+		end
+	end
+	local function cash(p)
+		return Data[p].cash
+	end
+	hookDaily(promptHandlers, "buySnack", "food", cash, less)
+	hookDaily(actions, "orderDish", "food", cash, less)
+	hookDaily(actions, "taxi", "taxi", sflag("taxi"), turnedOn)
+	hookDaily(actions, "travel", "fly", sflag("traveling"), turnedOn)
+	hookDaily(promptHandlers, "towerLift", "lift", sflag("lift"), turnedOn)
+	hookDaily(promptHandlers, "burjUp", "lift", sflag("lift"), turnedOn)
+	local function jobs(p)
+		local d = Data[p]
+		return (d.pilotFlights or 0) + (d.trainings or 0) + (d.haircutsDone or 0)
+	end
+	hookDaily(actions, "pilotResult", "job", jobs, more)
+	hookDaily(actions, "trainResult", "job", jobs, more)
+	hookDaily(actions, "finishHaircutJob", "job", jobs, more)
+	hookDaily(actions, "recordVideo", "video", dnum("videos"), more)
+	hookDaily(actions, "raceCP", "race", dnum("races"), more)
+	hookDaily(actions, "post", "post", function()
+		return posts[1] or false
+	end, function(a, b)
+		return b ~= a and b ~= false
+	end)
+	hookDaily(actions, "parasailDone", "fun", sflag("parasail"), wasOn)
+	hookDaily(actions, "duneDone", "fun", sflag("duneRide"), wasOn)
+	hookDaily(actions, "wheelDone", "fun", sflag("wheelRide"), wasOn)
+	hookDaily(actions, "skyCapsuleDone", "fun", sflag("capsuleRide"), wasOn)
+	hookDaily(actions, "amazonDone", "fun", sflag("tour"), wasOn)
+	hookDaily(actions, "catchDone", "fun", sflag("catch"), wasOn)
+end
