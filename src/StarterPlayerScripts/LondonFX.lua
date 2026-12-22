@@ -3,7 +3,7 @@
 -- * Big Ben's hands show the real time in London
 -- * the street juggler in Covent Garden
 -- * the Thames Wheel turns slowly, and you can ride one of its glass pods all the way round
--- * a live cricket match at the Thames Cricket Ground with a scoreboard
+-- * a live cricket match at Lord's with a scoreboard
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")

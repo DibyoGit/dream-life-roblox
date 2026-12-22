@@ -46,6 +46,8 @@ local Wrestling = require(script.Parent:WaitForChild("Wrestling"))
 local JupiterFX = require(script.Parent:WaitForChild("JupiterFX"))
 local SkyCapsule = require(script.Parent:WaitForChild("SkyCapsule"))
 local LondonFX = require(script.Parent:WaitForChild("LondonFX"))
+local Restaurant = require(script.Parent:WaitForChild("Restaurant"))
+local DubaiFX = require(script.Parent:WaitForChild("DubaiFX"))
 Scenery.init()
 
 local state = { cash = 0, followers = 0, subs = 0, cars = {}, autographs = {}, channel = "", zone = "home", totalViews = 0, videos = 0 }
@@ -1661,7 +1663,8 @@ local SKY = {
 	usa = { clock = 16, density = 0.3, haze = 1.0, color = RGB(200, 210, 228), decay = RGB(100, 115, 145), tint = RGB(244, 248, 255), sat = 0.05, cover = 0.5 },
 	japan = { clock = 17.9, density = 0.36, haze = 1.8, color = RGB(235, 185, 175), decay = RGB(130, 90, 140), tint = RGB(255, 232, 236), sat = 0.12, cover = 0.4 },
 	france = { clock = 17.2, density = 0.3, haze = 1.6, color = RGB(240, 215, 190), decay = RGB(175, 130, 110), tint = RGB(255, 238, 215), sat = 0.1, cover = 0.4 },
-	dubai = { clock = 13, density = 0.38, haze = 2.6, color = RGB(236, 216, 182), decay = RGB(205, 165, 115), tint = RGB(255, 244, 225), sat = 0.05, cover = 0.1 },
+	-- Dubai in summer: hot, golden afternoon sun, warm sandy haze, almost no clouds
+	dubai = { clock = 15.9, density = 0.36, haze = 2.4, color = RGB(250, 214, 160), decay = RGB(228, 150, 80), tint = RGB(255, 233, 200), sat = 0.2, cover = 0.04, ambient = RGB(165, 132, 100), bright = 3.4 },
 	brazil = { clock = 12.5, density = 0.2, haze = 0.5, color = RGB(190, 215, 240), decay = RGB(90, 130, 175), tint = RGB(248, 255, 252), sat = 0.3, cover = 0.4 },
 	london = { clock = 12, density = 0.42, haze = 2.3, color = RGB(188, 193, 203), decay = RGB(115, 120, 132), tint = RGB(232, 238, 250), sat = -0.12, cover = 0.9 },
 	-- clear blue sky over the desert, warm golden light on the stone
@@ -1685,7 +1688,7 @@ local WATER = {
 	usa = { RGB(22, 76, 108), 0.4, 0.32, 12, 0.3 }, -- the open Atlantic: deep navy with bigger waves
 	india = { RGB(78, 112, 100), 0.3, 0.06, 4, 0.35 }, -- the calm green-grey Yamuna mirrors the Taj
 	london = { RGB(60, 82, 74), 0.35, 0.1, 6, 0.3 },
-	egypt = { RGB(40, 105, 110), 0.45, 0.1, 6, 0.3 },
+	egypt = { RGB(58, 100, 86), 0.25, 0.08, 5, 0.32 }, -- the Nile: green-blue, slow and a little murky
 	-- the Yellow River: thick yellow-brown mud water; Sydney harbour: deep blue
 	china = { RGB(170, 134, 66), 0.05, 0.12, 6, 0.25 }, australia = { RGB(15, 115, 165), 0.6, 0.2, 9, 0.3 },
 	-- murky Amazon: dark tea-brown, gentle ripples, a little reflective
@@ -1787,6 +1790,12 @@ local function applyZone()
 			rays.Spread = 0.6
 		end
 		Lighting.ClockTime = cityClock(sky)
+		if sky.ambient then
+			Lighting.OutdoorAmbient = sky.ambient
+		end
+		if sky.bright then
+			Lighting.Brightness = sky.bright
+		end
 		local ti = TweenInfo.new(1.5)
 		if atmo then
 			TweenService:Create(atmo, ti, { Density = sky.density, Haze = sky.haze, Color = sky.color, Decay = sky.decay }):Play()
@@ -2721,6 +2730,9 @@ ToClient.OnClientEvent:Connect(function(kind, a, b, c)
 		task.spawn(SkyCapsule.ride, a)
 	elseif kind == "capsuleShow" then
 		SkyCapsule.show(a)
+	elseif kind == "duneRide" then
+		closePhone()
+		task.spawn(DubaiFX.duneRide, a)
 	elseif kind == "wheelRide" then
 		closePhone()
 		task.spawn(LondonFX.wheelRide, a)
@@ -2821,6 +2833,8 @@ CityLife.init(gui, inAmazon)
 JupiterFX.init(gui)
 SkyCapsule.init(gui, Action)
 LondonFX.init(gui, Action)
+Restaurant.init(gui, Action)
+DubaiFX.init(gui, Action)
 MapView.init(gui, Action, function()
 	return catalog
 end)

@@ -74,7 +74,7 @@ local CATALOG = {
 		{ name = "Zayd Qamar", number = 10, role = "Desert-speed playmaker", skin = Color3.fromRGB(190, 140, 100), club = "riyadh",
 			lines = { "Ahlan wa sahlan! Welcome! 🌴", "Have you tried the dates at the souq? 😋", "Pass it to me, I'll find the goal! ⚽" } },
 		{ name = "Nasir Falah", number = 1, role = "Flying goalkeeper", skin = Color3.fromRGB(150, 105, 75), club = "riyadh",
-			lines = { "Nothing gets past the Falcon! 🧤", "Go up the Sky Arch Tower — what a view! 🌉", "Selfie? Of course! 📸" } },
+			lines = { "Nothing gets past the Falcon! 🧤", "Go up the Kingdom Centre — what a view! 🌉", "Selfie? Of course! 📸" } },
 	},
 	-- snack counters: shape = how the food looks (cone, cup, burger, hotdog, bowl, box, stick, slice, round)
 	SNACKS = {
@@ -112,6 +112,60 @@ local CATALOG = {
 			{ name = "Shawarma", emoji = "🌯", price = 12, shape = "hotdog", color = Color3.fromRGB(180, 120, 70) },
 			{ name = "Dates", emoji = "🌴", price = 8, shape = "round", color = Color3.fromRGB(110, 60, 30) },
 			{ name = "Mint Lemonade", emoji = "🍋", price = 7, shape = "cup", color = Color3.fromRGB(170, 230, 120) },
+		},
+		-- 🍽️ sit-down Arabian restaurant in Dubai (Desert Rose on the beach + Cloud 122 in the Burj): order from the table
+		dubaidine = {
+			{ name = "Chicken Shawarma Plate", emoji = "🌯", price = 14, shape = "hotdog", color = Color3.fromRGB(190, 130, 70) },
+			{ name = "Lamb Biryani", emoji = "🍛", price = 18, shape = "bowl", color = Color3.fromRGB(235, 170, 60) },
+			{ name = "Chicken Machboos", emoji = "🍗", price = 18, shape = "bowl", color = Color3.fromRGB(205, 130, 55) },
+			{ name = "Mixed Grill Kebabs", emoji = "🍢", price = 20, shape = "stick", color = Color3.fromRGB(150, 75, 40) },
+			{ name = "Hummus & Warm Bread", emoji = "🫓", price = 9, shape = "bowl", color = Color3.fromRGB(230, 205, 150) },
+			{ name = "Falafel Wrap", emoji = "🧆", price = 8, shape = "hotdog", color = Color3.fromRGB(120, 140, 60) },
+			{ name = "Luqaimat (sweet dumplings)", emoji = "🍯", price = 7, shape = "round", color = Color3.fromRGB(215, 150, 50) },
+			{ name = "Kunafa", emoji = "🧀", price = 9, shape = "slice", color = Color3.fromRGB(235, 140, 40) },
+			{ name = "Karak Chai", emoji = "☕", price = 4, shape = "cup", color = Color3.fromRGB(200, 150, 100) },
+			{ name = "Mint Lemonade", emoji = "🍋", price = 6, shape = "cup", color = Color3.fromRGB(170, 230, 120) },
+		},
+		-- 🐪 Desert Safari BBQ dinner (Dubai)
+		safari = {
+			{ name = "Arabic BBQ Grill", emoji = "🍢", price = 18, shape = "stick", color = Color3.fromRGB(150, 75, 40) },
+			{ name = "Lamb Ouzi with rice", emoji = "🍖", price = 20, shape = "bowl", color = Color3.fromRGB(215, 160, 80) },
+			{ name = "Chicken Machboos", emoji = "🍗", price = 16, shape = "bowl", color = Color3.fromRGB(205, 130, 55) },
+			{ name = "Hummus & Bread", emoji = "🫓", price = 7, shape = "bowl", color = Color3.fromRGB(230, 205, 150) },
+			{ name = "Luqaimat", emoji = "🍯", price = 6, shape = "round", color = Color3.fromRGB(215, 150, 50) },
+			{ name = "Gahwa (Arabic coffee) & dates", emoji = "☕", price = 4, shape = "cup", color = Color3.fromRGB(190, 150, 80) },
+			{ name = "Camel Milk", emoji = "🥛", price = 5, shape = "cup", color = Color3.fromRGB(250, 248, 240) },
+		},
+		-- 🌍 World Village food stalls (Dubai)
+		worldvillage = {
+			{ name = "Turkish Ice Cream", emoji = "🍦", price = 7, shape = "cone", color = Color3.fromRGB(250, 245, 235) },
+			{ name = "Chimney Cake", emoji = "🥐", price = 8, shape = "stick", color = Color3.fromRGB(200, 140, 70) },
+			{ name = "Pani Puri", emoji = "🥟", price = 6, shape = "round", color = Color3.fromRGB(220, 170, 90) },
+			{ name = "Loukoumades", emoji = "🍩", price = 7, shape = "round", color = Color3.fromRGB(215, 150, 50) },
+			{ name = "Bubble Tea", emoji = "🧋", price = 6, shape = "cup", color = Color3.fromRGB(200, 160, 120) },
+		},
+		-- ☕ the Mirror Café next to Khan el-Khalili in Cairo
+		najdi = {
+			{ name = "Chicken Kabsa", emoji = "🍛", price = 9, shape = "bowl", color = Color3.fromRGB(220, 150, 60) },
+			{ name = "Lamb Mandi", emoji = "🍖", price = 12, shape = "bowl", color = Color3.fromRGB(200, 140, 80) },
+			{ name = "Jareesh (cracked wheat)", emoji = "🥣", price = 6, shape = "bowl", color = Color3.fromRGB(230, 215, 170) },
+			{ name = "Margoog stew", emoji = "🍲", price = 7, shape = "bowl", color = Color3.fromRGB(190, 110, 60) },
+			{ name = "Mutabbaq", emoji = "🥟", price = 5, shape = "slice", color = Color3.fromRGB(220, 170, 90) },
+			{ name = "Saleeg (creamy rice)", emoji = "🍚", price = 7, shape = "bowl", color = Color3.fromRGB(245, 240, 225) },
+			{ name = "Masabeeb pancakes", emoji = "🥞", price = 5, shape = "round", color = Color3.fromRGB(210, 150, 70) },
+			{ name = "Saudi Coffee & Dates", emoji = "☕", price = 3, shape = "cup", color = Color3.fromRGB(200, 170, 90) },
+			{ name = "Kleija cookies", emoji = "🍪", price = 3, shape = "round", color = Color3.fromRGB(180, 120, 60) },
+			{ name = "Sobia (sweet drink)", emoji = "🥤", price = 3, shape = "cup", color = Color3.fromRGB(240, 200, 170) },
+		},
+		cairocafe = {
+			{ name = "Mint Tea", emoji = "🍵", price = 3, shape = "cup", color = Color3.fromRGB(140, 180, 90) },
+			{ name = "Koshari", emoji = "🍲", price = 9, shape = "bowl", color = Color3.fromRGB(190, 90, 50) },
+			{ name = "Ful Medames", emoji = "🫘", price = 6, shape = "bowl", color = Color3.fromRGB(140, 95, 55) },
+			{ name = "Ta'ameya (falafel)", emoji = "🧆", price = 6, shape = "round", color = Color3.fromRGB(110, 140, 60) },
+			{ name = "Feteer (flaky pie)", emoji = "🥧", price = 10, shape = "slice", color = Color3.fromRGB(230, 190, 110) },
+			{ name = "Basbousa", emoji = "🍰", price = 5, shape = "slice", color = Color3.fromRGB(220, 160, 70) },
+			{ name = "Sugarcane Juice", emoji = "🥤", price = 3, shape = "cup", color = Color3.fromRGB(190, 210, 120) },
+			{ name = "Karkadeh (hibiscus)", emoji = "🌺", price = 3, shape = "cup", color = Color3.fromRGB(170, 20, 60) },
 		},
 		brazil = {
 			{ name = "Açaí Bowl", emoji = "🫐", price = 14, shape = "bowl", color = Color3.fromRGB(90, 30, 90) },
@@ -195,6 +249,17 @@ local CATALOG = {
 	PENALTY_WIN = 1500,
 }
 CATALOG.HAIRSTYLES = WB.HAIRSTYLES
+-- the food menus are shared with the players' screens (the restaurant menu shows them)
+pcall(function()
+	local HS = game:GetService("HttpService")
+	for id, list in pairs(CATALOG.SNACKS) do
+		local t = {}
+		for i, sn in ipairs(list) do
+			t[i] = { sn.name, sn.emoji, sn.price }
+		end
+		workspace:SetAttribute("Menu_" .. id, HS:JSONEncode(t))
+	end
+end)
 local petById, outfitById, accById = {}, {}, {}
 for _, p in ipairs(CATALOG.PETS) do
 	petById[p.id] = p
@@ -2135,18 +2200,18 @@ promptHandlers.towerLift = function(plr, arg)
 		s.lift = true
 		ClientRE:FireClient(plr, "lift", {
 			up = lb > la, from = L.heights[la], to = L.heights[lb], unit = " m",
-			text = (lb > la and "🛗 ▲ Going up to " or "🛗 ▼ Going down to ") .. L.names[lb],
+			text = (L.icon or "🛗") .. (lb > la and " ▲ Going up to " or " ▼ Going down to ") .. L.names[lb],
 		})
 		task.delay(4.4, function()
 			if Data[plr] and s.zone == L.zone then
 				teleport(plr, L.spots[lb])
 				if lb > la then
-					notify(plr, "🌆 Welcome to " .. L.names[lb] .. " — " .. L.heights[lb] .. " m above the city! Take a selfie 📸", "good")
+					notify(plr, (L.msg and L.msg[lb]) or ("🌆 Welcome to " .. L.names[lb] .. " — " .. L.heights[lb] .. " m above the city! Take a selfie 📸"), "good")
 					s.liftXP = s.liftXP or {}
 					if not s.liftXP[liftName] then
 						s.liftXP[liftName] = true
 						addXP(plr, 40, L.xp or "Skybridge")
-						createPost(plr, L.post or "Walking across the SKYBRIDGE 300 m above Riyadh 🌉🦅 Don't look down!")
+						createPost(plr, L.post or "Walking across the Kingdom Centre Sky Bridge 300 m above Riyadh 🌉🦅 Don't look down!")
 					end
 				end
 			end
@@ -3332,6 +3397,75 @@ local CAPSULE_HELLO = {
 	"🌆 SKY DECK · Level 148 — the open-air deck, 555 m up! Great place for a selfie 📸",
 	"🍹 SKY LOUNGE 154 — about 585 m up, the highest lounge in the tower!",
 }
+-- 🚙 Desert Safari dune bashing: a bumpy 4x4 ride over the dunes (driven on the player's own screen)
+promptHandlers.duneRide = function(plr)
+	local s = Session[plr]
+	local R = WB.duneRide
+	if not (s and R) or s.zone ~= "dubai" or s.lift or s.traveling then
+		return
+	end
+	s.lift = true
+	s.duneRide = true
+	ClientRE:FireClient(plr, "duneRide", { path = R.path, arrive = R.arrive })
+	task.delay(120, function()
+		if s.duneRide then
+			s.duneRide, s.lift = false, false
+		end
+	end)
+end
+actions.duneDone = function(plr)
+	local s = Session[plr]
+	if not (s and s.duneRide) then
+		return
+	end
+	s.duneRide, s.lift = false, false
+	notify(plr, "🚙 What a ride! Dune bashing in the Arabian desert 🏜️", "good")
+	s.duneXP = s.duneXP or false
+	if not s.duneXP then
+		s.duneXP = true
+		addXP(plr, 40, "Dune bashing")
+		createPost(plr, "Dune bashing in a 4x4 on the Dubai desert safari! 🚙🏜️🐪")
+	end
+end
+
+-- 🍽️ order food at a restaurant table (you have to be sitting on one of its seats)
+actions.orderDish = function(plr, idx)
+	local char = plr.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local seat = hum and hum.SeatPart
+	local menu = seat and seat:GetAttribute("Dine")
+	idx = tonumber(idx)
+	local list = type(menu) == "string" and CATALOG.SNACKS[menu]
+	local dish = list and idx and list[idx]
+	if not dish then
+		return
+	end
+	local d = Data[plr]
+	local before = d.cash
+	promptHandlers.buySnack(plr, menu .. ":" .. idx)
+	if d.cash < before and seat.Parent then
+		-- the waiter brings a plate to the table too
+		local m = Instance.new("Model")
+		m.Name = "ServedDish"
+		local plate = Instance.new("Part")
+		plate.Shape = Enum.PartType.Cylinder
+		plate.Size = Vector3.new(0.15, 2.2, 2.2)
+		plate.Color = Color3.fromRGB(248, 248, 245)
+		plate.Material = Enum.Material.SmoothPlastic
+		plate.Anchored, plate.CanCollide, plate.CanQuery, plate.CanTouch = true, false, false, false
+		local top = seat:GetAttribute("TableTop") or 2.45
+		plate.CFrame = seat.CFrame * CFrame.new(0, top, -(seat:GetAttribute("TableDist") or 2.1)) * CFrame.Angles(0, 0, math.rad(90))
+		plate.Parent = m
+		local food = WB.food(dish.shape, dish.color, true)
+		food:PivotTo(CFrame.new(plate.Position + Vector3.new(0, 0.45, 0)))
+		food.Parent = m
+		m.Parent = seat.Parent
+		task.delay(25, function()
+			m:Destroy()
+		end)
+	end
+end
+
 actions.wheelDone = function(plr)
 	local s = Session[plr]
 	if not (s and s.wheelRide) then
