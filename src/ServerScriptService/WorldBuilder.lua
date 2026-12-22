@@ -1383,6 +1383,12 @@ function WB.spawnPeople()
 			pcall(saudiDress, model)
 		elseif model and spec.zone == "india" and WB.sareeDress and rng:NextNumber() < 0.45 then
 			pcall(WB.sareeDress, model)
+		elseif model and spec.zone == "london" and WB.londonDress then
+			-- London: guards, Beefeaters, gold statues, and umbrellas for about a third of the walkers
+			if spec.path and not (spec.kingsGuard or spec.beefeater) and spec.umbrella == nil and rng:NextNumber() < 0.3 then
+				spec.umbrella = true
+			end
+			pcall(WB.londonDress, model, spec)
 		end
 		if model then
 			local hrp = model:FindFirstChild("HumanoidRootPart")
@@ -5128,6 +5134,12 @@ function WB.spawnMatches()
 		end
 	end
 	print("[WorldBuilder] ⚽ live matches ready")
+	if WB.spawnCricket then
+		local ok, err = pcall(WB.spawnCricket)
+		if not ok then
+			warn("[WorldBuilder] cricket players failed: " .. tostring(err))
+		end
+	end
 end
 
 ---------------- SPAIN: Barcelona ----------------
@@ -8689,64 +8701,2257 @@ local function buildBrazil(z)
 end
 
 ---------------- LONDON ----------------
-local function buildLondon(z)
-	baseZone(z, M.Grass)
-	local o, f = z.origin, z.folder
-	local stone = C(205, 185, 140)
-	-- clock tower + parliament
-	local tp = o + V(-150, 0, -140)
-	box(f, V(18, 80, 18), CFrame.new(tp + V(0, 40, 0)), stone, M.Sandstone)
-	box(f, V(21, 20, 21), CFrame.new(tp + V(0, 90, 0)), stone, M.Sandstone)
-	for i = 0, 3 do
-		local face = CFrame.new(tp + V(0, 90, 0)) * CFrame.Angles(0, math.rad(i * 90), 0) * CFrame.new(0, 0, -10.8)
-		local disc = box(f, V(0.4, 15, 15), face * CFrame.Angles(0, math.rad(90), 0), C(250, 245, 220), SMOOTH)
-		disc.Shape = Enum.PartType.Cylinder
-		box(f, V(0.8, 6, 0.3), face * CFrame.new(0, 2.5, -0.4), C(20, 20, 20))
-		box(f, V(4.5, 0.8, 0.3), face * CFrame.new(1.8, 0, -0.4), C(20, 20, 20))
+-- The Thames runs east-west (along X) at z -273..-187. North bank (z > -187) = Westminster, the City,
+-- the West End and the museums. South bank (z < -273) = the big wheel, the gallery, the market and the Shard.
+-- West of the city: Buckingham Palace, the royal parks, Kensington, the Natural History Museum, Windsor Castle
+-- and a movie studio tour. East of the city: a football stadium and a cricket ground.
+
+-- small helpers for the London builders
+-- gable roof with the ridge along local X (cf = centre of the roof base)
+WB.lonGable = function(parent, cf, w, h, d, color, mat)
+	wedge(parent, V(w, h, d / 2), cf * CFrame.new(0, h / 2, -d / 4), color, mat or M.Slate)
+	wedge(parent, V(w, h, d / 2), cf * CFrame.new(0, h / 2, d / 4) * CFrame.Angles(0, math.pi, 0), color, mat or M.Slate)
+end
+-- triangular pediment in the local X-Y plane (cf = centre of its base)
+WB.lonPed = function(parent, cf, w, h, t, color, mat)
+	wedge(parent, V(t, h, w / 2), cf * CFrame.new(-w / 4, h / 2, 0) * CFrame.Angles(0, math.pi / 2, 0), color, mat or M.Limestone)
+	wedge(parent, V(t, h, w / 2), cf * CFrame.new(w / 4, h / 2, 0) * CFrame.Angles(0, -math.pi / 2, 0), color, mat or M.Limestone)
+end
+-- square spire made of shrinking blocks, with a little finial
+WB.lonSpire = function(parent, pos, base, height, steps, color, tipColor, mat)
+	for i = 0, steps - 1 do
+		local w = math.max(base * (1 - i / steps), 0.6)
+		box(parent, V(w, height / steps, w), CFrame.new(pos + V(0, (i + 0.5) * height / steps, 0)), color, mat or M.Slate)
 	end
-	for i = 0, 5 do
-		local w = 19 - i * 3.2
-		box(f, V(w, 5, w), CFrame.new(tp + V(0, 102.5 + i * 5, 0)), i % 2 == 0 and C(60, 80, 70) or stone, M.Slate)
+	if tipColor then
+		ball(parent, math.max(base * 0.12, 0.8), pos + V(0, height + 0.4, 0), tipColor, M.Metal)
 	end
-	masonry(f, CFrame.new(tp + V(70, 0, 0)), 120, 24, 3, { wall = stone, mat = M.Sandstone, glass = C(50, 55, 60) })
-	-- tower bridge
-	local bp = o + V(140, 0, -230)
-	box(f, V(16, 1, 150), CFrame.new(bp + V(0, 0.9, 0)), C(110, 110, 120), M.Concrete)
-	for _, zz in ipairs({ -22, 22 }) do
-		for _, x in ipairs({ -8.5, 8.5 }) do
-			box(f, V(5, 55, 14), CFrame.new(bp + V(x, 27.5, zz)), stone, M.Sandstone)
-		end
-		box(f, V(22, 40, 14), CFrame.new(bp + V(0, 35, zz)), stone, M.Sandstone)
-		for _, x in ipairs({ -8, 8 }) do
-			for _, dz in ipairs({ -5, 5 }) do
-				vcyl(f, 10, 3, bp + V(x, 60, zz + dz), stone, M.Sandstone)
-				cone(f, bp + V(x, 65, zz + dz), 4, 8, 4, C(60, 80, 70))
+end
+-- a gothic pinnacle (thin shaft + pointed top)
+WB.lonPin = function(parent, pos, w, h, color)
+	box(parent, V(w, h * 0.6, w), CFrame.new(pos + V(0, h * 0.3, 0)), color, M.Sandstone)
+	WB.lonSpire(parent, pos + V(0, h * 0.6, 0), w, h * 0.4, 3, color, nil, M.Sandstone)
+end
+-- hollow building you can walk into. cf = floor centre, LookVector = the door side.
+WB.lonHall = function(parent, cf, W, D, H, wallC, mat, doorW, doorH, opts)
+	opts = opts or {}
+	local t = 1.5
+	box(parent, V(W, 0.6, D), cf * CFrame.new(0, 0, 0), opts.floor or C(220, 214, 200), opts.floorMat or M.Marble)
+	if not opts.noRoof then
+		box(parent, V(W + 1, 1.5, D + 1), cf * CFrame.new(0, H + 0.75, 0), opts.roof or wallC, mat)
+	end
+	box(parent, V(W, H, t), cf * CFrame.new(0, H / 2, D / 2 - t / 2), wallC, mat)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(parent, V(t, H, D), cf * CFrame.new(sx * (W / 2 - t / 2), H / 2, 0), wallC, mat)
+		local sw = (W - doorW) / 2
+		box(parent, V(sw, H, t), cf * CFrame.new(sx * (doorW / 2 + sw / 2), H / 2, -D / 2 + t / 2), wallC, mat)
+	end
+	if H > doorH then
+		box(parent, V(doorW, H - doorH, t), cf * CFrame.new(0, doorH + (H - doorH) / 2, -D / 2 + t / 2), wallC, mat)
+	end
+	-- warm lights inside
+	for _, zz in ipairs({ -D / 4, D / 4 }) do
+		local lp = box(parent, V(math.min(W * 0.5, 16), 0.3, 3), cf * CFrame.new(0, H - 0.3, zz), C(255, 246, 228), M.Neon, { CanCollide = false })
+		local l = Instance.new("PointLight")
+		l.Range, l.Brightness, l.Color = math.min(40, math.max(W, D) * 0.7), 0.9, C(255, 240, 215)
+		l.Parent = lp
+	end
+end
+-- a framed "painting" on a wall: cf faces out of the wall (LookVector = into the room)
+WB.lonPainting = function(parent, cf, w, h, colors, caption)
+	box(parent, V(w + 0.8, h + 0.8, 0.3), cf, C(180, 140, 60), M.Metal)
+	local n = #colors
+	for i, col in ipairs(colors) do
+		box(parent, V(w, h / n, 0.2), cf * CFrame.new(0, -h / 2 + (i - 0.5) * h / n, -0.2), col, SMOOTH)
+	end
+	if caption then
+		sign(parent, caption, cf * CFrame.new(0, -h / 2 - 1.4, -0.1), V(math.max(w, 6), 0.9, 0.15), C(30, 30, 34), C(240, 230, 200))
+	end
+end
+
+-- London people: King's Guards, Yeoman Warders ("Beefeaters"), gold living statues and lots of umbrellas
+WB.londonDress = function(model, spec)
+	local function paint(names, color, mat)
+		for _, n in ipairs(names) do
+			local p = model:FindFirstChild(n)
+			if p then
+				p.Color = color
+				if mat then
+					p.Material = mat
+				end
 			end
 		end
 	end
-	box(f, V(6, 4, 30), CFrame.new(bp + V(0, 46, 0)), C(110, 170, 220), M.Metal)
-	-- giant wheel
-	local wc = o + V(-40, 48, -300)
-	local Rw = 42
-	for i = 0, 35 do
-		local a = math.rad(i * 10)
-		box(f, V(1.6, 2 * math.pi * Rw / 36 + 0.6, 1.6), CFrame.new(wc) * CFrame.Angles(0, 0, a) * CFrame.new(Rw, 0, 0), C(230, 230, 240), M.Metal)
-		if i % 3 == 0 then
-			box(f, V(Rw, 0.5, 0.5), CFrame.new(wc) * CFrame.Angles(0, 0, a) * CFrame.new(Rw / 2, 0, 0), C(200, 200, 210), M.Metal)
-			ball(f, 4, wc + V(math.cos(a) * Rw, math.sin(a) * Rw - 2.5, 0), C(170, 220, 255), M.Glass, { Transparency = 0.2 })
+	local LEGS = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg" }
+	local ARMS = { "LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm" }
+	if spec.kingsGuard then
+		local red, black = C(190, 22, 32), C(18, 18, 22)
+		paint({ "UpperTorso", "LowerTorso" }, red, M.Fabric)
+		paint(ARMS, red, M.Fabric)
+		paint(LEGS, black, M.Fabric)
+		paint({ "LeftFoot", "RightFoot" }, black, M.SmoothPlastic)
+		paint({ "LeftHand", "RightHand" }, C(245, 245, 245), M.Fabric)
+		attach(model, "UpperTorso", V(2.12, 0.3, 1.14), CFrame.new(0, -0.55, 0), C(245, 245, 245), M.Fabric) -- white belt
+		attach(model, "UpperTorso", V(0.3, 1.6, 1.16), CFrame.new(0, 0.05, 0), C(212, 175, 55), M.Metal) -- gold buttons
+		attach(model, "Head", V(1.75, 2.7, 1.75), CFrame.new(0, 1.45, 0.05), black, M.Fabric) -- tall bearskin hat
+		attach(model, "Head", V(0.12, 0.9, 0.12), CFrame.new(0.55, -0.2, -0.75), C(240, 240, 240), M.Fabric) -- chin strap
+	elseif spec.beefeater then
+		local navy, red = C(26, 26, 60), C(200, 30, 35)
+		paint({ "UpperTorso", "LowerTorso" }, navy, M.Fabric)
+		paint(ARMS, navy, M.Fabric)
+		paint(LEGS, navy, M.Fabric)
+		paint({ "LeftFoot", "RightFoot" }, C(18, 18, 20), M.SmoothPlastic)
+		attach(model, "UpperTorso", V(2.14, 0.22, 1.16), CFrame.new(0, 0.5, 0), red, M.Fabric)
+		attach(model, "UpperTorso", V(2.14, 0.22, 1.16), CFrame.new(0, -0.5, 0), red, M.Fabric)
+		attach(model, "UpperTorso", V(0.5, 0.6, 1.17), CFrame.new(0, 0, 0), red, M.Fabric) -- crown badge
+		attach(model, "Head", V(0.35, 1.9, 1.9), CFrame.new(0, 0.78, 0) * CFrame.Angles(0, 0, math.rad(90)), C(20, 20, 40), M.Fabric, Enum.PartType.Cylinder)
+	elseif spec.goldStatue then
+		for _, d in ipairs(model:GetDescendants()) do
+			if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
+				d.Color = C(205, 165, 60)
+				d.Material = M.Metal
+			end
+		end
+	elseif spec.umbrella then
+		local col = pick({ C(20, 20, 24), C(20, 20, 24), C(170, 25, 35), C(30, 60, 140), C(240, 200, 40) })
+		attach(model, "RightHand", V(0.12, 3.4, 0.12), CFrame.new(0, 1.6, 0), C(30, 30, 30), M.Metal)
+		attach(model, "RightHand", V(0.5, 4.6, 4.6), CFrame.new(0, 3.3, 0) * CFrame.Angles(0, 0, math.rad(90)), col, M.Fabric, Enum.PartType.Cylinder)
+	end
+end
+
+-- THAMES: granite embankment walls, Victorian lamps, plane trees, benches and promenades on both banks
+WB.lonRiver = function(z)
+	local o = z.origin
+	local f = folder("Thames Embankment", z.folder)
+	local granite, lampC = C(150, 148, 140), C(28, 48, 40)
+	local bridgesX = { -110, -40, 110, 220 }
+	local function nearBridge(x, d)
+		for _, bx in ipairs(bridgesX) do
+			if math.abs(x - bx) < d then
+				return true
+			end
+		end
+		return false
+	end
+	for _, side in ipairs({ { -187, 1 }, { -273, -1 } }) do
+		local zz, s = side[1], side[2]
+		for _, hx in ipairs({ -725, 725 }) do
+			box(f, V(1450, 9, 1.2), CFrame.new(o + V(hx, -3.5, zz + s * 0.6)), granite, M.Granite)
+			box(f, V(1450, 1.5, 1.4), CFrame.new(o + V(hx, 0.75, zz + s * 0.7)), granite:Lerp(C(255, 255, 255), 0.1), M.Granite)
+			box(f, V(1450, 0.3, 9), CFrame.new(o + V(hx, 0.1 + LIFT, zz + s * 5.8)), C(190, 182, 168), M.Pavement, { CanCollide = false })
+		end
+		-- Victorian lamps on the river wall (a few really glow)
+		local k = 0
+		for x = -1100, 1100, 36 do
+			if not nearBridge(x, 16) then
+				k += 1
+				local p = o + V(x, 1.5, zz + s * 0.7)
+				box(f, V(1.4, 1.2, 1.4), CFrame.new(p + V(0, 0.6, 0)), lampC, M.Metal)
+				vcyl(f, 7, 0.45, p + V(0, 4.6, 0), lampC, M.Metal)
+				local lant = box(f, V(1.1, 1.5, 1.1), CFrame.new(p + V(0, 8.7, 0)), C(255, 236, 190), M.Neon, { CanCollide = false })
+				box(f, V(1.5, 0.3, 1.5), CFrame.new(p + V(0, 9.6, 0)), lampC, M.Metal, { CanCollide = false })
+				if k % 4 == 0 then
+					local l = Instance.new("PointLight")
+					l.Range, l.Brightness, l.Color = 16, 0.6, C(255, 225, 170)
+					l.Parent = lant
+				end
+			end
+		end
+		-- plane trees and benches along the promenade (kept clear of the landmarks)
+		for x = -1080, 1080, 30 do
+			local skip = nearBridge(x, 22)
+			if s == -1 and ((x > -262 and x < -118) or (x > 124 and x < 206)) then
+				skip = true -- big wheel, market
+			end
+			if not skip then
+				tree(f, o + V(x, 0, zz + s * (s == 1 and 9 or 13)), C(78, 112, 56), rng:NextNumber(11, 14))
+				if x % 60 == 0 then
+					local bp = o + V(x + 12, 0, zz + s * 5)
+					box(f, V(5, 0.4, 1.6), CFrame.new(bp + V(0, 1.4, 0)), C(110, 80, 50), M.Wood)
+					box(f, V(5, 1.6, 0.3), CFrame.new(bp + V(0, 2.2, s * 0.8)), C(110, 80, 50), M.Wood)
+					box(f, V(5.2, 1.2, 1.4), CFrame.new(bp + V(0, 0.6, 0)), lampC, M.Metal)
+				end
+			end
 		end
 	end
-	for _, x in ipairs({ -10, 10 }) do
-		box(f, V(2, 52, 2), CFrame.new(wc + V(x / 2, -24, 0)) * CFrame.Angles(0, 0, math.rad(x)), C(200, 200, 210), M.Metal)
+	-- river bus pier on the north bank
+	boatDock(z, V(40, 0, -187), V(0, 0, -1))
+	-- a few people strolling along both banks
+	for _, zz in ipairs({ -181, -279 }) do
+		for k = 0, 2 do
+			local x0 = -700 + k * 560
+			addPerson({ zone = z.id, path = { o + V(x0, 0.4, zz), o + V(x0 + 160, 0.4, zz), o + V(x0 + 60, 0.4, zz) }, minY = o.Y - 20 })
+		end
 	end
+end
+
+-- a road bridge over the Thames: deck 10 studs up (river boats pass under), ramps down onto both banks.
+-- piers = list of z positions in the river; style = "westminster" | "london" | "millennium" | "tower"
+WB.lonBridge = function(z, f, x, W, deckY, piers, style)
+	local o = z.origin
+	local zN, zS = -187, -273
+	local rampL = style == "millennium" and 22 or 37
+	local deckC = style == "millennium" and C(190, 195, 200) or C(62, 62, 66)
+	local sideC = (style == "westminster" and C(55, 105, 78)) or (style == "millennium" and C(200, 205, 210)) or (style == "tower" and C(95, 150, 205)) or C(170, 172, 175)
+	local mat = style == "millennium" and M.Metal or M.Asphalt
+	-- main deck over the water
+	box(f, V(W, 1.6, zN - zS), CFrame.new(o + V(x, deckY - 0.8, (zN + zS) / 2)), deckC, mat)
+	-- ramps down to the banks
+	for _, r in ipairs({ { zN, 1 }, { zS, -1 } }) do
+		local top = o + V(x, deckY, r[1])
+		local bot = o + V(x, 0.3, r[1] + r[2] * rampL)
+		local mid = (top + bot) / 2
+		local len = (top - bot).Magnitude
+		local cf = CFrame.lookAt(mid, top)
+		box(f, V(W, 1.2, len + 0.6), cf * CFrame.new(0, -0.6, 0), deckC, mat)
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(0.6, 3, len), cf * CFrame.new(sx * (W / 2 - 0.3), 1.5, 0), sideC, M.Metal)
+		end
+		-- solid fill under the ramp so it doesn't float
+		box(f, V(W - 1, deckY / 2, rampL * 0.5), CFrame.new(o + V(x, deckY / 4 - 0.5, r[1] + r[2] * rampL * 0.25)), C(150, 146, 136), M.Granite)
+	end
+	-- deck sides, parapet / railings
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(1, 3.2, zN - zS), CFrame.new(o + V(x + sx * (W / 2 - 0.5), deckY + 1.6, (zN + zS) / 2)), sideC, style == "westminster" and M.Metal or M.Concrete)
+		box(f, V(1.4, 3, zN - zS), CFrame.new(o + V(x + sx * (W / 2 + 0.2), deckY - 2.5, (zN + zS) / 2)), sideC, M.Metal) -- fascia
+	end
+	-- piers down into the river
+	for _, pz in ipairs(piers) do
+		if style == "millennium" then
+			vcyl(f, deckY + 10, 3, o + V(x, deckY / 2 - 5.5, pz), C(200, 205, 210), M.Metal)
+			for _, sx in ipairs({ -1, 1 }) do
+				box(f, V(0.8, 0.8, 9), CFrame.lookAt(o + V(x + sx * 2.4, deckY - 2, pz), o + V(x + sx * 5, deckY - 1, pz)) * CFrame.Angles(0, math.rad(90), 0), C(200, 205, 210), M.Metal)
+			end
+		else
+			box(f, V(W + 2, deckY + 12, 4), CFrame.new(o + V(x, deckY / 2 - 6.5, pz)), C(150, 146, 136), M.Granite)
+		end
+	end
+	-- arches under the deck between the supports
+	if style == "westminster" then
+		local sup = { zN }
+		for _, pz in ipairs(piers) do
+			table.insert(sup, pz)
+		end
+		table.insert(sup, zS)
+		table.sort(sup)
+		for i = 1, #sup - 1 do
+			local a, b = sup[i] + 2, sup[i + 1] - 2
+			local n = 8
+			for k = 0, n - 1 do
+				local t0, t1 = k / n, (k + 1) / n
+				local p0 = o + V(x, 1.5 + (deckY - 3.5) * math.sin(math.pi * t0), a + (b - a) * t0)
+				local p1 = o + V(x, 1.5 + (deckY - 3.5) * math.sin(math.pi * t1), a + (b - a) * t1)
+				for _, sx in ipairs({ -1, 1 }) do
+					box(f, V(1.2, 1, (p1 - p0).Magnitude + 0.3), CFrame.lookAt((p0 + p1) / 2 + V(sx * (W / 2 - 0.4), 0, 0), p1 + V(sx * (W / 2 - 0.4), 0, 0)), sideC, M.Metal)
+				end
+			end
+		end
+	end
+	-- lamps along the bridge
+	if style ~= "millennium" then
+		for zz = zN - 10, zS + 10, -18 do
+			for _, sx in ipairs({ -1, 1 }) do
+				local p = o + V(x + sx * (W / 2 - 0.5), deckY + 3.2, zz)
+				vcyl(f, 7, 0.4, p + V(0, 3.5, 0), C(30, 50, 40), M.Metal)
+				box(f, V(1, 1.3, 1), CFrame.new(p + V(0, 7.4, 0)), C(255, 236, 190), M.Neon, { CanCollide = false })
+			end
+		end
+	else
+		-- the low "blade of light" suspension cables
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(0.4, 0.4, zN - zS + 40), CFrame.new(o + V(x + sx * (W / 2 + 0.8), deckY + 1, (zN + zS) / 2)), C(225, 228, 232), M.Metal)
+			box(f, V(0.2, 1.3, zN - zS), CFrame.new(o + V(x + sx * (W / 2 - 0.1), deckY + 0.65, (zN + zS) / 2)), C(200, 220, 230), M.Glass, { Transparency = 0.4 })
+		end
+	end
+	-- flat road from the end of each ramp to the city street
+	if style ~= "millennium" then
+		box(f, V(W, 0.4, 28), CFrame.new(o + V(x, 0.05 + LIFT, zN + rampL + 14)), ASPHALT, M.Asphalt, { CanCollide = false })
+		box(f, V(W, 0.4, 10), CFrame.new(o + V(x, 0.05 + LIFT, zS - rampL - 5)), ASPHALT, M.Asphalt, { CanCollide = false })
+	end
+end
+
+-- TOWER BRIDGE: two stone towers in the river, blue suspension spans, and the high walkways with a glass floor
+WB.lonTowerBridge = function(z)
+	local o = z.origin
+	local f = folder("Tower Bridge", z.folder)
+	local X, deckY = 220, 10
+	WB.lonBridge(z, f, X, 20, deckY, {}, "tower")
+	local stone, slate, blue, white = C(208, 196, 170), C(70, 82, 92), C(95, 150, 205), C(240, 242, 245)
+	local walkY = 55
+	for _, tz in ipairs({ -205, -255 }) do
+		local p = o + V(X, 0, tz)
+		-- pier in the water
+		box(f, V(30, 14, 22), CFrame.new(p + V(0, -4, 0)), C(150, 146, 136), M.Granite)
+		-- legs either side of the roadway arch
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(6, 70, 16), CFrame.new(p + V(sx * 13, 35, 0)), stone, M.Sandstone)
+			-- corner turrets
+			for _, sz in ipairs({ -1, 1 }) do
+				local tp = p + V(sx * 13.5, 70, sz * 7)
+				vcyl(f, 12, 4.2, tp + V(0, 6, 0), stone, M.Sandstone)
+				WB.lonSpire(f, tp + V(0, 12, 0), 4.6, 10, 5, slate, C(212, 175, 55))
+			end
+		end
+		-- the body above the roadway arch
+		box(f, V(32, 48, 16), CFrame.new(p + V(0, 46, 0)), stone, M.Sandstone)
+		box(f, V(18, 3, 16.4), CFrame.new(p + V(0, 20.5, 0)), stone:Lerp(C(0, 0, 0), 0.1), M.Sandstone) -- arch head
+		-- tall gothic windows on the river faces
+		for _, sz in ipairs({ -1, 1 }) do
+			for _, wx in ipairs({ -7, 0, 7 }) do
+				box(f, V(2.2, 9, 0.3), CFrame.new(p + V(wx, 40, sz * 8.1)), C(40, 50, 60), M.Glass)
+				box(f, V(2.2, 6, 0.3), CFrame.new(p + V(wx, 58, sz * 8.1)), C(40, 50, 60), M.Glass)
+			end
+		end
+		-- pointed roof and central spire
+		WB.lonGable(f, CFrame.new(p + V(0, 70, 0)), 30, 9, 16, slate)
+		WB.lonSpire(f, p + V(0, 78, 0), 5, 14, 5, slate, C(212, 175, 55))
+		-- side spans: blue chains from the tower top down to the bank
+		local bank = tz > -230 and -183 or -277
+		for _, sx in ipairs({ -1, 1 }) do
+			local a = p + V(sx * 9.5, 52, (tz > -230) and 8 or -8)
+			local b = o + V(X + sx * 9.5, deckY + 4, bank + ((tz > -230) and 14 or -14))
+			local mid = (a + b) / 2 + V(0, -3, 0)
+			for _, seg in ipairs({ { a, mid }, { mid, b } }) do
+				box(f, V(1.6, 2.2, (seg[2] - seg[1]).Magnitude + 1), CFrame.lookAt((seg[1] + seg[2]) / 2, seg[2]), blue, M.Metal)
+			end
+			for t = 0.25, 0.75, 0.25 do
+				local q = a:Lerp(b, t) + V(0, -3 * math.sin(math.pi * t), 0)
+				box(f, V(0.4, q.Y - (o.Y + deckY), 0.4), CFrame.new(V(q.X, (q.Y + o.Y + deckY) / 2, q.Z)), blue, M.Metal)
+			end
+		end
+	end
+	-- the high-level walkway between the towers (blue lattice, glass sides and a glass floor in the middle)
+	local z1, z2 = -213, -247
+	local wc = o + V(X, walkY, (z1 + z2) / 2)
+	local L = z1 - z2
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(3.2, 1, L), CFrame.new(wc + V(sx * 3.4, -0.5, 0)), C(120, 110, 100), M.WoodPlanks)
+		box(f, V(0.6, 8, L), CFrame.new(wc + V(sx * 5.3, 4, 0)), C(170, 205, 225), M.Glass, { Transparency = 0.55 })
+		for zz = z2 + 2, z1 - 2, 4 do
+			box(f, V(0.8, 8.6, 0.8), CFrame.new(o + V(X + sx * 5.6, walkY + 4, zz)), blue, M.Metal)
+		end
+		box(f, V(1.2, 1.8, L), CFrame.new(wc + V(sx * 5.6, -1.4, 0)), blue, M.Metal) -- truss chords
+		box(f, V(1.2, 1.8, L), CFrame.new(wc + V(sx * 5.6, 8.6, 0)), blue, M.Metal)
+	end
+	local glassFloor = box(f, V(3.6, 0.6, L), CFrame.new(wc + V(0, -0.3, 0)), C(190, 225, 240), M.Glass, { Transparency = 0.45, Reflectance = 0.1 })
+	glassFloor.Name = "GlassFloor"
+	box(f, V(11.6, 0.8, L), CFrame.new(wc + V(0, 9.2, 0)), blue, M.Metal) -- roof
+	label(glassFloor, "😱 GLASS FLOOR — look down at the road 45 m below!", 3, C(200, 235, 255), 18, 2)
+	-- lift doors: on the deck by the north tower, and on the walkway
+	box(f, V(4.4, 0.6, 3.4), CFrame.new(o + V(X + 6.5, deckY + 7.3, -191)), C(95, 150, 205), M.Metal)
+	local d0 = box(f, V(4, 7, 3), CFrame.new(o + V(X + 6.5, deckY + 3.5, -191)), C(80, 60, 40), M.Wood)
+	label(d0, "🛗 HIGH WALKWAYS\nglass floor, 42 m up", 5, C(200, 230, 255), 12, 2.5)
+	prompt(d0, "Lift to the walkways 🛗", "Tower Bridge", "towerLift", "towerbridge:0:1")
+	local d1 = box(f, V(4, 7, 0.4), CFrame.new(o + V(X, walkY + 3.5, -213.2)), C(80, 60, 40), M.Wood)
+	prompt(d1, "Lift down 🛗", "Back to the bridge deck", "towerLift", "towerbridge:1:0")
+	WB.lifts = WB.lifts or {}
+	WB.lifts.towerbridge = {
+		zone = "london", heights = { [0] = 9, [1] = 42 },
+		names = { [0] = "the bridge deck", [1] = "the HIGH WALKWAYS (glass floor!)" },
+		spots = {
+			[0] = CFrame.lookAt(o + V(X - 4, deckY + 3, -190), o + V(X - 4, deckY + 3, -170)),
+			[1] = CFrame.lookAt(o + V(X, walkY + 3, -222), o + V(X + 40, walkY + 3, -222)),
+		},
+		xp = "Tower Bridge walkway", post = "Standing on the GLASS FLOOR of Tower Bridge, 42 m above the Thames! 😱🌉",
+	}
+	-- people on the deck
+	addPerson({ zone = z.id, path = { o + V(X - 6, deckY + 0.4, -190), o + V(X - 6, deckY + 0.4, -268) }, minY = o.Y - 10 })
+	addPerson({ zone = z.id, path = { o + V(X + 6, deckY + 0.4, -268), o + V(X + 6, deckY + 0.4, -190) }, minY = o.Y - 10 })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(o + V(X - 2, walkY, -230), o + V(X - 30, walkY, -230)) })
+end
+
+-- PALACE OF WESTMINSTER with BIG BEN (Elizabeth Tower), the Victoria Tower and the central spire
+WB.lonWestminster = function(z)
+	local o = z.origin
+	local f = folder("Palace of Westminster", z.folder)
+	local stone = C(214, 194, 146)
+	local dark = C(48, 52, 58)
+	local slate = C(70, 84, 88)
+	local x1, x2, z1, z2, H = -306, -160, -170, -128, 30
+	local cx, cz = (x1 + x2) / 2, (z1 + z2) / 2
+	box(f, V(x2 - x1, H, z2 - z1), CFrame.new(o + V(cx, H / 2, cz)), stone, M.Sandstone)
+	WB.lonGable(f, CFrame.new(o + V(cx, H, cz)), x2 - x1 - 4, 9, z2 - z1 - 6, slate)
+	-- the river front and the street front: rows of tall windows between buttresses topped with pinnacles
+	for _, side in ipairs({ { z1, -1 }, { z2, 1 } }) do
+		local fz = side[1] + side[2] * 0.25
+		for _, wy in ipairs({ 7, 15.5, 24 }) do
+			box(f, V(x2 - x1 - 2, 4.6, 0.3), CFrame.new(o + V(cx, wy, fz)), dark, M.Glass)
+		end
+		for x = x1 + 2, x2 - 2, 6 do
+			box(f, V(1.3, H + 2, 1.3), CFrame.new(o + V(x, (H + 2) / 2, side[1] + side[2] * 0.4)), stone:Lerp(C(255, 255, 255), 0.08), M.Sandstone)
+			WB.lonPin(f, o + V(x, H + 2, side[1] + side[2] * 0.4), 1.3, 6, stone)
+		end
+		box(f, V(x2 - x1, 1.6, 1), CFrame.new(o + V(cx, H + 0.4, side[1] + side[2] * 0.3)), stone:Lerp(C(0, 0, 0), 0.08), M.Sandstone)
+	end
+	-- river terrace in front (the MPs' terrace with green awnings)
+	box(f, V(x2 - x1, 1, 8), CFrame.new(o + V(cx, 0.5, z1 - 4)), C(190, 180, 160), M.Limestone)
+	for x = x1 + 20, x2 - 20, 30 do
+		box(f, V(14, 0.4, 7), CFrame.new(o + V(x, 7, z1 - 4)) * CFrame.Angles(math.rad(-12), 0, 0), C(40, 100, 60), M.Fabric, { CanCollide = false })
+	end
+	-- central spire (octagonal lantern over the Central Lobby)
+	local cp = o + V(-236, H, cz)
+	vcyl(f, 22, 15, cp + V(0, 11, 0), stone, M.Sandstone)
+	for k = 0, 7 do
+		local a = k * math.pi / 4
+		WB.lonPin(f, cp + V(math.cos(a) * 7.2, 22, math.sin(a) * 7.2), 1.2, 7, stone)
+	end
+	WB.lonSpire(f, cp + V(0, 22, 0), 12, 32, 8, stone, C(212, 175, 55), M.Sandstone)
+	-- VICTORIA TOWER at the west end (with the flag on top)
+	local vt = o + V(-318, 0, -150)
+	box(f, V(24, 98, 24), CFrame.new(vt + V(0, 49, 0)), stone, M.Sandstone)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			box(f, V(3.2, 104, 3.2), CFrame.new(vt + V(sx * 11.4, 52, sz * 11.4)), stone:Lerp(C(255, 255, 255), 0.08), M.Sandstone)
+			WB.lonPin(f, vt + V(sx * 11.4, 104, sz * 11.4), 3, 14, stone)
+		end
+	end
+	for _, face in ipairs({ V(0, 0, -12.2), V(0, 0, 12.2), V(-12.2, 0, 0), V(12.2, 0, 0) }) do
+		local wide = face.X == 0
+		for _, wy in ipairs({ 40, 58, 76 }) do
+			box(f, wide and V(14, 12, 0.3) or V(0.3, 12, 14), CFrame.new(vt + face + V(0, wy, 0)), dark, M.Glass)
+		end
+	end
+	box(f, V(11, 18, 0.4), CFrame.new(vt + V(0, 9, -12.2)), C(30, 26, 22), M.Wood) -- the royal entrance arch
+	vcyl(f, 14, 0.5, vt + V(0, 105, 0), C(240, 240, 240), M.Metal)
+	box(f, V(0.2, 4, 7), CFrame.new(vt + V(0, 109.5, 3.6)), C(30, 50, 140), M.Fabric)
+	box(f, V(0.22, 1, 7), CFrame.new(vt + V(0, 109.5, 3.6)), C(205, 30, 40), M.Fabric)
+	box(f, V(0.22, 4, 1), CFrame.new(vt + V(0, 109.5, 3.6)), C(205, 30, 40), M.Fabric)
+
+	-- BIG BEN: the clock tower at the east end, by Westminster Bridge
+	local bb = o + V(-152, 0, -152)
+	local bw = 14
+	box(f, V(bw, 64, bw), CFrame.new(bb + V(0, 32, 0)), stone, M.Sandstone)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			box(f, V(1.6, 64, 1.6), CFrame.new(bb + V(sx * 6.8, 32, sz * 6.8)), stone:Lerp(C(255, 255, 255), 0.1), M.Sandstone)
+		end
+	end
+	-- long recessed window panels up the shaft
+	for _, face in ipairs({ V(0, 0, -7.05), V(0, 0, 7.05), V(-7.05, 0, 0), V(7.05, 0, 0) }) do
+		for _, off in ipairs({ -2.6, 2.6 }) do
+			local pos = bb + face + (face.X == 0 and V(off, 0, 0) or V(0, 0, off))
+			box(f, face.X == 0 and V(1.6, 44, 0.3) or V(0.3, 44, 1.6), CFrame.new(pos + V(0, 34, 0)), dark, M.Glass)
+		end
+	end
+	-- clock stage: four big clock faces with gold rims; the hands show London time (moved on each screen)
+	box(f, V(bw + 3, 16, bw + 3), CFrame.new(bb + V(0, 72, 0)), stone, M.Sandstone)
+	for i = 0, 3 do
+		local yaw = i * math.pi / 2
+		local out = V(math.sin(yaw), 0, math.cos(yaw))
+		local c = bb + V(0, 72, 0) + out * 8.6
+		local fc = CFrame.lookAt(c, c + out)
+		local rim = box(f, V(0.4, 13.6, 13.6), fc * CFrame.Angles(0, math.rad(90), 0), C(200, 165, 70), M.Metal)
+		rim.Shape = Enum.PartType.Cylinder
+		local disc = box(f, V(0.4, 12, 12), fc * CFrame.new(0, 0, -0.15) * CFrame.Angles(0, math.rad(90), 0), C(250, 246, 225), SMOOTH)
+		disc.Shape = Enum.PartType.Cylinder
+		for h = 0, 11 do
+			local a = h * math.pi / 6
+			box(f, V(0.35, 1.3, 0.2), fc * CFrame.Angles(0, 0, a) * CFrame.new(0, 5, -0.4), C(25, 25, 30), SMOOTH, { CanCollide = false })
+		end
+		for _, hand in ipairs({ { "h", 3.6, 0.55 }, { "m", 5.2, 0.35 } }) do
+			local hp = box(f, V(hand[3], hand[2], 0.15), fc * CFrame.new(0, hand[2] / 2, -0.45), C(20, 20, 24), M.Metal, { CanCollide = false })
+			hp.Name = "BigBenHand"
+			hp:SetAttribute("Hand", hand[1])
+			hp:SetAttribute("Face", fc)
+			hp:SetAttribute("Len", hand[2])
+			CollectionService:AddTag(hp, "BigBenHand")
+		end
+	end
+	-- belfry with arched openings, then the steep gold-and-slate spire
+	box(f, V(bw, 12, bw), CFrame.new(bb + V(0, 86, 0)), stone, M.Sandstone)
+	for _, face in ipairs({ V(0, 0, -7.05), V(0, 0, 7.05), V(-7.05, 0, 0), V(7.05, 0, 0) }) do
+		for _, off in ipairs({ -3.2, 0, 3.2 }) do
+			local pos = bb + face + (face.X == 0 and V(off, 0, 0) or V(0, 0, off))
+			box(f, face.X == 0 and V(2, 7, 0.3) or V(0.3, 7, 2), CFrame.new(pos + V(0, 86, 0)), C(25, 25, 30), M.Slate)
+		end
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			WB.lonPin(f, bb + V(sx * 6.4, 92, sz * 6.4), 1.6, 9, C(212, 175, 55))
+		end
+	end
+	WB.lonSpire(f, bb + V(0, 92, 0), 12, 22, 9, slate, C(212, 175, 55))
+	vcyl(f, 5, 0.4, bb + V(0, 116, 0), C(212, 175, 55), M.Metal)
+	sign(f, "BIG BEN · ELIZABETH TOWER", CFrame.new(bb + V(0, 4, 7.3)) * CFrame.Angles(0, math.pi, 0), V(12, 1.4, 0.3), C(25, 30, 40), C(240, 220, 150))
+	-- people looking up at it, and a red phone box + post box on the corner
+	for k = 0, 3 do
+		local p = o + V(-140 + k * 3, 0.4, -118)
+		addPerson({ zone = z.id, cf = CFrame.lookAt(p, bb + V(0, 0.4, 0)), wave = k == 1 })
+	end
+	local pb = o + V(-132, 0, -125)
+	box(f, V(3.2, 8, 3.2), CFrame.new(pb + V(0, 4, 0)), C(200, 25, 30), M.Metal)
+	box(f, V(2.6, 5, 3.3), CFrame.new(pb + V(0, 4.3, 0)), C(150, 190, 210), M.Glass, { Transparency = 0.4 })
+	box(f, V(3.3, 0.8, 3.3), CFrame.new(pb + V(0, 8.2, 0)), C(200, 25, 30), M.Metal)
+	vcyl(f, 3.4, 1.4, o + V(-127, 1.7, -125), C(200, 25, 30), M.Metal)
+
+	-- WESTMINSTER ABBEY (behind the palace): west towers, long nave with flying buttresses, transepts with a rose window
+	local ab = folder("Westminster Abbey", z.folder)
+	local ac, acDark = C(206, 196, 176), C(170, 160, 140)
+	local nz = -55
+	box(ab, V(56, 32, 24), CFrame.new(o + V(-276, 16, nz)), ac, M.Limestone) -- nave
+	WB.lonGable(ab, CFrame.new(o + V(-276, 32, nz)), 56, 8, 24, slate)
+	box(ab, V(18, 32, 62), CFrame.new(o + V(-262, 16, nz)), ac, M.Limestone) -- transepts
+	WB.lonGable(ab, CFrame.new(o + V(-262, 32, nz)) * CFrame.Angles(0, math.rad(90), 0), 62, 8, 18, slate)
+	box(ab, V(16, 26, 20), CFrame.new(o + V(-240, 13, nz)), ac, M.Limestone) -- choir & east end
+	WB.lonGable(ab, CFrame.new(o + V(-240, 26, nz)), 16, 6, 20, slate)
+	-- the two west towers and the great west door
+	for _, sz in ipairs({ -1, 1 }) do
+		local tp = o + V(-309, 0, nz + sz * 8)
+		box(ab, V(10, 62, 10), CFrame.new(tp + V(0, 31, 0)), ac, M.Limestone)
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sz2 in ipairs({ -1, 1 }) do
+				WB.lonPin(ab, tp + V(sx * 4.4, 62, sz2 * 4.4), 1.4, 9, ac)
+			end
+		end
+		box(ab, V(0.3, 12, 4), CFrame.new(tp + V(-5.1, 44, 0)), C(35, 35, 40), M.Glass)
+		box(ab, V(0.3, 2.6, 2.6), CFrame.new(tp + V(-5.1, 54, 0)), C(70, 90, 160), M.Neon) -- clock faces
+	end
+	box(ab, V(4, 34, 6), CFrame.new(o + V(-306, 17, nz)), ac, M.Limestone)
+	box(ab, V(0.4, 13, 6), CFrame.new(o + V(-308.2, 6.5, nz)), C(45, 30, 22), M.Wood)
+	box(ab, V(0.3, 14, 6), CFrame.new(o + V(-308.2, 22, nz)), C(60, 70, 130), M.Glass) -- great west window
+	-- flying buttresses down both sides of the nave
+	for x = -300, -254, 8 do
+		for _, sz in ipairs({ -1, 1 }) do
+			box(ab, V(2, 20, 2), CFrame.new(o + V(x, 10, nz + sz * 17)), acDark, M.Limestone)
+			WB.lonPin(ab, o + V(x, 20, nz + sz * 17), 2, 6, ac)
+			box(ab, V(1.2, 1.2, 7), CFrame.new(o + V(x, 25, nz + sz * 14.5)) * CFrame.Angles(math.rad(sz * 30), 0, 0), acDark, M.Limestone)
+			box(ab, V(3, 12, 0.3), CFrame.new(o + V(x + 4, 18, nz + sz * 12.1)), C(70, 80, 130), M.Glass)
+		end
+	end
+	-- the rose window on the north transept
+	local rw = box(ab, V(0.4, 11, 11), CFrame.new(o + V(-262, 22, nz + 31.2)) * CFrame.Angles(0, math.rad(90), 0), C(150, 60, 120), M.Glass)
+	rw.Shape = Enum.PartType.Cylinder
+	box(ab, V(5, 12, 0.4), CFrame.new(o + V(-262, 6, nz + 31.2)), C(45, 30, 22), M.Wood)
+	for k = 0, 3 do
+		local p = o + V(-322, 0.4, nz - 10 + k * 6)
+		addPerson({ zone = z.id, cf = CFrame.lookAt(p, o + V(-309, 0.4, nz)), wave = k == 2 })
+	end
+end
+
+-- TRAFALGAR SQUARE (the tall column, four lions, fountains) and the NATIONAL GALLERY (walk in and see the paintings)
+WB.lonTrafalgar = function(z)
+	local o = z.origin
+	local f = folder("Trafalgar Square", z.folder)
+	local cx = -165
+	local paving = C(200, 192, 176)
+	box(f, V(84, 0.4, 58), CFrame.new(o + V(cx, 0.2, -68)), paving, M.Limestone)
+	-- the column
+	local nc = o + V(cx, 0, -72)
+	box(f, V(12, 3, 12), CFrame.new(nc + V(0, 1.5, 0)), C(185, 180, 170), M.Granite)
+	box(f, V(9, 9, 9), CFrame.new(nc + V(0, 7.5, 0)), C(200, 195, 185), M.Granite)
+	vcyl(f, 52, 4.4, nc + V(0, 38, 0), C(214, 208, 196), M.Granite)
+	box(f, V(6.4, 2.4, 6.4), CFrame.new(nc + V(0, 65.2, 0)), C(120, 110, 80), M.Metal)
+	vcyl(f, 3, 3, nc + V(0, 67.9, 0), C(90, 90, 92), M.Granite)
+	box(f, V(1.6, 3, 1.2), CFrame.new(nc + V(0, 70.9, 0)), C(80, 82, 84), M.Granite) -- the admiral's statue
+	ball(f, 1.1, nc + V(0, 73, 0), C(80, 82, 84), M.Granite)
+	box(f, V(1.3, 0.5, 0.9), CFrame.new(nc + V(0, 73.6, 0)), C(70, 72, 74), M.Granite)
+	-- four bronze lions
+	for _, q in ipairs({ { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }) do
+		local lp = nc + V(q[1] * 9.5, 0, q[2] * 9.5)
+		box(f, V(5, 3, 8), CFrame.new(lp + V(0, 1.5, 0)), C(185, 180, 170), M.Granite)
+		local face = CFrame.lookAt(lp + V(0, 4.2, 0), lp + V(q[1] * 2, 4.2, q[2] * 2))
+		local bronze = C(62, 55, 42)
+		box(f, V(2.6, 2, 5), face * CFrame.new(0, 0, 0.6), bronze, M.Metal)
+		ball(f, 2.8, (face * CFrame.new(0, 0.9, -2.2)).Position, C(70, 60, 44), M.Metal)
+		box(f, V(1.4, 1.2, 1.4), face * CFrame.new(0, 0.6, -3.4), bronze, M.Metal)
+		for _, sx in ipairs({ -0.8, 0.8 }) do
+			box(f, V(0.7, 0.6, 2.4), face * CFrame.new(sx, -0.7, -2.8), bronze, M.Metal)
+		end
+	end
+	-- two fountains with water jets
+	for _, fx in ipairs({ -18, 18 }) do
+		local fp = o + V(cx + fx, 0, -58)
+		vcyl(f, 1.6, 16, fp + V(0, 0.8, 0), C(190, 182, 168), M.Limestone)
+		vcyl(f, 0.3, 14.6, fp + V(0, 1.5, 0), C(60, 130, 170), M.Glass, { Transparency = 0.25, CanCollide = false })
+		vcyl(f, 5, 2, fp + V(0, 3, 0), C(190, 182, 168), M.Limestone)
+		local jet = vcyl(f, 0.5, 2.6, fp + V(0, 5.6, 0), C(190, 182, 168), M.Limestone)
+		local pe = Instance.new("ParticleEmitter")
+		pe.Color = ColorSequence.new(C(215, 235, 255))
+		pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1.2) })
+		pe.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+		pe.Lifetime = NumberRange.new(1, 1.4)
+		pe.Rate = 45
+		pe.Speed = NumberRange.new(16, 20)
+		pe.SpreadAngle = Vector2.new(8, 8)
+		pe.Acceleration = V(0, -30, 0)
+		pe.EmissionDirection = Enum.NormalId.Top
+		pe.Parent = jet
+	end
+	-- red bus-stop style info board
+	local ib = box(f, V(6, 4, 0.5), CFrame.new(o + V(cx - 30, 3, -95)), C(200, 25, 30), M.Metal)
+	label(ib, "🦁 TRAFALGAR SQUARE\nThe tall column is 52 m high", 4, C(255, 230, 200), 14, 3)
+	-- tourists, pigeons-feeders and a painter
+	for k = 0, 5 do
+		local p = o + V(cx - 30 + k * 12, 0.4, -84 + (k % 2) * 30)
+		addPerson({ zone = z.id, path = { p, p + V(10, 0, -8), p + V(-6, 0, 12) }, minY = o.Y - 20 })
+	end
+
+	-- NATIONAL GALLERY: columned portico and a small dome; inside, a long gallery of paintings
+	local g = folder("National Gallery", z.folder)
+	local gs = C(222, 210, 186)
+	local gc = CFrame.lookAt(o + V(cx, 3, -26), o + V(cx, 3, -60)) -- floor centre, door faces the square
+	box(g, V(84, 3, 32), CFrame.new(o + V(cx, 1.5, -29)), C(200, 190, 170), M.Limestone) -- raised terrace
+	WB.lonHall(g, gc, 70, 22, 18, gs, M.Limestone, 8, 11, { floor = C(150, 120, 90), floorMat = M.WoodPlanks })
+	for _, sx in ipairs({ -1, 1 }) do
+		box(g, V(7, 18, 22), gc * CFrame.new(sx * 38.5, 9, 0), gs, M.Limestone) -- end pavilions
+	end
+	-- portico: 8 columns, pediment
+	for k = 0, 7 do
+		local x = -14 + k * 4
+		vcyl(g, 16, 1.8, (gc * CFrame.new(x, 8, -14.5)).Position, C(235, 228, 210), M.Limestone)
+	end
+	box(g, V(32, 2, 5), gc * CFrame.new(0, 17, -14.5), gs, M.Limestone)
+	WB.lonPed(g, gc * CFrame.new(0, 18, -14.5), 32, 6, 4, gs)
+	for k = 0, 3 do
+		box(g, V(30, 0.8, 1.2), gc * CFrame.new(0, -2.6 + k * 0.8, -20 + k * 1.2), C(200, 190, 170), M.Limestone) -- steps
+	end
+	-- the little dome
+	vcyl(g, 5, 10, (gc * CFrame.new(0, 21.5, 2)).Position, gs, M.Limestone)
+	ball(g, 10, (gc * CFrame.new(0, 24, 2)).Position, C(110, 130, 120), M.Slate)
+	sign(g, "NATIONAL GALLERY · FREE ENTRY", gc * CFrame.new(0, 13.2, -12.1), V(20, 1.6, 0.3), C(40, 30, 25), C(240, 220, 160))
+	-- paintings inside (colour studies; captions describe famous old works)
+	local paintings = {
+		{ { C(240, 190, 40), C(220, 160, 30), C(90, 120, 60) }, "🌻 Sunflowers in a vase (1888)" },
+		{ { C(250, 170, 90), C(180, 120, 90), C(60, 70, 90) }, "⛵ Old warship towed at sunset (1839)" },
+		{ { C(110, 150, 190), C(200, 210, 190), C(70, 110, 70) }, "🌳 Hay wagon by a stream (1821)" },
+		{ { C(120, 160, 150), C(170, 190, 160), C(90, 130, 110) }, "🪷 Water-lily pond (1916)" },
+		{ { C(70, 50, 40), C(180, 140, 100), C(40, 30, 30) }, "🧑‍🎨 Self-portrait (1669)" },
+		{ { C(60, 90, 160), C(230, 200, 160), C(120, 40, 40) }, "👑 Two ambassadors (1533)" },
+	}
+	local spots = { { -27, 1 }, { -9, 1 }, { 9, 1 }, { 27, 1 }, { -20, -1 }, { 20, -1 } }
+	for i, pt in ipairs(paintings) do
+		local x, sx = spots[i][1], spots[i][2]
+		local wallCF = gc * CFrame.new(x, 8, sx > 0 and 9.3 or -9.3) * CFrame.Angles(0, sx > 0 and 0 or math.pi, 0)
+		WB.lonPainting(g, wallCF, 8, 6, pt[1], pt[2])
+	end
+	for _, x in ipairs({ -12, 12 }) do
+		box(g, V(8, 1.4, 2.4), gc * CFrame.new(x, 0.7, 0), C(110, 30, 40), M.Fabric) -- benches
+	end
+	for k = 0, 3 do
+		local p = (gc * CFrame.new(-20 + k * 13, 0, 4)).Position
+		addPerson({ zone = z.id, cf = CFrame.lookAt(p, p - gc.LookVector) })
+	end
+end
+
+-- COVENT GARDEN: the old market hall with an iron-and-glass roof, cobbled piazza, street performers and theatres
+WB.lonCovent = function(z)
+	local o = z.origin
+	local f = folder("Covent Garden", z.folder)
+	box(f, V(86, 0.4, 86), CFrame.new(o + V(-55, 0.2, -55)), C(140, 132, 122), M.Cobblestone)
+	local mc = o + V(-55, 0, -62)
+	local W, D, H = 50, 28, 11
+	local stone, iron = C(226, 218, 200), C(40, 60, 50)
+	-- columns all round and the glass roof
+	for x = -W / 2, W / 2, 5 do
+		for _, sz in ipairs({ -1, 1 }) do
+			vcyl(f, H, 1.6, mc + V(x, H / 2 + 0.4, sz * D / 2), stone, M.Limestone)
+		end
+	end
+	for zz = -D / 2 + 4.6, D / 2 - 4.6, 4.6 do
+		for _, sx in ipairs({ -1, 1 }) do
+			vcyl(f, H, 1.6, mc + V(sx * W / 2, H / 2 + 0.4, zz), stone, M.Limestone)
+		end
+	end
+	box(f, V(W + 2, 1.6, D + 2), CFrame.new(mc + V(0, H + 1.2, 0)), stone, M.Limestone)
+	for _, sz in ipairs({ -1, 1 }) do
+		local rcf = CFrame.new(mc + V(0, H + 5.6, sz * D / 4)) * CFrame.Angles(math.rad(sz * 32), 0, 0)
+		box(f, V(W, 0.4, D / 2 + 2.6), rcf, C(190, 215, 225), M.Glass, { Transparency = 0.45 })
+		for x = -W / 2, W / 2, 5 do
+			box(f, V(0.4, 0.6, D / 2 + 2.6), CFrame.new(mc + V(x, 0, 0)) * (CFrame.new(-mc) * rcf) * CFrame.new(0, 0.3, 0), iron, M.Metal)
+		end
+	end
+	sign(f, "COVENT GARDEN · MARKET", CFrame.new(mc + V(0, H + 3, -D / 2 - 1.2)), V(22, 2, 0.4), iron, C(240, 220, 150))
+	-- market stalls inside the hall
+	local stalls = { { "🍬 Sweets", C(240, 120, 170) }, { "🫖 Tea", C(60, 130, 90) }, { "🎨 Crafts", C(80, 110, 200) }, { "🧸 Toys", C(240, 180, 40) }, { "🧁 Cakes", C(200, 90, 120) }, { "🕶️ Gifts", C(120, 80, 160) } }
+	for i, st in ipairs(stalls) do
+		local sx = (i <= 3) and -1 or 1
+		local x = -16 + ((i - 1) % 3) * 16
+		local sp = mc + V(x, 0, sx * 6)
+		box(f, V(8, 3, 3), CFrame.new(sp + V(0, 1.9, 0)), C(120, 85, 55), M.Wood)
+		box(f, V(8.6, 0.4, 4), CFrame.new(sp + V(0, 7, sx * 0.4)) * CFrame.Angles(math.rad(sx * -14), 0, 0), st[2], M.Fabric)
+		for k = -1, 1 do
+			box(f, V(0.3, 3.6, 0.3), CFrame.new(sp + V(k * 4, 5, sx * 1.6)), C(60, 60, 60), M.Metal)
+		end
+		sign(f, st[1], CFrame.new(sp + V(0, 4.2, -sx * 1.6)) * CFrame.Angles(0, sx < 0 and math.pi or 0, 0), V(6, 1.2, 0.2), C(250, 246, 235), C(40, 40, 50))
+		for k = -1, 1 do
+			ball(f, 0.9, sp + V(k * 2.4, 3.9, 0), st[2]:Lerp(C(255, 255, 255), 0.3), M.SmoothPlastic)
+		end
+		addPerson({ zone = z.id, cf = CFrame.lookAt(sp + V(0, 0.4, sx * 2.6), sp + V(0, 0.4, -sx * 6)) })
+	end
+	-- STREET PERFORMERS on the piazza: a juggler (balls move on your screen), a gold living statue, a crowd watching
+	local jp = o + V(-55, 0.4, -88)
+	addPerson({ zone = z.id, cf = CFrame.lookAt(jp, jp + V(0, 0, 10)), wave = true })
+	for k = 0, 2 do
+		local b = ball(f, 0.9, jp + V(0, 7, 0), ({ C(255, 60, 60), C(255, 220, 40), C(60, 160, 255) })[k + 1], M.Neon, { CanCollide = false, CanQuery = false })
+		b:SetAttribute("Base", jp + V(0, 5.5, -1.2))
+		b:SetAttribute("Phase", k / 3)
+		CollectionService:AddTag(b, "JuggleBall")
+	end
+	local jl = box(f, V(1, 0.2, 1), CFrame.new(jp + V(0, 0.1, 0)), C(140, 132, 122), M.Cobblestone, { CanCollide = false })
+	label(jl, "🤹 STREET PERFORMER — juggling show!", 9, C(255, 230, 120), 14, 2)
+	for k = 0, 6 do
+		local a = math.rad(-60 + k * 20)
+		local p = jp + V(math.sin(a) * 9, 0, math.cos(a) * 9)
+		addPerson({ zone = z.id, cf = CFrame.lookAt(p, jp), wave = k % 3 == 0 })
+	end
+	local gp = o + V(-22, 0.4, -80)
+	vcyl(f, 1.2, 4, gp + V(0, 0.2, 0), C(60, 60, 64), M.Metal)
+	addPerson({ zone = z.id, cf = CFrame.lookAt(gp + V(0, 0.8, 0), gp + V(-10, 0.8, 0)), goldStatue = true })
+	local gl = box(f, V(1, 0.2, 1), CFrame.new(gp), C(60, 60, 64), M.Metal, { CanCollide = false })
+	label(gl, "✨ Living gold statue (it moves when you wave!)", 9, C(255, 220, 120), 14, 2)
+	-- a little church portico on the west side of the piazza
+	local cp = o + V(-92, 0, -55)
+	for k = 0, 3 do
+		vcyl(f, 14, 2, cp + V(0, 7.4, -9 + k * 6), C(200, 170, 130), M.Brick)
+	end
+	box(f, V(6, 2, 24), CFrame.new(cp + V(0, 15.4, 0)), C(200, 170, 130), M.Brick)
+	WB.lonPed(f, CFrame.new(cp + V(0, 16.4, 0)) * CFrame.Angles(0, math.rad(90), 0), 24, 6, 5, C(180, 150, 115), M.Brick)
+	-- WEST END THEATRES on the north side (made-up shows)
+	for i, show in ipairs({ { "✨ STARLIGHT STREET\nTHE MUSICAL", C(120, 20, 40) }, { "🎩 THE MAGIC CLOCK\nTONIGHT 7:30", C(20, 40, 110) } }) do
+		local tp = o + V(-76 + (i - 1) * 42, 0, -20)
+		box(f, V(30, 22, 6), CFrame.new(tp + V(0, 11, 0)), C(230, 220, 205), M.Limestone)
+		box(f, V(26, 3.4, 4), CFrame.new(tp + V(0, 9, -4.6)), show[2], M.SmoothPlastic)
+		sign(f, show[1], CFrame.new(tp + V(0, 9, -6.7)), V(24, 3, 0.2), show[2], C(255, 230, 140))
+		for k = -5, 5 do
+			ball(f, 0.5, tp + V(k * 2.4, 10.9, -6.6), C(255, 240, 170), M.Neon, { CanCollide = false })
+		end
+		box(f, V(8, 7, 0.4), CFrame.new(tp + V(0, 3.5, -3.1)), C(60, 30, 25), M.Wood)
+	end
+end
+
+-- BRITISH MUSEUM: Greek-temple front, then the Great Court with its glass roof and the round Reading Room;
+-- treasures on show (the Rosetta Stone, a pharaoh's head, mummies, an Easter Island stone figure, Greek statues)
+WB.lonMuseum = function(z)
+	local o = z.origin
+	local f = folder("British Museum", z.folder)
+	local stone = C(222, 214, 196)
+	local mc = CFrame.lookAt(o + V(-55, 1.6, 60), o + V(-55, 1.6, 0)) -- door faces the street (-Z)
+	box(f, V(84, 1.6, 74), CFrame.new(o + V(-55, 0.8, 60)), C(200, 194, 180), M.Limestone)
+	WB.lonHall(f, mc, 76, 64, 22, stone, M.Limestone, 10, 14, { noRoof = true, floor = C(235, 230, 220) })
+	-- the Great Court roof: glass lattice
+	box(f, V(76, 0.5, 64), mc * CFrame.new(0, 22.3, 0), C(200, 225, 235), M.Glass, { Transparency = 0.5 })
+	for x = -36, 36, 6 do
+		box(f, V(0.4, 0.8, 64), mc * CFrame.new(x, 22.6, 0), C(240, 240, 240), M.Metal)
+	end
+	for zz = -30, 30, 6 do
+		box(f, V(76, 0.8, 0.4), mc * CFrame.new(0, 22.6, zz), C(240, 240, 240), M.Metal)
+	end
+	-- the round Reading Room in the middle
+	vcyl(f, 18, 26, (mc * CFrame.new(0, 9, 6)).Position, C(236, 228, 210), M.Limestone)
+	ball(f, 22, (mc * CFrame.new(0, 17, 6)).Position, C(200, 210, 215), M.Slate)
+	-- portico: 12 columns + pediment over the middle
+	for k = 0, 11 do
+		vcyl(f, 18, 2.2, (mc * CFrame.new(-33 + k * 6, 9, -35)).Position, C(236, 230, 214), M.Limestone)
+	end
+	box(f, V(74, 2.4, 6), mc * CFrame.new(0, 19.2, -35), stone, M.Limestone)
+	WB.lonPed(f, mc * CFrame.new(0, 20.4, -35), 40, 7, 5, stone)
+	for k = 0, 3 do
+		box(f, V(74, 0.6, 1.4), mc * CFrame.new(0, -1.3 + k * 0.4, -41 + k * 1.4), C(205, 198, 182), M.Limestone)
+	end
+	sign(f, "BRITISH MUSEUM · FREE ENTRY", mc * CFrame.new(0, 16, -32.3), V(24, 1.8, 0.3), C(40, 35, 30), C(240, 220, 160))
+	-- exhibits round the court (each with a label)
+	local function case(x, zz, h)
+		local p = mc * CFrame.new(x, 0, zz)
+		box(f, V(5, 3, 4), p * CFrame.new(0, 1.5, 0), C(40, 40, 46), M.Marble)
+		box(f, V(5.2, h, 4.2), p * CFrame.new(0, 3 + h / 2, 0), C(210, 230, 240), M.Glass, { Transparency = 0.75 })
+		return p * CFrame.new(0, 3, 0)
+	end
+	local rs = case(-22, -14, 6)
+	local stoneP = box(f, V(2.6, 4, 0.9), rs * CFrame.new(0, 2, 0) * CFrame.Angles(math.rad(-6), 0, 0), C(45, 45, 50), M.Slate)
+	for k = 0, 5 do
+		box(f, V(2.2, 0.08, 0.95), rs * CFrame.new(0, 0.8 + k * 0.5, 0) * CFrame.Angles(math.rad(-6), 0, 0), C(80, 80, 86), M.Slate, { CanCollide = false })
+	end
+	label(stoneP, "🪨 THE ROSETTA STONE (196 BC)\nThe same words in 3 scripts — the key to reading hieroglyphs!", 5, C(255, 235, 170), 20, 3.5)
+	-- a giant pharaoh head
+	local ph = mc * CFrame.new(22, 0, -14)
+	box(f, V(6, 3, 6), ph * CFrame.new(0, 1.5, 0), C(60, 50, 45), M.Granite)
+	box(f, V(4.4, 5, 4), ph * CFrame.new(0, 5.5, 0), C(150, 110, 80), M.Granite)
+	box(f, V(5.8, 4, 2.2), ph * CFrame.new(0, 5.2, 1.6), C(140, 100, 70), M.Granite) -- head-cloth
+	local phl = box(f, V(1.2, 1, 1), ph * CFrame.new(0, 8.6, 0), C(150, 110, 80), M.Granite)
+	label(phl, "🗿 Statue head of an Egyptian king (1250 BC)", 3, C(255, 235, 170), 16, 2)
+	-- mummy cases
+	for k = 0, 1 do
+		local mp = case(-22 + k * 7, 14, 3)
+		local mm = box(f, V(1.8, 1.2, 4.6), mp * CFrame.new(0, 0.6, 0), C(200, 160, 60), M.Metal)
+		box(f, V(1.4, 0.3, 1.2), mp * CFrame.new(0, 1.3, -1.6), C(230, 190, 140), SMOOTH)
+		if k == 0 then
+			label(mm, "⚱️ Egyptian mummy cases", 3, C(255, 235, 170), 12, 1.6)
+		end
+	end
+	-- Easter Island stone figure
+	local ep = mc * CFrame.new(22, 0, 16)
+	box(f, V(5, 1.6, 5), ep * CFrame.new(0, 0.8, 0), C(70, 70, 74), M.Granite)
+	box(f, V(3.4, 7, 2.6), ep * CFrame.new(0, 5.1, 0), C(90, 80, 75), M.Basalt)
+	box(f, V(3.6, 1.2, 3.2), ep * CFrame.new(0, 7.6, -0.4), C(80, 70, 65), M.Basalt) -- brow
+	box(f, V(1, 2.4, 1.2), ep * CFrame.new(0, 6.4, -1.6), C(85, 75, 70), M.Basalt) -- nose
+	local el = box(f, V(1, 1, 1), ep * CFrame.new(0, 9, 0), C(90, 80, 75), M.Basalt)
+	label(el, "🗿 Stone figure from Easter Island", 2, C(255, 235, 170), 12, 1.6)
+	-- Greek marble statues along the back
+	for k = 0, 2 do
+		local sp = mc * CFrame.new(-12 + k * 12, 0, 28)
+		box(f, V(3, 3, 3), sp * CFrame.new(0, 1.5, 0), C(230, 226, 218), M.Marble)
+		box(f, V(1.8, 4.2, 1.2), sp * CFrame.new(0, 5.1, 0), C(240, 238, 232), M.Marble)
+		ball(f, 1.3, (sp * CFrame.new(0, 7.9, 0)).Position, C(240, 238, 232), M.Marble)
+		box(f, V(2.6, 1.6, 1), sp * CFrame.new(0, 2.4 + 2.2, 0.1), C(236, 232, 225), M.Marble)
+	end
+	for k = 0, 5 do
+		local p = (mc * CFrame.new(-26 + k * 10, 0, (k % 2 == 0) and -6 or 22)).Position
+		addPerson({ zone = z.id, path = { p, p + V(8, 0, 4), p + V(-4, 0, -6) }, minY = o.Y - 20 })
+	end
+end
+
+-- ST PAUL'S CATHEDRAL: west front with two towers, the nave, and the famous dome with a gallery you can stand on
+WB.lonStPauls = function(z)
+	local o = z.origin
+	local f = folder("St Paul's Cathedral", z.folder)
+	local stone = C(228, 224, 214)
+	local lead = C(120, 128, 136)
+	local cz = -143
+	box(f, V(84, 28, 26), CFrame.new(o + V(-44, 14, cz)), stone, M.Limestone) -- nave and choir
+	WB.lonGable(f, CFrame.new(o + V(-44, 28, cz)), 84, 5, 26, lead)
+	box(f, V(22, 28, 40), CFrame.new(o + V(-40, 14, cz)), stone, M.Limestone) -- transepts
+	-- the apse at the east end
+	vcyl(f, 26, 22, o + V(-2, 13, cz), stone, M.Limestone)
+	-- pilasters and windows along the sides
+	for x = -82, -8, 7 do
+		for _, sz in ipairs({ -1, 1 }) do
+			box(f, V(1.4, 28, 0.8), CFrame.new(o + V(x, 14, cz + sz * 13.2)), stone:Lerp(C(255, 255, 255), 0.2), M.Limestone)
+			box(f, V(3, 6, 0.3), CFrame.new(o + V(x + 3.5, 10, cz + sz * 13.1)), C(55, 60, 70), M.Glass)
+			box(f, V(3, 4, 0.3), CFrame.new(o + V(x + 3.5, 21, cz + sz * 13.1)), C(55, 60, 70), M.Glass)
+		end
+	end
+	-- WEST FRONT: two-storey portico, pediment and two bell towers
+	local wx = -86
+	for k = 0, 5 do
+		vcyl(f, 12, 1.8, o + V(wx - 3, 6.5, cz - 10 + k * 4), C(236, 232, 224), M.Limestone)
+		vcyl(f, 10, 1.6, o + V(wx - 3, 18.5, cz - 10 + k * 4), C(236, 232, 224), M.Limestone)
+	end
+	box(f, V(6, 1.4, 26), CFrame.new(o + V(wx - 3, 13.1, cz)), stone, M.Limestone)
+	box(f, V(6, 1.4, 26), CFrame.new(o + V(wx - 3, 24.2, cz)), stone, M.Limestone)
+	WB.lonPed(f, CFrame.new(o + V(wx - 3, 24.9, cz)) * CFrame.Angles(0, math.rad(90), 0), 26, 6, 5, stone)
+	box(f, V(0.4, 10, 5), CFrame.new(o + V(wx - 0.8, 5.4, cz)), C(45, 30, 22), M.Wood)
+	box(f, V(8, 0.6, 30), CFrame.new(o + V(wx - 4, 0.3, cz)), C(210, 205, 196), M.Limestone)
+	for _, sz in ipairs({ -1, 1 }) do
+		local tp = o + V(wx + 4, 0, cz + sz * 17)
+		box(f, V(10, 40, 10), CFrame.new(tp + V(0, 20, 0)), stone, M.Limestone)
+		vcyl(f, 10, 8, tp + V(0, 45, 0), stone, M.Limestone)
+		for k = 0, 7 do
+			local a = k * math.pi / 4
+			vcyl(f, 8, 0.7, tp + V(math.cos(a) * 4.6, 45, math.sin(a) * 4.6), C(240, 238, 232), M.Limestone)
+		end
+		ball(f, 7, tp + V(0, 51, 0), lead, M.Slate)
+		vcyl(f, 6, 1.6, tp + V(0, 56, 0), stone, M.Limestone)
+		ball(f, 1.4, tp + V(0, 59.6, 0), C(212, 175, 55), M.Metal)
+		box(f, V(0.3, 3, 3), CFrame.new(tp + V(-5.1, 32, 0)), C(30, 30, 34), SMOOTH) -- clock
+	end
+	-- THE DOME over the crossing
+	local dc = o + V(-40, 0, cz)
+	vcyl(f, 20, 36, dc + V(0, 38, 0), stone, M.Limestone) -- drum
+	for k = 0, 23 do
+		local a = k * math.pi / 12
+		vcyl(f, 16, 1.2, dc + V(math.cos(a) * 19, 37, math.sin(a) * 19), C(240, 238, 232), M.Limestone)
+	end
+	box(f, V(1, 1, 1), CFrame.new(dc + V(0, 28, 0)), stone, M.Limestone)
+	vcyl(f, 6, 30, dc + V(0, 51, 0), stone, M.Limestone) -- upper drum (Stone Gallery level)
+	ball(f, 32, dc + V(0, 54, 0), lead, M.Slate) -- the dome
+	for k = 0, 15 do
+		local a = k * math.pi / 8
+		box(f, V(0.4, 14, 0.6), CFrame.lookAt(dc + V(math.cos(a) * 13.5, 63, math.sin(a) * 13.5), dc + V(0, 75, 0)) * CFrame.Angles(math.rad(-90), 0, 0), lead:Lerp(C(255, 255, 255), 0.15), M.Metal, { CanCollide = false })
+	end
+	-- lantern, golden ball and cross
+	vcyl(f, 10, 6, dc + V(0, 75, 0), stone, M.Limestone)
+	for k = 0, 7 do
+		local a = k * math.pi / 4
+		vcyl(f, 8, 0.6, dc + V(math.cos(a) * 3.3, 75, math.sin(a) * 3.3), C(240, 238, 232), M.Limestone)
+	end
+	ball(f, 4, dc + V(0, 81.5, 0), lead, M.Slate)
+	ball(f, 2.4, dc + V(0, 84.4, 0), C(212, 175, 55), M.Metal)
+	box(f, V(0.6, 4, 0.6), CFrame.new(dc + V(0, 87.2, 0)), C(212, 175, 55), M.Metal)
+	box(f, V(2.4, 0.6, 0.6), CFrame.new(dc + V(0, 88, 0)), C(212, 175, 55), M.Metal)
+	-- STONE GALLERY: a walkway with a balustrade around the base of the dome (lift up from the west door)
+	local gy = 54
+	for k = 0, 23 do
+		local a = k * math.pi / 12
+		local cf = CFrame.new(dc + V(0, gy, 0)) * CFrame.Angles(0, -a, 0)
+		box(f, V(6.2, 1, 5.2), cf * CFrame.new(0, -0.5, -18.6), C(215, 210, 200), M.Limestone)
+		box(f, V(5.2, 3.2, 0.6), cf * CFrame.new(0, 1.6, -21), C(236, 232, 224), M.Limestone)
+	end
+	local up = box(f, V(4, 7, 3), CFrame.new(o + V(wx - 10, 3.5, cz + 9)), C(70, 55, 40), M.Wood)
+	label(up, "🛗 Up to the STONE GALLERY\naround the dome, 53 m up", 5, C(255, 230, 170), 14, 2.5)
+	prompt(up, "Go up the dome 🛗", "St Paul's Stone Gallery", "towerLift", "stpauls:0:1")
+	local downDoor = box(f, V(3, 5, 0.6), CFrame.new(dc + V(0, gy + 2.5, -16.4)), C(70, 55, 40), M.Wood)
+	prompt(downDoor, "Go back down 🛗", "Cathedral floor", "towerLift", "stpauls:1:0")
+	WB.lifts = WB.lifts or {}
+	WB.lifts.stpauls = {
+		zone = "london", heights = { [0] = 0, [1] = 53 },
+		names = { [0] = "the cathedral steps", [1] = "the STONE GALLERY around the dome" },
+		spots = {
+			[0] = CFrame.lookAt(o + V(wx - 12, 3, cz + 4), o + V(wx - 30, 3, cz + 4)),
+			[1] = CFrame.lookAt(dc + V(0, gy + 3, -19), dc + V(0, gy + 3, -40)),
+		},
+		xp = "St Paul's dome", post = "Walking round the dome of St Paul's Cathedral, high over the Thames ⛪🌆",
+	}
+	for k = 0, 3 do
+		local p = o + V(wx - 14, 0.4, cz - 8 + k * 5)
+		addPerson({ zone = z.id, cf = CFrame.lookAt(p, o + V(wx, 0.4, cz)), wave = k == 0 })
+	end
+	addPerson({ zone = z.id, cf = CFrame.lookAt(dc + V(5, gy, -19), dc + V(5, gy, -40)) })
+end
+
+-- TOWER OF LONDON: walls with round towers, the White Tower (1078), Traitors' Gate, ravens, Beefeaters
+-- and the JEWEL HOUSE with the Crown Jewels inside
+WB.lonTower = function(z)
+	local o = z.origin
+	local f = folder("Tower of London", z.folder)
+	local wallC, white, lead = C(176, 168, 150), C(232, 226, 210), C(110, 116, 120)
+	local x1, x2, z1, z2 = 126, 204, -170, -126
+	local Hw, t = 10, 2.5
+	box(f, V(x2 - x1 - 4, 0.3, z2 - z1 - 4), CFrame.new(o + V((x1 + x2) / 2, 0.15 + LIFT, (z1 + z2) / 2)), C(86, 130, 66), M.Grass, { CanCollide = false })
+	-- curtain walls (gap in the west wall for the gate)
+	local function wall(a, b)
+		local mid, len = (a + b) / 2, (b - a).Magnitude
+		local cf = CFrame.lookAt(o + mid + V(0, Hw / 2, 0), o + b + V(0, Hw / 2, 0))
+		box(f, V(t, Hw, len), cf, wallC, M.Cobblestone)
+		for d = -len / 2 + 1.5, len / 2 - 1.5, 3 do
+			box(f, V(t, 1.6, 1.4), cf * CFrame.new(0, Hw / 2 + 0.8, d), wallC, M.Cobblestone)
+		end
+	end
+	wall(V(x1, 0, z1), V(x2, 0, z1))
+	wall(V(x1, 0, z2), V(x2, 0, z2))
+	wall(V(x2, 0, z1), V(x2, 0, z2))
+	wall(V(x1, 0, z1), V(x1, 0, -153))
+	wall(V(x1, 0, -143), V(x1, 0, z2))
+	-- round towers at the corners and along the walls
+	for _, p in ipairs({ V(x1, 0, z1), V(x2, 0, z1), V(x1, 0, z2), V(x2, 0, z2), V(165, 0, z2), V(x2, 0, -148), V(x1, 0, -156), V(x1, 0, -140) }) do
+		vcyl(f, 15, 9, o + p + V(0, 7.5, 0), wallC, M.Cobblestone)
+		for k = 0, 7 do
+			local a = k * math.pi / 4
+			box(f, V(1.4, 1.6, 1.4), CFrame.new(o + p + V(math.cos(a) * 4, 15.8, math.sin(a) * 4)), wallC, M.Cobblestone)
+		end
+	end
+	-- TRAITORS' GATE: the water gate in the river wall
+	box(f, V(12, 9, 3), CFrame.new(o + V(178, 4.5, z1 - 0.4)), C(35, 40, 42), M.Slate)
+	for k = -2, 2 do
+		box(f, V(0.4, 8, 0.4), CFrame.new(o + V(178 + k * 2.4, 4.4, z1 - 2)), C(30, 30, 30), M.Metal)
+	end
+	box(f, V(22, 16, 8), CFrame.new(o + V(178, 8, z1 + 4)), wallC, M.Cobblestone) -- St Thomas's Tower
+	WB.lonGable(f, CFrame.new(o + V(178, 16, z1 + 4)), 22, 4, 8, lead)
+	local tg = box(f, V(1, 1, 1), CFrame.new(o + V(178, 10, z1 - 1)), wallC, M.Cobblestone, { Transparency = 1, CanCollide = false })
+	label(tg, "⚓ TRAITORS' GATE", 2, C(255, 220, 180), 10, 1.4)
+	-- THE WHITE TOWER
+	local wt = o + V(152, 0, -152)
+	box(f, V(24, 28, 20), CFrame.new(wt + V(0, 14, 0)), white, M.Limestone)
+	for _, q in ipairs({ { -1, -1, false }, { 1, -1, false }, { -1, 1, false }, { 1, 1, true } }) do
+		local tp = wt + V(q[1] * 12, 0, q[2] * 10)
+		if q[3] then
+			vcyl(f, 36, 7, tp + V(0, 18, 0), white, M.Limestone)
+		else
+			box(f, V(5.4, 36, 5.4), CFrame.new(tp + V(0, 18, 0)), white, M.Limestone)
+		end
+		ball(f, 6, tp + V(0, 37.5, 0), lead, M.Slate) -- lead cupola
+		WB.lonSpire(f, tp + V(0, 39.5, 0), 1.6, 4, 3, lead, C(212, 175, 55))
+	end
+	for _, face in ipairs({ { V(0, 0, -10.1), true }, { V(0, 0, 10.1), true }, { V(-12.1, 0, 0), false }, { V(12.1, 0, 0), false } }) do
+		for _, wy in ipairs({ 9, 17, 24 }) do
+			for k = -2, 2 do
+				local off = face[2] and V(k * 4.2, wy, 0) or V(0, wy, k * 3.4)
+				box(f, face[2] and V(1.3, 2.6, 0.3) or V(0.3, 2.6, 1.3), CFrame.new(wt + face[1] + off), C(40, 40, 44), M.Slate)
+			end
+		end
+	end
+	for x = -11, 11, 2.2 do
+		for _, sz in ipairs({ -1, 1 }) do
+			box(f, V(1.1, 1.4, 1.2), CFrame.new(wt + V(x, 28.7, sz * 9.4)), white, M.Limestone)
+		end
+	end
+	box(f, V(5, 0.8, 12), CFrame.new(wt + V(-6, 4, -15)) * CFrame.Angles(math.rad(-20), 0, 0), C(120, 85, 55), M.WoodPlanks) -- wooden entrance stair
+	vcyl(f, 12, 0.4, wt + V(0, 34, 0), C(240, 240, 240), M.Metal)
+	box(f, V(0.2, 3.4, 6), CFrame.new(wt + V(0, 38, 3.1)), C(30, 50, 140), M.Fabric)
+	box(f, V(0.22, 0.9, 6), CFrame.new(wt + V(0, 38, 3.1)), C(205, 30, 40), M.Fabric)
+	box(f, V(0.22, 3.4, 0.9), CFrame.new(wt + V(0, 38, 3.1)), C(205, 30, 40), M.Fabric)
+	-- ravens on the lawn (the legend says the kingdom falls if they ever leave!)
+	for k = 0, 4 do
+		local rp = o + V(140 + k * 9, 0.6, -132 - (k % 2) * 4)
+		local rcf = CFrame.lookAt(rp, rp + V(math.cos(k * 1.7), 0, math.sin(k * 1.7)))
+		box(f, V(0.7, 0.7, 1.4), rcf * CFrame.new(0, 0.35, 0), C(15, 15, 18), SMOOTH)
+		ball(f, 0.6, (rcf * CFrame.new(0, 0.85, -0.7)).Position, C(15, 15, 18), SMOOTH)
+		box(f, V(0.15, 0.15, 0.5), rcf * CFrame.new(0, 0.8, -1.15), C(40, 40, 40), SMOOTH)
+		if k == 0 then
+			local rl = box(f, V(0.2, 0.2, 0.2), rcf * CFrame.new(0, 2, 0), C(15, 15, 18), SMOOTH, { Transparency = 1, CanCollide = false })
+			label(rl, "🐦‍⬛ The Tower ravens", 1, C(220, 220, 230), 8, 1.2)
+		end
+	end
+	-- JEWEL HOUSE: walk in and see the crowns, orb and sceptre
+	local jc = CFrame.lookAt(o + V(184, 0.3, -135), o + V(184, 0.3, -200))
+	WB.lonHall(f, jc, 30, 12, 9, C(150, 120, 95), M.Brick, 5, 7, { floor = C(90, 20, 30), floorMat = M.Fabric, roof = lead })
+	sign(f, "👑 JEWEL HOUSE · THE CROWN JEWELS", jc * CFrame.new(0, 8, -6.9), V(14, 1.4, 0.3), C(90, 20, 30), C(240, 210, 120))
+	local function crown(cf, capC)
+		local gold = C(225, 185, 60)
+		vcyl(f, 0.6, 2, (cf * CFrame.new(0, 0.3, 0)).Position, gold, M.Metal)
+		ball(f, 1.6, (cf * CFrame.new(0, 0.9, 0)).Position, capC, M.Fabric)
+		for k = 0, 1 do
+			box(f, V(0.18, 1.4, 1.9), cf * CFrame.new(0, 1.1, 0) * CFrame.Angles(0, k * math.pi / 2, 0), gold, M.Metal)
+		end
+		box(f, V(0.18, 0.6, 0.18), cf * CFrame.new(0, 2.1, 0), gold, M.Metal)
+		box(f, V(0.5, 0.18, 0.18), cf * CFrame.new(0, 2.15, 0), gold, M.Metal)
+		for k = 0, 5 do
+			local a = k * math.pi / 3
+			ball(f, 0.32, (cf * CFrame.new(math.cos(a) * 1, 0.3, math.sin(a) * 1)).Position, ({ C(220, 30, 40), C(40, 80, 220), C(40, 180, 90) })[k % 3 + 1], M.Neon, { CanCollide = false })
+		end
+	end
+	for i, item in ipairs({ { -9, "👑 The coronation crown" }, { 0, "👑 The state crown (over 2,800 diamonds!)" }, { 9, "🔮 Royal orb & sceptre" } }) do
+		local pc = jc * CFrame.new(item[1], 0, 3)
+		box(f, V(4, 3.2, 3), pc * CFrame.new(0, 1.6, 0), C(30, 20, 40), M.Fabric)
+		box(f, V(2.4, 0.5, 2.4), pc * CFrame.new(0, 3.45, 0), C(90, 30, 110), M.Fabric) -- cushion
+		local caseP = box(f, V(4.2, 3.6, 3.2), pc * CFrame.new(0, 5.2, 0), C(220, 235, 245), M.Glass, { Transparency = 0.8 })
+		if i < 3 then
+			crown(pc * CFrame.new(0, 3.7, 0), i == 1 and C(90, 30, 110) or C(150, 20, 40))
+		else
+			ball(f, 1.3, (pc * CFrame.new(-0.6, 4.4, 0)).Position, C(225, 185, 60), M.Metal)
+			box(f, V(0.2, 0.7, 0.2), pc * CFrame.new(-0.6, 5.3, 0), C(225, 185, 60), M.Metal)
+			box(f, V(0.2, 0.2, 2.6), pc * CFrame.new(0.8, 3.85, 0), C(225, 185, 60), M.Metal)
+			ball(f, 0.5, (pc * CFrame.new(0.8, 3.85, -1.4)).Position, C(230, 240, 255), M.Neon)
+		end
+		label(caseP, item[2], 3, C(255, 225, 140), 12, 1.6)
+		local l = Instance.new("SpotLight")
+		l.Face, l.Angle, l.Range, l.Brightness = Enum.NormalId.Bottom, 50, 10, 2
+		l.Parent = caseP
+	end
+	for k = -1, 1, 2 do
+		box(f, V(24, 0.2, 0.2), jc * CFrame.new(0, 2.6, k * 0.5 - 0.5), C(170, 20, 30), M.Fabric) -- rope barrier
+	end
+	sign(f, "TOWER OF LONDON · SINCE 1078", CFrame.new(o + V(x1 - 1.4, 12, -148)) * CFrame.Angles(0, math.rad(90), 0), V(16, 1.6, 0.3), C(30, 30, 34), C(240, 220, 160))
+	-- Beefeaters (Yeoman Warders) at the gate, the Jewel House and walking the green
+	addPerson({ zone = z.id, cf = CFrame.lookAt(o + V(x1 + 3, 0.4, -148), o + V(x1 - 20, 0.4, -148)), beefeater = true })
+	addPerson({ zone = z.id, cf = CFrame.lookAt((jc * CFrame.new(-4, 0, -8)).Position + V(0, 0.1, 0), (jc * CFrame.new(-4, 0, -20)).Position + V(0, 0.1, 0)), beefeater = true })
+	addPerson({ zone = z.id, path = { o + V(134, 0.4, -164), o + V(196, 0.4, -164), o + V(196, 0.4, -146), o + V(134, 0.4, -146) }, minY = o.Y - 20, beefeater = true })
+	for k = 0, 3 do
+		local p = o + V(136 + k * 7, 0.4, -138)
+		addPerson({ zone = z.id, cf = CFrame.lookAt(p, wt + V(0, 0.4, 0)), wave = k == 3 })
+	end
+end
+
+-- THE THAMES WHEEL (a giant observation wheel). The wheel and its 24 glass pods turn on each player's
+-- screen (see LondonFX.lua); you can ride one all the way round.
+WB.lonWheel = function(z)
+	local o = z.origin
+	local f = folder("Thames Wheel", z.folder)
+	local hub = o + V(-190, 76, -292)
+	local R, RP, NP = 64, 69, 24
+	local white, steel = C(240, 242, 245), C(205, 210, 216)
+	-- the A-frame leg and back-stay cables (do not move)
+	for _, sx in ipairs({ -1, 1 }) do
+		local foot = o + V(-190 + sx * 30, 0, -334)
+		box(f, V(3.4, 3.4, (hub - foot).Magnitude), CFrame.lookAt((hub + foot) / 2, hub), white, M.Metal)
+		box(f, V(8, 3, 8), CFrame.new(foot + V(0, 1.5, 0)), C(150, 150, 150), M.Concrete)
+		local anchor = o + V(-190 + sx * 12, 0, -372)
+		box(f, V(0.4, 0.4, (hub - anchor).Magnitude), CFrame.lookAt((hub + anchor) / 2, hub), C(60, 60, 64), M.Metal)
+	end
+	local spindle = box(f, V(10, 5, 5), CFrame.new(hub) * CFrame.Angles(0, math.rad(90), 0), steel, M.Metal)
+	spindle.Shape = Enum.PartType.Cylinder
+	-- the turning wheel
+	local wheel = Instance.new("Model")
+	wheel.Name = "Wheel"
+	local N = 40
+	local seg = 2 * math.pi * R / N + 0.4
+	for i = 0, N - 1 do
+		local a = i * 2 * math.pi / N
+		for _, dz in ipairs({ -2.2, 2.2 }) do
+			box(wheel, V(1.4, seg, 1.4), CFrame.new(hub) * CFrame.Angles(0, 0, a) * CFrame.new(R, 0, dz), white, M.Metal)
+		end
+		if i % 2 == 0 then
+			box(wheel, V(0.6, 0.6, 4.4), CFrame.new(hub) * CFrame.Angles(0, 0, a) * CFrame.new(R, 0, 0), white, M.Metal)
+			box(wheel, V(R - 3, 0.22, 0.22), CFrame.new(hub) * CFrame.Angles(0, 0, a) * CFrame.new(R / 2 + 1.5, 0, (i % 4 == 0) and -2 or 2), C(170, 175, 182), M.Metal)
+		end
+	end
+	for i = 0, NP - 1 do
+		local a = i * 2 * math.pi / NP
+		box(wheel, V(5.4, 0.8, 0.8), CFrame.new(hub) * CFrame.Angles(0, 0, a) * CFrame.new(R + 2.6, 0, 0), steel, M.Metal) -- pod mount arm
+	end
+	local hubDisc = box(wheel, V(5.4, 9, 9), CFrame.new(hub) * CFrame.Angles(0, math.rad(90), 0), steel, M.Metal)
+	hubDisc.Shape = Enum.PartType.Cylinder
+	wheel.Parent = f
+	-- the pods (kept level as the wheel turns)
+	for i = 0, NP - 1 do
+		local a = i * 2 * math.pi / NP
+		local pc = hub + V(math.cos(a) * RP, math.sin(a) * RP, 0)
+		local pod = Instance.new("Model")
+		pod.Name = "Pod" .. (i + 1)
+		local g = box(pod, V(10, 8, 8), CFrame.new(pc) * CFrame.Angles(0, math.rad(90), 0), C(195, 225, 240), M.Glass, { Transparency = 0.62, CanCollide = false, Reflectance = 0.1 })
+		g.Shape = Enum.PartType.Cylinder
+		for _, dz in ipairs({ -5, 5 }) do
+			ball(pod, 8, pc + V(0, 0, dz), C(195, 225, 240), M.Glass, { Transparency = 0.62, CanCollide = false })
+		end
+		box(pod, V(6.4, 0.4, 11), CFrame.new(pc + V(0, -2.6, 0)), C(90, 95, 100), M.Metal)
+		box(pod, V(1.6, 1.1, 5), CFrame.new(pc + V(0, -1.9, 0)), C(70, 70, 76), M.Wood)
+		box(pod, V(2.2, 1, 3), CFrame.new(pc + V(0, 4.2, 0)), white, M.Metal)
+		pod:SetAttribute("Angle", a)
+		pod:SetAttribute("Center", pc)
+		pod.Parent = f
+	end
+	f:SetAttribute("Hub", hub)
+	f:SetAttribute("PodR", RP)
+	CollectionService:AddTag(f, "ThamesWheel")
+	-- boarding platform, steps and the ticket kiosk
+	local plat = o + V(-190, 0, -306)
+	box(f, V(22, 4.6, 12), CFrame.new(plat + V(0, 2.3, 0)), C(205, 205, 210), M.Concrete)
+	box(f, V(22, 0.3, 12), CFrame.new(plat + V(0, 4.75, 0)), C(140, 145, 150), M.Metal)
+	for k = 0, 5 do
+		box(f, V(8, 0.8, 1.6), CFrame.new(plat + V(0, 0.4 + k * 0.76, -6 - 9.6 + k * 1.6)), C(180, 180, 185), M.Concrete)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.4, 3, 12), CFrame.new(plat + V(sx * 11, 6.4, 0)), C(150, 190, 210), M.Glass, { Transparency = 0.5 })
+	end
+	local kiosk = box(f, V(5, 7, 3), CFrame.new(plat + V(-7, 8.4, -3)), C(30, 90, 160), M.Metal)
+	box(f, V(5.4, 0.6, 3.4), CFrame.new(plat + V(-7, 12.2, -3)), white, M.Metal)
+	label(kiosk, "🎡 THE THAMES WHEEL\nride a glass pod 135 m high!", 6, C(200, 230, 255), 16, 3)
+	prompt(kiosk, "Ride the Thames Wheel 🎡", "Glass pod · free", "thamesWheel")
+	WB.thamesWheel = { model = f, arrive = CFrame.lookAt(plat + V(4, 7.8, -2), plat + V(4, 7.8, 10)) }
+	for k = 0, 3 do
+		local p = o + V(-206 + k * 4, 0.4, -322)
+		addPerson({ zone = z.id, cf = CFrame.lookAt(p, p + V(0, 0, 10)) })
+	end
+end
+
+-- BANKSIDE GALLERY: a modern-art gallery inside an old brick power station (tall chimney, giant Turbine Hall,
+-- and a top-floor terrace with river views)
+WB.lonBankside = function(z)
+	local o = z.origin
+	local f = folder("Bankside Gallery", z.folder)
+	local brick = C(125, 72, 52)
+	local hc = CFrame.lookAt(o + V(-40, 0.3, -385), o + V(-140, 0.3, -385)) -- door at the west end
+	WB.lonHall(f, hc, 50, 120, 36, brick, M.Brick, 14, 14, { floor = C(110, 110, 112), floorMat = M.Concrete })
+	-- tall slot windows on the river side and the glass light-box on the roof
+	for x = -96, 16, 8 do
+		if math.abs(x + 40) > 9 then
+			box(f, V(2, 20, 0.3), CFrame.new(o + V(x, 16, -359.8)), C(40, 50, 60), M.Glass)
+		end
+	end
+	box(f, V(118, 6, 20), CFrame.new(o + V(-40, 40, -385)), C(220, 232, 240), M.Glass, { Transparency = 0.25 })
+	-- the chimney
+	local ch = o + V(-40, 0, -352)
+	box(f, V(12, 99, 12), CFrame.new(ch + V(0, 49.5, 0)), brick, M.Brick)
+	for y = 20, 90, 14 do
+		box(f, V(1.4, 10, 0.3), CFrame.new(ch + V(0, y, 6.05)), C(40, 50, 60), M.Glass)
+	end
+	box(f, V(12.6, 4, 12.6), CFrame.new(ch + V(0, 97, 0)), C(200, 225, 255), M.Neon, { Transparency = 0.2 })
+	sign(f, "BANKSIDE GALLERY · MODERN ART · FREE", CFrame.new(o + V(-40, 26, -345.6)) * CFrame.Angles(0, math.pi, 0), V(30, 2.2, 0.3), C(20, 20, 22), C(255, 255, 255))
+	-- inside: a giant glowing sun at the far end, colourful sculptures, paintings along the walls
+	local sun = box(f, V(0.6, 28, 28), hc * CFrame.new(0, 18, 58) * CFrame.Angles(0, math.rad(90), 0), C(255, 150, 50), M.Neon)
+	sun.Shape = Enum.PartType.Cylinder
+	local sl = Instance.new("PointLight")
+	sl.Range, sl.Brightness, sl.Color = 50, 1.5, C(255, 170, 90)
+	sl.Parent = sun
+	local cols = { C(230, 40, 50), C(40, 120, 230), C(250, 210, 40), C(40, 180, 110), C(240, 240, 240) }
+	for k = 0, 5 do
+		local b = hc * CFrame.new(((k % 2) * 2 - 1) * 12, 0, -34 + k * 13)
+		box(f, V(4, 4, 4), b * CFrame.new(0, 2, 0), cols[k % 5 + 1], SMOOTH)
+		box(f, V(3, 3, 3), b * CFrame.new(0, 5.5, 0) * CFrame.Angles(0, math.rad(30), math.rad(20)), cols[(k + 2) % 5 + 1], SMOOTH)
+		ball(f, 2.4, (b * CFrame.new(0, 8.4, 0)).Position, cols[(k + 3) % 5 + 1], SMOOTH)
+	end
+	for k = 0, 9 do
+		local sp = CFrame.new((hc * CFrame.new(0, 0.5 + k * 1.1, 30)).Position) * CFrame.Angles(0, k * 0.55, 0)
+		box(f, V(7, 0.8, 2), sp * CFrame.new(3.5, 0, 0), C(200, 30, 40), SMOOTH) -- spiral sculpture
+	end
+	local arts = {
+		{ { C(230, 40, 40), C(250, 220, 40), C(30, 60, 160) }, "🟥 Colour blocks (1930)" },
+		{ { C(20, 20, 20), C(240, 240, 240), C(20, 20, 20) }, "⬛ Black & white (1915)" },
+		{ { C(255, 120, 160), C(255, 220, 80), C(80, 200, 220) }, "🎨 Pop-art soup (1962)" },
+		{ { C(70, 40, 120), C(220, 80, 50), C(30, 20, 40) }, "🌌 Red on dark (1958)" },
+	}
+	for i, a in ipairs(arts) do
+		local sx = i <= 2 and 1 or -1
+		local zz = (i % 2 == 0) and -20 or 10
+		WB.lonPainting(f, hc * CFrame.new(sx * 23.4, 10, zz) * CFrame.Angles(0, sx > 0 and math.pi / 2 or -math.pi / 2, 0), 12, 9, a[1], a[2])
+	end
+	-- top-floor river terrace (lift from inside the hall)
+	local ty = 30
+	box(f, V(36, 1, 7), CFrame.new(o + V(-72, ty - 0.5, -356.5)), C(150, 150, 155), M.Concrete)
+	box(f, V(36, 3.4, 0.4), CFrame.new(o + V(-72, ty + 1.7, -353.2)), C(190, 220, 235), M.Glass, { Transparency = 0.5 })
+	local lu = box(f, V(4, 7, 3), hc * CFrame.new(-18, 3.5, -50), C(30, 30, 34), M.Metal)
+	label(lu, "🛗 Lift to the river terrace", 5, C(220, 220, 220), 12, 1.6)
+	prompt(lu, "Lift to the terrace 🛗", "River views", "towerLift", "bankside:0:1")
+	local ld = box(f, V(4, 6, 0.6), CFrame.new(o + V(-88, ty + 3, -359.6)), C(30, 30, 34), M.Metal)
+	prompt(ld, "Lift down 🛗", "Turbine Hall", "towerLift", "bankside:1:0")
+	WB.lifts = WB.lifts or {}
+	WB.lifts.bankside = {
+		zone = "london", heights = { [0] = 0, [1] = 30 },
+		names = { [0] = "the Turbine Hall", [1] = "the top-floor RIVER TERRACE" },
+		spots = {
+			[0] = (hc * CFrame.new(-12, 3, -44)) * CFrame.Angles(0, math.pi, 0),
+			[1] = CFrame.lookAt(o + V(-72, ty + 3, -356), o + V(-72, ty + 3, -250)),
+		},
+		xp = "Gallery terrace", post = "Art and river views at the Bankside Gallery 🎨🌉",
+	}
+	for k = 0, 5 do
+		local p = (hc * CFrame.new(-14 + (k % 3) * 14, 0.3, -20 + k * 10)).Position
+		addPerson({ zone = z.id, path = { p, p + V(6, 0, 6), p + V(-6, 0, 3) }, minY = o.Y - 20 })
+	end
+end
+
+-- BOROUGH MARKET: a food market under a green iron-and-glass roof by London Bridge
+WB.lonMarket = function(z)
+	local o = z.origin
+	local f = folder("Borough Market", z.folder)
+	local green, cream = C(40, 90, 60), C(236, 228, 205)
+	local x1, x2, z1, z2 = 130, 200, -314, -284
+	local cz = (z1 + z2) / 2
+	box(f, V(x2 - x1, 0.3, z2 - z1), CFrame.new(o + V((x1 + x2) / 2, 0.15 + LIFT, cz)), C(150, 140, 125), M.Cobblestone, { CanCollide = false })
+	for x = x1, x2, 10 do
+		for _, zz in ipairs({ z1, z2 }) do
+			vcyl(f, 12, 1, o + V(x, 6, zz), green, M.Metal)
+		end
+	end
+	for _, s in ipairs({ -1, 1 }) do
+		local rcf = CFrame.new(o + V((x1 + x2) / 2, 15, cz + s * 8)) * CFrame.Angles(math.rad(s * 22), 0, 0)
+		box(f, V(x2 - x1 + 4, 0.4, 17.5), rcf, C(200, 225, 215), M.Glass, { Transparency = 0.4 })
+		for x = x1, x2, 5 do
+			box(f, V(0.4, 0.5, 17.5), CFrame.new(V(x - (x1 + x2) / 2, 0, 0)) * rcf * CFrame.new(0, 0.3, 0), green, M.Metal)
+		end
+	end
+	box(f, V(x2 - x1 + 4, 0.8, 0.8), CFrame.new(o + V((x1 + x2) / 2, 12, z1)), green, M.Metal)
+	box(f, V(x2 - x1 + 4, 0.8, 0.8), CFrame.new(o + V((x1 + x2) / 2, 12, z2)), green, M.Metal)
+	-- entrance arch at the west end (from London Bridge)
+	box(f, V(1.4, 16, 1.4), CFrame.new(o + V(x1 - 2, 8, cz - 7)), green, M.Metal)
+	box(f, V(1.4, 16, 1.4), CFrame.new(o + V(x1 - 2, 8, cz + 7)), green, M.Metal)
+	sign(f, "BOROUGH MARKET", CFrame.new(o + V(x1 - 2, 15, cz)) * CFrame.Angles(0, math.rad(90), 0), V(15, 2.4, 0.6), green, cream)
+	-- stalls on both sides of the aisle
+	local foods = {
+		{ "🧀 Cheese", C(250, 210, 90) }, { "🥧 Pies", C(190, 130, 70) }, { "🍓 Strawberries", C(220, 40, 50) },
+		{ "🥐 Bakery", C(220, 170, 100) }, { "🍫 Chocolate", C(90, 50, 30) }, { "🍯 Honey", C(240, 180, 40) },
+		{ "🫒 Olives", C(90, 110, 40) }, { "🍩 Doughnuts", C(240, 130, 170) },
+	}
+	for i, fd in ipairs(foods) do
+		local row = i <= 4 and -1 or 1
+		local x = x1 + 8 + ((i - 1) % 4) * 14
+		local sp = o + V(x, 0, cz + row * 9)
+		local face = CFrame.lookAt(sp, sp + V(0, 0, -row))
+		box(f, V(10, 3.2, 3), face * CFrame.new(0, 1.6, 0), C(120, 85, 55), M.Wood)
+		box(f, V(10.6, 0.3, 4.2), face * CFrame.new(0, 7, 0.4) * CFrame.Angles(math.rad(12), 0, 0), i % 2 == 0 and C(30, 90, 60) or C(150, 30, 40), M.Fabric)
+		for k = -1, 1, 2 do
+			box(f, V(0.3, 4, 0.3), face * CFrame.new(k * 5, 5, -1.4), C(50, 50, 50), M.Metal)
+		end
+		sign(f, fd[1], face * CFrame.new(0, 4.8, -1.4), V(7, 1.3, 0.2), cream, C(40, 40, 40))
+		for k = -2, 2 do
+			ball(f, 1, (face * CFrame.new(k * 1.8, 3.7, -0.4)).Position, fd[2], SMOOTH)
+		end
+		addPerson({ zone = z.id, cf = face * CFrame.new(0, 0.4, 2.6) * CFrame.Angles(0, 0, 0) })
+	end
+	-- two working food counters (fish & chips)
+	snackStand(f, o + V(x2 - 5, 0, cz - 9), o + V(x2 - 5, 0, cz), "london")
+	-- shoppers
+	for k = 0, 4 do
+		local p = o + V(x1 + 6 + k * 13, 0.4, cz + ((k % 2) * 2 - 1) * 2)
+		addPerson({ zone = z.id, path = { p, p + V(20, 0, 0), p + V(-8, 0, 0) }, minY = o.Y - 20, umbrella = k == 2 })
+	end
+end
+
+-- THE SHARD: glass pyramid tower, the tallest in London, with the viewing deck 244 m up
+WB.lonShard = function(z)
+	local o = z.origin
+	local f = folder("The Shard", z.folder)
+	local c = o + V(145, 0, -392)
+	local H, B = 350, 56
+	local glassC = C(172, 196, 214)
+	local deck0, deck1 = 240, 260
+	local function w(y)
+		return B * (1 - 0.86 * y / H)
+	end
+	for y0 = 0, H - 30, 10 do
+		local ww = w(y0 + 5)
+		if y0 >= deck0 and y0 < deck1 then
+			-- the viewing deck: hollow, with glass walls all round
+			for _, q in ipairs({ { V(ww, 10, 0.5), V(0, 0, ww / 2) }, { V(ww, 10, 0.5), V(0, 0, -ww / 2) }, { V(0.5, 10, ww), V(ww / 2, 0, 0) }, { V(0.5, 10, ww), V(-ww / 2, 0, 0) } }) do
+				box(f, q[1], CFrame.new(c + q[2] + V(0, y0 + 5, 0)), C(200, 220, 235), M.Glass, { Transparency = 0.55, Reflectance = 0.15 })
+			end
+		else
+			box(f, V(ww, 10, ww), CFrame.new(c + V(0, y0 + 5, 0)), glassC, M.Glass, { Reflectance = 0.4 })
+			if y0 % 40 == 0 then
+				box(f, V(ww + 0.3, 0.5, ww + 0.3), CFrame.new(c + V(0, y0 + 0.25, 0)), C(220, 225, 230), M.Metal)
+			end
+		end
+	end
+	box(f, V(w(deck0), 1, w(deck0)), CFrame.new(c + V(0, deck0 + 0.5, 0)), C(60, 60, 66), M.Marble)
+	box(f, V(w(deck1), 1, w(deck1)), CFrame.new(c + V(0, deck1 - 0.5, 0)), C(230, 230, 232), M.SmoothPlastic)
+	-- the broken "shards" at the very top
+	local tw = w(H - 30)
+	for _, q in ipairs({ { V(1, 0, 0), 90 }, { V(-1, 0, 0), 90 }, { V(0, 0, 1), 0 }, { V(0, 0, -1), 0 } }) do
+		local p = c + q[1] * (tw / 2 - 1) + V(0, H - 30 + 22, 0)
+		box(f, V(tw * 0.8, 44, 0.6), CFrame.new(p) * CFrame.Angles(0, math.rad(q[2]), 0), glassC, M.Glass, { Transparency = 0.2, Reflectance = 0.4 })
+	end
+	-- base entrance and the lifts
+	local door = box(f, V(8, 9, 0.6), CFrame.new(c + V(0, 4.5, B / 2 + 0.2)), C(40, 45, 50), M.Glass)
+	label(door, "🔺 THE SHARD\nViewing deck · 244 m · London's highest view", 6, C(210, 230, 255), 18, 3)
+	prompt(door, "Lift to the viewing deck 🛗", "The Shard · 244 m", "towerLift", "shard:0:1")
+	local wd = w(deck0)
+	box(f, V(5, 9, 5), CFrame.new(c + V(0, deck0 + 5.5, 0)), C(40, 40, 46), M.Metal) -- lift core
+	local dd = box(f, V(3.6, 7, 0.4), CFrame.new(c + V(0, deck0 + 4.5, 2.7)), C(200, 200, 205), M.Metal)
+	prompt(dd, "Lift down 🛗", "Ground floor", "towerLift", "shard:1:0")
+	for _, q in ipairs({ { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }) do
+		local bp = c + V(q[1] * (wd / 2 - 3), deck0 + 1, q[2] * (wd / 2 - 3))
+		box(f, V(3, 1, 1.2), CFrame.new(bp + V(0, 0.5, 0)), C(120, 90, 60), M.Wood)
+	end
+	WB.lifts = WB.lifts or {}
+	WB.lifts.shard = {
+		zone = "london", heights = { [0] = 0, [1] = 244 },
+		names = { [0] = "the ground floor", [1] = "the VIEWING DECK" },
+		spots = {
+			[0] = CFrame.lookAt(c + V(0, 3, B / 2 + 6), c + V(0, 3, B / 2 + 30)),
+			[1] = CFrame.lookAt(c + V(0, deck0 + 4, 6.5), o + V(220, deck0 + 4, -230)),
+		},
+		xp = "The Shard", post = "On the viewing deck of the SHARD — 244 m above London! I can see Tower Bridge 🔺🌉",
+	}
+	addPerson({ zone = z.id, cf = CFrame.lookAt(c + V(-6, deck0 + 1, 6), c + V(-30, deck0 + 1, 30)), wave = true })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(c + V(6, deck0 + 1, -6), c + V(30, deck0 + 1, -30)) })
+end
+
+-- SKY DOME GARDEN: the top-heavy tower with a free glass garden on the 35th floor
+WB.lonSkyGarden = function(z)
+	local o = z.origin
+	local f = folder("Sky Dome Garden", z.folder)
+	local c = o + V(165, 0, -55)
+	local H = 150
+	for k = 0, 14 do
+		local t = (k + 0.5) / 15
+		local ww, dd = 34 + 12 * t ^ 1.5, 28 + 10 * t ^ 1.5
+		box(f, V(ww, 10, dd), CFrame.new(c + V(0, k * 10 + 5, 0)), C(150, 172, 184), M.Glass, { Reflectance = 0.35 })
+		box(f, V(ww + 0.2, 0.6, dd + 0.2), CFrame.new(c + V(0, k * 10 + 0.3, 0)), C(215, 220, 225), M.Metal)
+	end
+	local W, D = 46, 38
+	box(f, V(W, 1, D), CFrame.new(c + V(0, H + 0.5, 0)), C(205, 200, 190), M.Limestone)
+	-- glass walls and the sloping glass roof (high at the front, facing the river)
+	local gl = { Transparency = 0.6, Reflectance = 0.1 }
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V((W - 6) / 2, 26, 0.5), CFrame.new(c + V(sx * (W + 6) / 4, H + 13, -D / 2)), C(200, 225, 235), M.Glass, gl)
+	end
+	box(f, V(6, 17, 0.5), CFrame.new(c + V(0, H + 17.5, -D / 2)), C(200, 225, 235), M.Glass, gl)
+	box(f, V(W, 16, 0.5), CFrame.new(c + V(0, H + 8, D / 2)), C(200, 225, 235), M.Glass, gl)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.5, 26, D), CFrame.new(c + V(sx * W / 2, H + 13, 0)), C(200, 225, 235), M.Glass, gl)
+	end
+	local roof = CFrame.lookAt(c + V(0, H + 21, 0), c + V(0, H + 21 + (26 - 16), -D))
+	box(f, V(W + 1, 0.5, math.sqrt(D * D + 100) + 1), roof, C(210, 230, 240), M.Glass, { Transparency = 0.5 })
+	for x = -W / 2, W / 2, 4.6 do
+		box(f, V(0.3, 0.6, math.sqrt(D * D + 100) + 1), roof * CFrame.new(x, 0.3, 0), C(240, 240, 240), M.Metal)
+	end
+	-- terraced gardens up both sides, trees, a café bar, benches at the front window
+	for _, sx in ipairs({ -1, 1 }) do
+		for k = 0, 2 do
+			box(f, V(8, 2 * (k + 1), 20 - k * 6), CFrame.new(c + V(sx * (W / 2 - 5), H + 1 + (k + 1), 4 + k * 3)), C(90, 120, 60), M.LeafyGrass)
+		end
+		tree(f, c + V(sx * (W / 2 - 5), H + 7, 10), C(70, 120, 60), 9)
+		palm(f, c + V(sx * (W / 2 - 4), H + 3, -4))
+	end
+	box(f, V(14, 3.4, 3), CFrame.new(c + V(0, H + 2.7, 14)), C(40, 40, 44), M.Marble)
+	sign(f, "☕ SKY CAFÉ", CFrame.new(c + V(0, H + 7, 18.5)) * CFrame.Angles(0, math.pi, 0), V(8, 1.4, 0.3), C(40, 40, 44), C(255, 230, 160))
+	for x = -12, 12, 8 do
+		box(f, V(5, 1, 1.6), CFrame.new(c + V(x, H + 1.5, -D / 2 + 4)), C(120, 85, 55), M.Wood)
+	end
+	-- outdoor balcony on the river side
+	box(f, V(30, 1, 6), CFrame.new(c + V(0, H + 0.5, -D / 2 - 3)), C(190, 185, 175), M.Limestone)
+	box(f, V(30, 3.4, 0.4), CFrame.new(c + V(0, H + 2.7, -D / 2 - 5.8)), C(190, 220, 235), M.Glass, { Transparency = 0.5 })
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.4, 3.4, 6), CFrame.new(c + V(sx * 15, H + 2.7, -D / 2 - 3)), C(190, 220, 235), M.Glass, { Transparency = 0.5 })
+	end
+	local doorP = box(f, V(6, 8, 0.6), CFrame.new(c + V(0, 5, -14.4)), C(40, 45, 50), M.Glass)
+	label(doorP, "🌿 SKY DOME GARDEN\nfree garden on the 35th floor", 6, C(190, 255, 190), 16, 3)
+	prompt(doorP, "Lift to the garden 🛗", "Sky Dome Garden · 35th floor", "towerLift", "skygarden:0:1")
+	local dd = box(f, V(4, 7, 3), CFrame.new(c + V(0, H + 4.5, 8)), C(60, 60, 66), M.Metal)
+	prompt(dd, "Lift down 🛗", "Street level", "towerLift", "skygarden:1:0")
+	WB.lifts = WB.lifts or {}
+	WB.lifts.skygarden = {
+		zone = "london", heights = { [0] = 0, [1] = 155 },
+		names = { [0] = "the street", [1] = "the SKY DOME GARDEN" },
+		spots = {
+			[0] = CFrame.lookAt(c + V(0, 3, -20), c + V(0, 3, -40)),
+			[1] = CFrame.lookAt(c + V(0, H + 4, 2), c + V(0, H + 4, -60)),
+		},
+		xp = "Sky Dome Garden", post = "A garden in the clouds! Sky Dome Garden on the 35th floor 🌿🏙️",
+	}
+	for k = 0, 3 do
+		local p = c + V(-10 + k * 7, H + 1, -D / 2 + 7)
+		addPerson({ zone = z.id, cf = CFrame.lookAt(p, p + V(0, 0, -20)), wave = k == 1 })
+	end
+	-- THE "GHERKIN" next door: a bullet-shaped glass tower with spiral bands
+	local g = o + V(275, 0, -55)
+	local GH = 180
+	for k = 0, 19 do
+		local t = (k + 0.5) / 20
+		local d = (24 + 14 * math.sin(math.pi * (0.15 + 0.7 * t))) * (1 - 0.75 * t ^ 3)
+		vcyl(f, 9.2, d, g + V(0, k * 9 + 4.5, 0), C(90, 140, 160), M.Glass, { Reflectance = 0.35 })
+		for s = 0, 1 do
+			local a = k * 0.35 + s * math.pi
+			box(f, V(d * 0.35, 9.2, 0.5), CFrame.new(g + V(math.cos(a) * (d / 2 + 0.05), k * 9 + 4.5, math.sin(a) * (d / 2 + 0.05))) * CFrame.Angles(0, -a + math.pi / 2, 0), C(30, 50, 70), M.Glass)
+		end
+	end
+	ball(f, 8, g + V(0, GH, 0), C(40, 60, 80), M.Glass)
+end
+
+-- a Union-flag style flag on a pole (simplified)
+WB.lonFlag = function(parent, pos, h, along)
+	vcyl(parent, h, 0.4, pos + V(0, h / 2, 0), C(240, 240, 240), M.Metal)
+	local fc = CFrame.new(pos + V(0, h - 1.6, 0)) * CFrame.Angles(0, along and math.rad(90) or 0, 0) * CFrame.new(2.6, 0, 0)
+	box(parent, V(5, 3, 0.15), fc, C(25, 45, 130), M.Fabric, { CanCollide = false })
+	box(parent, V(5, 0.9, 0.18), fc, C(245, 245, 245), M.Fabric, { CanCollide = false })
+	box(parent, V(0.9, 3, 0.18), fc, C(245, 245, 245), M.Fabric, { CanCollide = false })
+	box(parent, V(5, 0.45, 0.2), fc, C(200, 25, 35), M.Fabric, { CanCollide = false })
+	box(parent, V(0.45, 3, 0.2), fc, C(200, 25, 35), M.Fabric, { CanCollide = false })
+end
+
+-- BUCKINGHAM PALACE, the King's Guard, the golden memorial, The Mall, St James's Park and Green Park
+WB.lonRoyal = function(z)
+	local o = z.origin
+	local f = folder("Buckingham Palace", z.folder)
+	local stone = C(226, 220, 204)
+	local cz = -20
+	local fx = -472 -- the front of the palace (faces east, +X)
+	box(f, V(40, 28, 124), CFrame.new(o + V(fx - 20, 14, cz)), stone, M.Limestone)
+	box(f, V(41, 1.6, 125), CFrame.new(o + V(fx - 20, 28.8, cz)), stone:Lerp(C(255, 255, 255), 0.2), M.Limestone)
+	for _, wy in ipairs({ 6, 13.5, 21 }) do
+		box(f, V(0.3, 3.6, 120), CFrame.new(o + V(fx + 0.15, wy, cz)), C(45, 50, 58), M.Glass)
+	end
+	for zz = cz - 60, cz + 60, 6 do
+		box(f, V(1, 25, 1.4), CFrame.new(o + V(fx + 0.5, 13.5, zz)), stone:Lerp(C(255, 255, 255), 0.25), M.Limestone)
+	end
+	-- centre: columns, pediment, the famous balcony with its red drape
+	for k = 0, 5 do
+		vcyl(f, 17, 2, o + V(fx + 2.4, 15.5, cz - 10 + k * 4), C(236, 232, 222), M.Limestone)
+	end
+	box(f, V(5, 1.6, 26), CFrame.new(o + V(fx + 2.4, 24.6, cz)), stone, M.Limestone)
+	WB.lonPed(f, CFrame.new(o + V(fx + 2.4, 25.4, cz)) * CFrame.Angles(0, math.rad(90), 0), 26, 5, 4, stone)
+	box(f, V(3.4, 0.6, 22), CFrame.new(o + V(fx + 2, 12, cz)), stone, M.Limestone)
+	box(f, V(0.3, 1.4, 22), CFrame.new(o + V(fx + 3.6, 13, cz)), stone, M.Limestone)
+	box(f, V(0.2, 2.4, 18), CFrame.new(o + V(fx + 3.8, 11, cz)), C(170, 20, 30), M.Fabric, { CanCollide = false })
+	box(f, V(0.4, 8, 5), CFrame.new(o + V(fx + 0.2, 4, cz)), C(30, 26, 24), M.Wood)
+	-- the Royal Standard on the roof
+	local fp = o + V(fx - 20, 29.6, cz)
+	vcyl(f, 12, 0.4, fp + V(0, 6, 0), C(240, 240, 240), M.Metal)
+	for i, col in ipairs({ C(200, 25, 35), C(240, 200, 40), C(30, 60, 160), C(200, 25, 35) }) do
+		local qx, qy = ((i - 1) % 2) * 3, math.floor((i - 1) / 2) * -2
+		box(f, V(0.15, 2, 3), CFrame.new(fp + V(0, 11 + qy, 1.6 + qx)), col, M.Fabric, { CanCollide = false })
+	end
+	-- forecourt (gravel), black-and-gold railings and gates
+	box(f, V(32, 0.3, 124), CFrame.new(o + V(fx + 16, 0.15 + LIFT, cz)), C(215, 205, 185), M.Pebble, { CanCollide = false })
+	local rx = fx + 32
+	local gates = { cz - 35, cz, cz + 35 }
+	local function nearGate(zz)
+		for _, g in ipairs(gates) do
+			if math.abs(zz - g) < 5 then
+				return g
+			end
+		end
+	end
+	box(f, V(1.2, 1.2, 124), CFrame.new(o + V(rx, 0.6, cz)), C(30, 30, 32), M.Metal)
+	box(f, V(0.5, 0.4, 124), CFrame.new(o + V(rx, 6.6, cz)), C(212, 175, 55), M.Metal)
+	for zz = cz - 61, cz + 61, 2.5 do
+		if not nearGate(zz) then
+			box(f, V(0.3, 6, 0.3), CFrame.new(o + V(rx, 3.6, zz)), C(25, 25, 28), M.Metal)
+		end
+	end
+	for _, g in ipairs(gates) do
+		for _, sz in ipairs({ -1, 1 }) do
+			box(f, V(3, 9, 3), CFrame.new(o + V(rx, 4.5, g + sz * 5.5)), stone, M.Limestone)
+			ball(f, 1.6, o + V(rx, 9.8, g + sz * 5.5), C(212, 175, 55), M.Metal)
+		end
+		box(f, V(0.4, 7, 8), CFrame.new(o + V(rx, 3.5, g)), C(25, 25, 28), M.Metal)
+		ball(f, 2, o + V(rx + 0.3, 5.6, g), C(212, 175, 55), M.Metal) -- gold crest
+	end
+	for _, sz in ipairs({ -1, 1 }) do
+		box(f, V(32, 6, 0.5), CFrame.new(o + V(fx + 16, 3, cz + sz * 62)), C(25, 25, 28), M.Metal, { Transparency = 0.3 })
+	end
+	-- sentry boxes with guards, and a patrol marching up and down
+	for _, zz in ipairs({ cz - 16, cz + 16 }) do
+		local sp = o + V(fx + 7, 0, zz)
+		box(f, V(4, 9, 4), CFrame.new(sp + V(0, 4.5, 0)), C(55, 60, 66), M.Wood)
+		box(f, V(4.6, 1, 4.6), CFrame.new(sp + V(0, 9.5, 0)), C(55, 60, 66), M.Wood)
+		addPerson({ zone = z.id, cf = CFrame.lookAt(sp + V(3.5, 0.4, 0), sp + V(20, 0.4, 0)), kingsGuard = true })
+	end
+	for k = 0, 3 do
+		local x = fx + 14 + (k % 2) * 3
+		addPerson({ zone = z.id, path = { o + V(x, 0.4, cz - 50 + k * 2), o + V(x, 0.4, cz + 50), o + V(x, 0.4, cz - 50) }, minY = o.Y - 20, kingsGuard = true })
+	end
+	local info = box(f, V(6, 4, 0.5), CFrame.new(o + V(rx + 8, 2.5, cz + 44)) * CFrame.Angles(0, math.rad(-90), 0), C(30, 40, 80), M.Metal)
+	label(info, "👑 BUCKINGHAM PALACE\n💂 Watch the King's Guard!", 4, C(255, 225, 150), 16, 3)
+	-- tourists at the railings
+	for k = 0, 7 do
+		local p = o + V(rx + 3, 0.4, cz - 50 + k * 13)
+		addPerson({ zone = z.id, cf = CFrame.lookAt(p, p + V(-10, 0, 0)), wave = k % 3 == 0 })
+	end
+	-- THE MEMORIAL: white marble with a golden winged figure on top
+	local m = o + V(-405, 0, cz)
+	vcyl(f, 1.2, 44, m + V(0, 0.6, 0), C(225, 222, 215), M.Marble)
+	vcyl(f, 0.3, 40, m + V(0, 1.3, 0), C(60, 130, 170), M.Glass, { Transparency = 0.3, CanCollide = false })
+	box(f, V(14, 4, 14), CFrame.new(m + V(0, 3, 0)), C(236, 234, 228), M.Marble)
+	box(f, V(9, 10, 9), CFrame.new(m + V(0, 10, 0)), C(240, 238, 232), M.Marble)
+	box(f, V(6, 4, 6), CFrame.new(m + V(0, 17, 0)), C(236, 234, 228), M.Marble)
+	for _, s in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+		local sp = m + V(s[1] * 6, 5, s[2] * 6)
+		box(f, V(2.4, 3.4, 2.4), CFrame.new(sp + V(0, 1.7, 0)), C(244, 242, 236), M.Marble)
+		ball(f, 1.4, sp + V(0, 4, 0), C(244, 242, 236), M.Marble)
+	end
+	local gold = C(220, 180, 60)
+	box(f, V(1.6, 3.4, 1.2), CFrame.new(m + V(0, 20.7, 0)), gold, M.Metal, { Reflectance = 0.3 })
+	ball(f, 1.1, m + V(0, 23, 0), gold, M.Metal, { Reflectance = 0.3 })
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(3.6, 2.2, 0.3), CFrame.new(m + V(sx * 2, 22, 0.5)) * CFrame.Angles(0, 0, math.rad(sx * -30)), gold, M.Metal, { Reflectance = 0.3 })
+	end
+	-- THE MALL (red road) with trees and flags
+	box(f, V(40, 0.4, 20), CFrame.new(o + V(-362, 0.05 + LIFT, cz)), C(165, 72, 58), M.Asphalt, { CanCollide = false })
+	for x = -380, -346, 11 do
+		for _, sz in ipairs({ -1, 1 }) do
+			tree(f, o + V(x, 0, cz + sz * 15), C(80, 115, 58), 13)
+			WB.lonFlag(f, o + V(x + 5, 0, cz + sz * 11), 9, true)
+		end
+	end
+	-- ST JAMES'S PARK with its lake, a blue footbridge and pelicans
+	waterRect(z, -425, -150, -360, -118)
+	box(f, V(4, 0.8, 36), CFrame.new(o + V(-392, 1.2, -134)), C(60, 90, 140), M.Metal)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.3, 1.6, 36), CFrame.new(o + V(-392 + sx * 1.9, 2.4, -134)), C(60, 90, 140), M.Metal)
+	end
+	for k = 0, 2 do
+		local pp = o + V(-415 + k * 6, 0.6, -116)
+		ball(f, 1.6, pp + V(0, 0.8, 0), C(245, 245, 245), SMOOTH)
+		ball(f, 0.8, pp + V(0.9, 2.1, 0), C(245, 245, 245), SMOOTH)
+		box(f, V(1.6, 0.3, 0.4), CFrame.new(pp + V(1.9, 2, 0)), C(240, 170, 60), SMOOTH)
+	end
+	local pl = box(f, V(0.4, 0.4, 0.4), CFrame.new(o + V(-409, 3, -116)), C(245, 245, 245), SMOOTH, { Transparency = 1, CanCollide = false })
+	label(pl, "🦢 The park's famous pelicans", 1, C(255, 255, 255), 10, 1.4)
+	for k = 0, 15 do
+		local a = k / 16 * math.pi * 2
+		tree(f, o + V(-392 + math.cos(a) * 44, 0, -134 + math.sin(a) * 26), C(70, 110, 55), rng:NextNumber(10, 15))
+	end
+	-- GREEN PARK: trees and striped deckchairs
+	for k = 0, 11 do
+		tree(f, o + V(-420 + (k % 4) * 22, 0, 30 + math.floor(k / 4) * 28), C(75, 112, 55), rng:NextNumber(11, 15))
+	end
+	for k = 0, 7 do
+		local dp = o + V(-410 + k * 6, 0, 52 + (k % 2) * 3)
+		local dc = CFrame.new(dp) * CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), 0)
+		box(f, V(2, 0.3, 2.4), dc * CFrame.new(0, 1, 0), C(40, 130, 70), M.Fabric)
+		box(f, V(2, 0.3, 2.6), dc * CFrame.new(0, 2, 1.4) * CFrame.Angles(math.rad(60), 0, 0), C(240, 240, 240), M.Fabric)
+	end
+	for k = 0, 3 do
+		local p = o + V(-425 + k * 20, 0.4, 70)
+		addPerson({ zone = z.id, path = { p, p + V(20, 0, 25), p + V(-10, 0, -40) }, minY = o.Y - 20, umbrella = k % 2 == 0 })
+	end
+end
+
+-- HYDE PARK & KENSINGTON GARDENS: the Serpentine lake with pedal boats, the Round Pond with toy boats,
+-- and KENSINGTON PALACE (red brick, golden gates)
+WB.lonParks = function(z)
+	local o = z.origin
+	local f = folder("Hyde Park", z.folder)
+	-- the Serpentine (a long bending lake)
+	waterRect(z, -780, -150, -720, -120)
+	waterRect(z, -730, -136, -670, -104)
+	waterRect(z, -680, -118, -610, -88)
+	for k = 0, 3 do
+		local bp = o + V(-712 + k * 9, 0.3, -118)
+		box(f, V(3, 1.2, 5), CFrame.new(bp), C(40, 120, 200), M.Plastic, { CanCollide = false })
+		box(f, V(2.4, 1, 1.4), CFrame.new(bp + V(0, 1, 0.6)), C(245, 245, 245), M.Plastic, { CanCollide = false })
+	end
+	local bh = o + V(-700, 0, -95)
+	box(f, V(18, 7, 8), CFrame.new(bh + V(0, 3.5, 0)), C(235, 230, 220), M.Wood)
+	WB.lonGable(f, CFrame.new(bh + V(0, 7, 0)), 18, 3, 8, C(60, 90, 70))
+	sign(f, "🚣 PEDAL BOATS", CFrame.new(bh + V(0, 5, -4.2)), V(10, 1.4, 0.3), C(240, 240, 235), C(30, 80, 140))
+	-- paths and lots of trees
+	box(f, V(400, 0.3, 6), CFrame.new(o + V(-800, 0.15 + LIFT, -60)), C(205, 195, 170), M.Pavement, { CanCollide = false })
+	box(f, V(6, 0.3, 260), CFrame.new(o + V(-780, 0.15 + LIFT, -40)), C(205, 195, 170), M.Pavement, { CanCollide = false })
+	for _ = 1, 46 do
+		local x, zz = rng:NextNumber(-990, -600), rng:NextNumber(-175, 115)
+		local inLake = (x > -790 and x < -600 and zz > -158 and zz < -80)
+		local nearPalace = (x < -895 and zz > -70 and zz < 30) or (math.abs(x + 860) < 32 and math.abs(zz + 20) < 32)
+		local onPath = math.abs(zz + 60) < 8 or math.abs(x + 780) < 8
+		if not (inLake or nearPalace or onPath) then
+			tree(f, o + V(x, 0, zz), C(70 + rng:NextInteger(0, 20), 110, 55), rng:NextNumber(11, 17))
+		end
+	end
+	-- the Round Pond with toy sailing boats and swans
+	local rp = o + V(-860, 0, -20)
+	pcall(function()
+		Terrain:FillCylinder(CFrame.new(rp + V(0, -3, 0)), 6, 22, M.Air)
+		Terrain:FillCylinder(CFrame.new(rp + V(0, -2.5, 0)), 5, 22, M.Water)
+	end)
+	for k = 0, 23 do
+		local a = k * math.pi / 12
+		box(f, V(1.2, 0.6, 6), CFrame.new(rp + V(math.cos(a) * 22.4, 0.2, math.sin(a) * 22.4)) * CFrame.Angles(0, -a, 0), C(190, 185, 170), M.Limestone)
+	end
+	for k = 0, 2 do
+		local bp = rp + V(-8 + k * 8, 0.3, -4 + k * 4)
+		box(f, V(0.8, 0.5, 2), CFrame.new(bp), C(160, 60, 40), M.Wood, { CanCollide = false })
+		wedge(f, V(0.1, 2.2, 1.4), CFrame.new(bp + V(0, 1.4, 0)), C(250, 250, 250), M.Fabric)
+	end
+	for k = 0, 1 do
+		local sp = rp + V(6 - k * 12, 0.5, 8)
+		ball(f, 1.4, sp, C(250, 250, 250), SMOOTH)
+		box(f, V(0.3, 1.6, 0.3), CFrame.new(sp + V(0.5, 1.2, 0)), C(250, 250, 250), SMOOTH)
+		box(f, V(0.3, 0.3, 0.6), CFrame.new(sp + V(0.5, 2, -0.3)), C(240, 140, 40), SMOOTH)
+	end
+	-- KENSINGTON PALACE
+	local kp = o + V(-930, 0, -20)
+	local brick, white = C(150, 70, 55), C(240, 236, 226)
+	box(f, V(30, 22, 70), CFrame.new(kp + V(-15, 11, 0)), brick, M.Brick)
+	WB.lonGable(f, CFrame.new(kp + V(-15, 22, 0)) * CFrame.Angles(0, math.rad(90), 0), 70, 6, 30, C(70, 75, 80))
+	for _, wy in ipairs({ 5, 11.5, 18 }) do
+		for zz = -32, 32, 5 do
+			box(f, V(0.3, 3.6, 2.2), CFrame.new(kp + V(0.15, wy, zz)), C(40, 45, 55), M.Glass)
+			box(f, V(0.4, 4.2, 2.8), CFrame.new(kp + V(0.05, wy, zz)), white, M.Limestone)
+		end
+	end
+	for _, zz in ipairs({ -35, 35 }) do
+		box(f, V(1, 22, 1.6), CFrame.new(kp + V(0.4, 11, zz)), white, M.Limestone)
+	end
+	box(f, V(2, 4, 18), CFrame.new(kp + V(1, 22, 0)), brick, M.Brick)
+	WB.lonPed(f, CFrame.new(kp + V(1, 24, 0)) * CFrame.Angles(0, math.rad(90), 0), 18, 4, 2, white)
+	box(f, V(0.4, 7, 4), CFrame.new(kp + V(0.3, 3.5, 0)), C(30, 26, 24), M.Wood)
+	-- golden gates and flower beds in front
+	local gx = kp.X - o.X + 26
+	for _, sz in ipairs({ -1, 1 }) do
+		box(f, V(2.4, 8, 2.4), CFrame.new(o + V(gx, 4, -20 + sz * 7)), brick, M.Brick)
+		ball(f, 1.6, o + V(gx, 8.8, -20 + sz * 7), C(220, 180, 60), M.Metal)
+		box(f, V(0.6, 1, 40), CFrame.new(o + V(gx, 0.5, -20 + sz * 27)), C(25, 25, 28), M.Metal)
+		for zz = -20 + sz * 9, -20 + sz * 46, sz * 2.4 do
+			box(f, V(0.25, 5, 0.25), CFrame.new(o + V(gx, 2.5, zz)), C(25, 25, 28), M.Metal)
+		end
+	end
+	box(f, V(0.4, 7, 11.6), CFrame.new(o + V(gx, 3.5, -20)), C(210, 170, 60), M.Metal, { Transparency = 0.15 })
+	for k = 0, 5 do
+		local bed = o + V(gx - 18 + (k % 3) * 0, 0.4, -50 + k * 12)
+		box(f, V(8, 0.6, 6), CFrame.new(bed), ({ C(220, 50, 80), C(250, 200, 50), C(150, 80, 200) })[k % 3 + 1], M.Grass)
+	end
+	-- a white marble statue of a queen in front of the palace
+	local sp = kp + V(12, 0, 0)
+	box(f, V(4, 4, 4), CFrame.new(sp + V(0, 2, 0)), C(230, 228, 222), M.Marble)
+	box(f, V(1.8, 4.6, 1.6), CFrame.new(sp + V(0, 6.3, 0)), C(244, 242, 236), M.Marble)
+	ball(f, 1.3, sp + V(0, 9.2, 0), C(244, 242, 236), M.Marble)
+	local kl = box(f, V(6, 4, 0.5), CFrame.new(o + V(gx + 4, 2.5, -4)) * CFrame.Angles(0, math.rad(-90), 0), C(30, 40, 80), M.Metal)
+	label(kl, "🏰 KENSINGTON PALACE\na royal home in Kensington Gardens", 4, C(255, 225, 150), 16, 3)
+	-- people out for a walk (some with umbrellas, it's London!)
+	for k = 0, 7 do
+		local p = o + V(-890 + k * 34, 0.4, -60 + ((k % 2) * 2 - 1) * 2)
+		addPerson({ zone = z.id, path = { p, p + V(40, 0, 0), p + V(-20, 0, 0) }, minY = o.Y - 20, umbrella = k % 3 == 0 })
+	end
+end
+
+-- NATURAL HISTORY MUSEUM: a cathedral of nature in terracotta stripes; inside the great hall,
+-- a blue whale skeleton dives from the ceiling and a long-necked dinosaur skeleton stands on the floor
+WB.lonNHM = function(z)
+	local o = z.origin
+	local f = folder("Natural History Museum", z.folder)
+	local terra, band, slate = C(214, 190, 158), C(112, 124, 142), C(70, 80, 92)
+	local zf = 200 -- front (faces the park, -Z)
+	for _, wing in ipairs({ { -814, 52 }, { -706, 52 } }) do
+		box(f, V(wing[2], 24, 60), CFrame.new(o + V(wing[1], 12, zf + 30)), terra, M.Brick)
+		WB.lonGable(f, CFrame.new(o + V(wing[1], 24, zf + 30)), wing[2], 6, 60, slate)
+		for _, wy in ipairs({ 7, 16 }) do
+			for x = wing[1] - wing[2] / 2 + 4, wing[1] + wing[2] / 2 - 4, 6 do
+				box(f, V(2.4, 4.4, 0.3), CFrame.new(o + V(x, wy, zf - 0.15)), C(40, 45, 55), M.Glass)
+			end
+		end
+	end
+	for _, by in ipairs({ 3, 11.5, 20 }) do
+		box(f, V(160, 1, 0.3), CFrame.new(o + V(-760, by, zf - 0.2)), band, M.Brick)
+	end
+	-- end pavilions
+	for _, x in ipairs({ -836, -684 }) do
+		box(f, V(14, 32, 14), CFrame.new(o + V(x, 16, zf + 6)), terra, M.Brick)
+		WB.lonSpire(f, o + V(x, 32, zf + 6), 14, 10, 5, slate)
+	end
+	-- the great hall (walk-in) with its two tall towers and the round-arched entrance
+	local hc = CFrame.lookAt(o + V(-760, 0.3, zf + 30), o + V(-760, 0.3, zf - 30))
+	WB.lonHall(f, hc, 56, 60, 34, terra, M.Brick, 12, 16, { floor = C(200, 195, 185), floorMat = M.Limestone, roof = slate })
+	for _, by in ipairs({ 3, 11.5, 20, 28.5 }) do
+		box(f, V(56, 1, 0.3), CFrame.new(o + V(-760, by, zf - 0.2)), band, M.Brick)
+	end
+	local arch = box(f, V(0.6, 12, 12), CFrame.new(o + V(-760, 16, zf - 0.3)) * CFrame.Angles(0, math.rad(90), 0), C(170, 150, 120), M.Brick)
+	arch.Shape = Enum.PartType.Cylinder
+	box(f, V(12, 6, 0.5), CFrame.new(o + V(-760, 19, zf - 0.35)), C(40, 45, 55), M.Glass)
+	for _, x in ipairs({ -776, -744 }) do
+		box(f, V(10, 58, 10), CFrame.new(o + V(x, 29, zf + 2)), terra, M.Brick)
+		for _, by in ipairs({ 3, 11.5, 20, 28.5, 37, 45.5 }) do
+			box(f, V(10.3, 1, 10.3), CFrame.new(o + V(x, by, zf + 2)), band, M.Brick)
+		end
+		box(f, V(2, 8, 0.3), CFrame.new(o + V(x, 44, zf - 3.1)), C(40, 45, 55), M.Glass)
+		WB.lonSpire(f, o + V(x, 58, zf + 2), 10, 14, 6, slate, C(212, 175, 55))
+	end
+	for k = 0, 3 do
+		box(f, V(30, 0.6, 1.6), CFrame.new(o + V(-760, 0.3 - 0.0, zf - 2 - k * 1.6)), C(190, 185, 175), M.Limestone)
+	end
+	sign(f, "NATURAL HISTORY MUSEUM · FREE ENTRY", CFrame.new(o + V(-760, 26, zf - 0.4)), V(26, 2, 0.3), C(60, 50, 40), C(245, 230, 190))
+	-- grand staircase at the back of the hall
+	for k = 0, 9 do
+		box(f, V(16, 0.8 * (10 - k), 2), hc * CFrame.new(0, 0.4 * (10 - k), 27.5 - k * 2), C(205, 200, 190), M.Limestone)
+	end
+	-- BLUE WHALE skeleton hanging from the ceiling, diving towards the door
+	local bone = C(236, 230, 214)
+	local function bonePt(t)
+		return hc * CFrame.new(math.sin(t * math.pi * 1.2) * 3, 22 + 3 * math.sin(t * math.pi), -22 + t * 44)
+	end
+	box(f, V(5, 2.6, 8), bonePt(0) * CFrame.new(0, -0.6, -2), bone, SMOOTH, { CanCollide = false }) -- skull
+	box(f, V(0.8, 0.8, 9), bonePt(0) * CFrame.new(-2.2, -1.8, -3), bone, SMOOTH, { CanCollide = false }) -- jaws
+	box(f, V(0.8, 0.8, 9), bonePt(0) * CFrame.new(2.2, -1.8, -3), bone, SMOOTH, { CanCollide = false })
+	for k = 1, 26 do
+		local t = k / 26
+		local s = 1.7 * (1 - t * 0.7)
+		local p = bonePt(t)
+		box(f, V(s, s, 1.2), p, bone, SMOOTH, { CanCollide = false })
+		if k >= 2 and k <= 11 then
+			for _, sx in ipairs({ -1, 1 }) do
+				box(f, V(0.35, 5, 0.35), p * CFrame.new(sx * 1.8, -2, 0) * CFrame.Angles(0, 0, math.rad(sx * 22)), bone, SMOOTH, { CanCollide = false })
+			end
+		end
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.6, 0.6, 6), bonePt(0.18) * CFrame.new(sx * 4, -2.5, 0) * CFrame.Angles(0, math.rad(sx * 40), 0), bone, SMOOTH, { CanCollide = false })
+	end
+	for _, cy in ipairs({ -12, 12 }) do
+		box(f, V(0.1, 34 - 24, 0.1), hc * CFrame.new(0, 29, cy), C(60, 60, 60), M.Metal, { CanCollide = false }) -- hanging wires
+	end
+	local wl = box(f, V(1, 1, 1), hc * CFrame.new(10, 4, -10), bone, SMOOTH, { Transparency = 1, CanCollide = false })
+	label(wl, "🐋 BLUE WHALE SKELETON\nthe biggest animal that ever lived — 25 m long!", 0, C(200, 230, 255), 18, 3)
+	-- DINOSAUR skeleton (long neck, long tail) on a plinth
+	local dp = hc * CFrame.new(-12, 0, -8)
+	box(f, V(26, 1, 8), dp * CFrame.new(0, 0.5, 0), C(60, 60, 66), M.Marble)
+	for _, q in ipairs({ { -4, -2 }, { -4, 2 }, { 4, -2 }, { 4, 2 } }) do
+		vcyl(f, 7, 0.9, (dp * CFrame.new(q[1], 4.5, q[2])).Position, bone, SMOOTH)
+	end
+	for k = -4, 4 do
+		box(f, V(1.3, 1.3, 1.3), dp * CFrame.new(k * 1.2, 8.6, 0), bone, SMOOTH)
+		if math.abs(k) <= 3 then
+			for _, sz in ipairs({ -1, 1 }) do
+				box(f, V(0.3, 3, 0.3), dp * CFrame.new(k * 1.2, 7.2, sz * 1) * CFrame.Angles(math.rad(sz * -20), 0, 0), bone, SMOOTH)
+			end
+		end
+	end
+	for k = 1, 10 do
+		box(f, V(1, 1, 1) * (1.2 - k * 0.06), dp * CFrame.new(5 + k * 1.1, 8.6 + k * 0.9, 0), bone, SMOOTH)
+	end
+	box(f, V(2, 1, 1), dp * CFrame.new(17.5, 18.2, 0), bone, SMOOTH)
+	for k = 1, 14 do
+		box(f, V(1, 1, 1) * (1.1 - k * 0.06), dp * CFrame.new(-5 - k * 1.1, 8.6 - k * 0.35, 0), bone, SMOOTH)
+	end
+	local dl = box(f, V(1, 1, 1), dp * CFrame.new(0, 1.5, 4.5), bone, SMOOTH, { Transparency = 1, CanCollide = false })
+	label(dl, "🦕 LONG-NECKED DINOSAUR skeleton", 2, C(255, 235, 170), 14, 1.8)
+	for k = 0, 5 do
+		local p = (hc * CFrame.new(-18 + k * 7, 0.3, -18 + (k % 3) * 10)).Position
+		addPerson({ zone = z.id, path = { p, p + V(6, 0, 8), p + V(-5, 0, 3) }, minY = o.Y - 20, wave = k == 2 })
+	end
+end
+
+-- WINDSOR CASTLE (a royal day trip by the Thames): the Round Tower on its mound, walls and towers,
+-- St George's Chapel, the State Apartments and the Long Walk
+WB.lonWindsor = function(z)
+	local o = z.origin
+	local f = folder("Windsor Castle", z.folder)
+	local stone, dark = C(186, 180, 166), C(150, 144, 132)
+	local x1, x2, z1, z2 = -1235, -1025, -172, -40
+	local Hw = 14
+	local function wall(a, b)
+		local mid, len = (a + b) / 2, (b - a).Magnitude
+		local cf = CFrame.lookAt(o + mid + V(0, Hw / 2, 0), o + b + V(0, Hw / 2, 0))
+		box(f, V(3, Hw, len), cf, stone, M.Cobblestone)
+		for d = -len / 2 + 2, len / 2 - 2, 5 do
+			box(f, V(3, 2, 2.2), cf * CFrame.new(0, Hw / 2 + 1, d), stone, M.Cobblestone)
+		end
+	end
+	wall(V(x1, 0, z1), V(x2, 0, z1))
+	wall(V(x2, 0, z1), V(x2, 0, z2))
+	wall(V(x1, 0, z1), V(x1, 0, z2))
+	wall(V(x1, 0, z2), V(-1137, 0, z2))
+	wall(V(-1123, 0, z2), V(x2, 0, z2))
+	for _, p in ipairs({ V(x1, 0, z1), V(x2, 0, z1), V(x1, 0, z2), V(x2, 0, z2), V(-1130, 0, z1), V(x1, 0, -106), V(x2, 0, -106), V(-1180, 0, z2), V(-1075, 0, z2) }) do
+		box(f, V(12, 22, 12), CFrame.new(o + p + V(0, 11, 0)), stone, M.Cobblestone)
+		for _, q in ipairs({ { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 }, { 0, -1 }, { 0, 1 }, { -1, 0 }, { 1, 0 } }) do
+			box(f, V(2.2, 2.2, 2.2), CFrame.new(o + p + V(q[1] * 5, 23.1, q[2] * 5)), stone, M.Cobblestone)
+		end
+	end
+	-- the north gate with its two towers and the guards
+	for _, sx in ipairs({ -1, 1 }) do
+		vcyl(f, 24, 10, o + V(-1130 + sx * 10, 12, z2), stone, M.Cobblestone)
+	end
+	box(f, V(12, 6, 4), CFrame.new(o + V(-1130, 17, z2)), stone, M.Cobblestone)
+	for _, sx in ipairs({ -1, 1 }) do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(o + V(-1130 + sx * 4, 0.4, z2 + 4), o + V(-1130 + sx * 4, 0.4, z2 + 30)), kingsGuard = true })
+	end
+	-- grass inside, and the mound with the ROUND TOWER
+	box(f, V(x2 - x1 - 4, 0.3, z2 - z1 - 4), CFrame.new(o + V((x1 + x2) / 2, 0.15 + LIFT, (z1 + z2) / 2)), C(90, 135, 68), M.Grass, { CanCollide = false })
+	local rt = o + V(-1130, 0, -106)
+	pcall(function()
+		Terrain:FillCylinder(CFrame.new(rt + V(0, 7, 0)), 14, 26, M.Grass)
+		Terrain:FillCylinder(CFrame.new(rt + V(0, 3, 0)), 6, 32, M.Grass)
+	end)
+	vcyl(f, 28, 30, rt + V(0, 26, 0), stone, M.Cobblestone)
+	for k = 0, 17 do
+		local a = k * math.pi / 9
+		box(f, V(2.6, 2.4, 2.6), CFrame.new(rt + V(math.cos(a) * 14, 41.2, math.sin(a) * 14)), stone, M.Cobblestone)
+	end
+	for _, wy in ipairs({ 22, 32 }) do
+		for k = 0, 5 do
+			local a = k * math.pi / 3
+			box(f, V(1.6, 3, 0.4), CFrame.lookAt(rt + V(math.cos(a) * 15.1, wy, math.sin(a) * 15.1), rt + V(math.cos(a) * 30, wy, math.sin(a) * 30)), C(40, 40, 46), M.Slate)
+		end
+	end
+	vcyl(f, 8, 4, rt + V(7, 44, 0), stone, M.Cobblestone)
+	vcyl(f, 14, 0.4, rt + V(0, 47, 0), C(240, 240, 240), M.Metal)
+	for i, col in ipairs({ C(200, 25, 35), C(240, 200, 40), C(30, 60, 160), C(200, 25, 35) }) do
+		local qx, qy = ((i - 1) % 2) * 3, math.floor((i - 1) / 2) * -2
+		box(f, V(0.15, 2, 3), CFrame.new(rt + V(0, 53 + qy, 1.6 + qx)), col, M.Fabric, { CanCollide = false })
+	end
+	-- STATE APARTMENTS round the Upper Ward (east)
+	box(f, V(26, 22, 120), CFrame.new(o + V(-1042, 11, -106)), stone, M.Cobblestone)
+	box(f, V(70, 22, 22), CFrame.new(o + V(-1076, 11, -57)), stone, M.Cobblestone)
+	for zz = -160, -52, 6 do
+		box(f, V(0.3, 4, 2.4), CFrame.new(o + V(-1055.2, 12, zz)), C(45, 50, 60), M.Glass)
+	end
+	for x = -1106, -1046, 6 do
+		box(f, V(2.4, 4, 0.3), CFrame.new(o + V(x, 12, -68.2)), C(45, 50, 60), M.Glass)
+	end
+	-- ST GEORGE'S CHAPEL in the Lower Ward (west)
+	local cc = o + V(-1192, 0, -118)
+	box(f, V(48, 24, 18), CFrame.new(cc + V(0, 12, 0)), C(205, 196, 178), M.Limestone)
+	WB.lonGable(f, CFrame.new(cc + V(0, 24, 0)), 48, 6, 18, C(110, 116, 120))
+	for x = -22, 22, 6 do
+		for _, sz in ipairs({ -1, 1 }) do
+			box(f, V(1.6, 26, 1.6), CFrame.new(cc + V(x, 13, sz * 9.4)), C(205, 196, 178), M.Limestone)
+			WB.lonPin(f, cc + V(x, 26, sz * 9.4), 1.6, 6, C(205, 196, 178))
+			ball(f, 0.9, cc + V(x, 32.6, sz * 9.4), C(220, 180, 60), M.Metal) -- the little "King's Beasts"
+			if x < 22 then
+				box(f, V(3.4, 14, 0.3), CFrame.new(cc + V(x + 3, 13, sz * 9.15)), C(70, 80, 130), M.Glass)
+			end
+		end
+	end
+	box(f, V(0.3, 16, 12), CFrame.new(cc + V(-24.2, 13, 0)), C(70, 80, 130), M.Glass) -- great west window
+	box(f, V(0.4, 8, 4), CFrame.new(cc + V(-24.3, 4, 0)), C(45, 30, 22), M.Wood)
+	sign(f, "WINDSOR CASTLE · the oldest lived-in castle in the world", CFrame.new(o + V(-1130, 26, z2 + 5.4)) * CFrame.Angles(0, math.pi, 0), V(30, 2, 0.3), C(30, 30, 40), C(240, 220, 160))
+	-- THE LONG WALK: a straight avenue of trees heading away from the castle
+	box(f, V(10, 0.3, 340), CFrame.new(o + V(-1130, 0.15 + LIFT, 135)), C(205, 195, 170), M.Pavement, { CanCollide = false })
+	for zz = -20, 300, 25 do
+		for _, sx in ipairs({ -1, 1 }) do
+			tree(f, o + V(-1130 + sx * 12, 0, zz), C(75, 112, 55), 15)
+		end
+	end
+	for k = 0, 5 do
+		local p = o + V(-1134 + (k % 2) * 8, 0.4, 0 + k * 40)
+		addPerson({ zone = z.id, path = { p, p + V(0, 0, 60), p + V(0, 0, -30) }, minY = o.Y - 20, umbrella = k % 3 == 1 })
+	end
+	for k = 0, 4 do
+		local p = o + V(-1200 + k * 18, 0.4, -88)
+		addPerson({ zone = z.id, path = { p, p + V(14, 0, -10), p + V(-8, 0, 6) }, minY = o.Y - 20 })
+	end
+end
+
+-- MOVIE STUDIO TOUR: sound stages, a fake-front backlot street, a giant model castle, a steam train set,
+-- a dragon prop, cameras and a green screen (all made-up, just like a real film studio)
+WB.lonStudio = function(z)
+	local o = z.origin
+	local f = folder("Movie Studio Tour", z.folder)
+	local grey = C(150, 152, 156)
+	-- entrance with a giant clapperboard
+	local ep = o + V(-1325, 0, 186)
+	box(f, V(44, 14, 10), CFrame.new(ep + V(0, 7, 0)), C(30, 30, 36), M.Concrete)
+	sign(f, "🎬 MOVIE STUDIO TOUR", CFrame.new(ep + V(0, 11, -5.2)), V(36, 4, 0.4), C(20, 20, 24), C(255, 210, 60))
+	box(f, V(10, 14, 0.4), CFrame.new(ep + V(0, 7, -5.2)), C(60, 40, 30), M.Wood, { CanCollide = false })
+	local cb = ep + V(-30, 0, -6)
+	box(f, V(12, 9, 1.2), CFrame.new(cb + V(0, 5.5, 0)), C(20, 20, 22), M.SmoothPlastic)
+	for k = 0, 4 do
+		box(f, V(2.4, 1.8, 1.3), CFrame.new(cb + V(-4.8 + k * 2.4, 11.8, 0)) * CFrame.Angles(0, 0, math.rad(12)), k % 2 == 0 and C(245, 245, 245) or C(20, 20, 22), M.SmoothPlastic)
+	end
+	-- two sound stages (big hangars)
+	for i, sz in ipairs({ 236, 306 }) do
+		local sp = o + V(-1390, 0, sz)
+		box(f, V(52, 20, 56), CFrame.new(sp + V(0, 10, 0)), grey, M.Metal)
+		local roof = box(f, V(56, 52, 52), CFrame.new(sp + V(0, 20, 0)) * CFrame.Angles(0, math.rad(90), 0), grey, M.Metal)
+		roof.Shape = Enum.PartType.Cylinder
+		box(f, V(0.4, 16, 20), CFrame.new(sp + V(26.2, 8, 0)), C(90, 92, 96), M.Metal)
+		sign(f, "STAGE " .. i, CFrame.new(sp + V(26.4, 18, 0)) * CFrame.Angles(0, math.rad(-90), 0), V(12, 3, 0.3), C(250, 200, 40), C(20, 20, 20))
+	end
+	-- BACKLOT: shop fronts that are only fronts (look behind them!)
+	for i = 0, 5 do
+		local side = i < 3 and -1 or 1
+		local sp = o + V(-1300 + side * 14, 0, 232 + (i % 3) * 22)
+		local face = CFrame.lookAt(sp, sp + V(-side, 0, 0))
+		local col = ({ C(170, 60, 50), C(60, 90, 140), C(210, 180, 120), C(80, 120, 80), C(140, 90, 150), C(200, 140, 70) })[i + 1]
+		box(f, V(20, 16, 0.8), face * CFrame.new(0, 8, 0), col, M.Wood)
+		box(f, V(7, 7, 0.3), face * CFrame.new(-4, 4, -0.5), C(50, 60, 70), M.Glass)
+		box(f, V(3.4, 7, 0.3), face * CFrame.new(5, 3.5, -0.5), C(60, 40, 30), M.Wood)
+		box(f, V(16, 2, 0.3), face * CFrame.new(0, 11.5, -0.5), C(240, 235, 220), M.Wood)
+		for k = -1, 1 do
+			box(f, V(0.4, 16, 0.4), face * CFrame.new(k * 8, 8, 3), C(120, 120, 120), M.Metal) -- scaffold behind
+			box(f, V(0.4, 0.4, 6), face * CFrame.new(k * 8, 10, 1.5) * CFrame.Angles(math.rad(45), 0, 0), C(120, 120, 120), M.Metal)
+		end
+	end
+	local bl = box(f, V(1, 1, 1), CFrame.new(o + V(-1300, 9, 230)), C(0, 0, 0), SMOOTH, { Transparency = 1, CanCollide = false })
+	label(bl, "🎞️ BACKLOT STREET — walk behind the shops: they're just fronts!", 0, C(255, 230, 140), 18, 2.4)
+	-- cameras, lights and director's chairs on the street
+	local cam = o + V(-1300, 0, 270)
+	box(f, V(3, 0.6, 5), CFrame.new(cam + V(0, 1, 0)), C(40, 40, 44), M.Metal)
+	vcyl(f, 3, 0.5, cam + V(0, 2.8, 0), C(40, 40, 44), M.Metal)
+	box(f, V(1.6, 1.6, 3), CFrame.new(cam + V(0, 4.8, 0)), C(25, 25, 28), M.Metal)
+	box(f, V(0.8, 0.8, 1), CFrame.new(cam + V(0, 4.8, -2)), C(50, 70, 90), M.Glass)
+	for _, sx in ipairs({ -1, 1 }) do
+		local lp = cam + V(sx * 8, 0, 4)
+		vcyl(f, 9, 0.3, lp + V(0, 4.5, 0), C(40, 40, 44), M.Metal)
+		local lt = box(f, V(2.4, 2, 1.4), CFrame.lookAt(lp + V(0, 9.4, 0), cam + V(0, 4, -12)), C(250, 250, 240), M.Neon)
+		local sl = Instance.new("SpotLight")
+		sl.Range, sl.Brightness, sl.Angle = 30, 2, 50
+		sl.Parent = lt
+		local ch = lp + V(sx * 4, 0, 4)
+		box(f, V(2, 0.3, 2), CFrame.new(ch + V(0, 2.4, 0)), C(20, 20, 22), M.Fabric)
+		box(f, V(2, 1.6, 0.2), CFrame.new(ch + V(0, 3.6, 1)), C(20, 20, 22), M.Fabric)
+	end
+	-- GIANT MODEL CASTLE in a dark hall
+	local hc = CFrame.lookAt(o + V(-1265, 0.3, 360), o + V(-1265, 0.3, 300))
+	WB.lonHall(f, hc, 44, 36, 20, C(35, 35, 40), M.Concrete, 10, 12, { floor = C(30, 30, 34), floorMat = M.Concrete })
+	local mb = hc * CFrame.new(0, 0, 4)
+	box(f, V(26, 3, 18), mb * CFrame.new(0, 1.5, 0), C(70, 90, 60), M.Grass)
+	for k = 0, 10 do
+		local a = k * 0.6
+		local r = 3 + (k % 4) * 2
+		local tp = (mb * CFrame.new(math.cos(a) * r, 3, math.sin(a) * r * 0.7)).Position
+		local h = 3 + (k % 3) * 2.5
+		vcyl(f, h, 1.6, tp + V(0, h / 2, 0), C(175, 170, 160), M.Cobblestone)
+		WB.lonSpire(f, tp + V(0, h, 0), 1.8, 2.6, 3, C(60, 70, 90))
+	end
+	box(f, V(10, 3, 5), mb * CFrame.new(0, 4.5, -2), C(175, 170, 160), M.Cobblestone)
+	WB.lonGable(f, mb * CFrame.new(0, 6, -2), 10, 2, 5, C(60, 70, 90))
+	local ml = box(f, V(1, 1, 1), mb * CFrame.new(0, 12, 0), C(0, 0, 0), SMOOTH, { Transparency = 1, CanCollide = false })
+	label(ml, "🏰 GIANT MODEL CASTLE\nfilmed up close to look full-size on screen", 0, C(255, 230, 160), 18, 2.6)
+	for _, sx in ipairs({ -1, 1 }) do
+		local sl = Instance.new("SpotLight")
+		sl.Face, sl.Range, sl.Brightness, sl.Angle = Enum.NormalId.Bottom, 30, 3, 70
+		sl.Color = sx < 0 and C(180, 200, 255) or C(255, 210, 160)
+		sl.Parent = box(f, V(1, 1, 1), mb * CFrame.new(sx * 10, 17, 0), C(30, 30, 34), M.Metal)
+	end
+	-- STEAM TRAIN SET on a platform
+	local tp = o + V(-1380, 0, 385)
+	box(f, V(90, 2.4, 8), CFrame.new(tp + V(10, 1.2, 6)), C(160, 155, 145), M.Concrete)
+	sign(f, "PLATFORM 1 · FILM SET", CFrame.new(tp + V(10, 8, 9.5)) * CFrame.Angles(0, math.pi, 0), V(14, 1.6, 0.3), C(30, 60, 40), C(240, 240, 230))
+	vcyl(f, 6, 0.4, tp + V(10, 3, 9.5), C(40, 40, 44), M.Metal)
+	box(f, V(110, 0.4, 5), CFrame.new(tp + V(10, 0.3, -2)), C(90, 80, 70), M.Wood, { CanCollide = false })
+	local red, blk = C(160, 25, 30), C(25, 25, 28)
+	local boiler = box(f, V(16, 5, 5), CFrame.new(tp + V(-26, 5, -2)), red, M.Metal)
+	boiler.Shape = Enum.PartType.Cylinder
+	box(f, V(6, 8, 6), CFrame.new(tp + V(-15, 6, -2)), red, M.Metal)
+	box(f, V(6.6, 0.8, 6.6), CFrame.new(tp + V(-15, 10.4, -2)), blk, M.Metal)
+	vcyl(f, 3, 1.4, tp + V(-31, 9, -2), blk, M.Metal)
+	box(f, V(22, 1.4, 5.6), CFrame.new(tp + V(-22, 2.2, -2)), blk, M.Metal)
+	for k = 0, 3 do
+		for _, sz in ipairs({ -1, 1 }) do
+			local wh = box(f, V(0.6, 3.6, 3.6), CFrame.new(tp + V(-30 + k * 4.4, 1.8, -2 + sz * 2.9)) * CFrame.Angles(0, math.rad(90), 0), red, M.Metal)
+			wh.Shape = Enum.PartType.Cylinder
+		end
+	end
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Color = ColorSequence.new(C(230, 230, 230))
+	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.5), NumberSequenceKeypoint.new(1, 6) })
+	smoke.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
+	smoke.Lifetime = NumberRange.new(2, 3)
+	smoke.Rate = 8
+	smoke.Speed = NumberRange.new(5, 8)
+	smoke.Parent = box(f, V(1, 0.2, 1), CFrame.new(tp + V(-31, 10.6, -2)), blk, M.Metal)
+	for c = 0, 1 do
+		local cp = tp + V(-2 + c * 22, 0, -2)
+		box(f, V(20, 7, 5.4), CFrame.new(cp + V(0, 5.6, 0)), C(110, 25, 35), M.Metal)
+		box(f, V(20.4, 0.8, 5.8), CFrame.new(cp + V(0, 9.4, 0)), C(40, 40, 44), M.Metal)
+		for k = -3, 3 do
+			box(f, V(2, 2, 5.5), CFrame.new(cp + V(k * 2.6, 6.6, 0)), C(240, 220, 160), M.Glass)
+		end
+	end
+	-- DRAGON PROP on a rock
+	local dg = o + V(-1340, 0, 335)
+	box(f, V(14, 5, 10), CFrame.new(dg + V(0, 2.5, 0)), C(90, 85, 80), M.Rock)
+	local green = C(50, 110, 60)
+	ball(f, 7, dg + V(0, 8, 0), green, M.Fabric)
+	for k = 1, 5 do
+		ball(f, 3 - k * 0.3, dg + V(-2 - k * 1.6, 9 + k * 1.4, 0), green, M.Fabric)
+	end
+	box(f, V(3.6, 2, 2.4), CFrame.new(dg + V(-11.5, 17, 0)), green, M.Fabric)
+	box(f, V(2, 0.8, 2), CFrame.new(dg + V(-13.2, 16.4, 0)), C(40, 90, 50), M.Fabric)
+	for _, sz in ipairs({ -1, 1 }) do
+		box(f, V(7, 0.4, 9), CFrame.new(dg + V(1, 12, sz * 6)) * CFrame.Angles(math.rad(sz * 35), 0, 0), C(60, 120, 70), M.Fabric)
+		ball(f, 0.6, dg + V(-12.6, 17.7, sz * 0.8), C(255, 200, 40), M.Neon)
+	end
+	for k = 1, 6 do
+		ball(f, 2.6 - k * 0.3, dg + V(3 + k * 1.6, 7 - k * 0.5, 0), green, M.Fabric)
+	end
+	local dl = box(f, V(1, 1, 1), CFrame.new(dg + V(0, 16, 0)), green, SMOOTH, { Transparency = 1, CanCollide = false })
+	label(dl, "🐉 DRAGON PROP (it's made of foam!)", 2, C(190, 255, 190), 14, 1.8)
+	-- GREEN SCREEN with a flying carpet
+	local gs = o + V(-1260, 0, 230)
+	box(f, V(30, 16, 1), CFrame.new(gs + V(0, 8, 10)), C(40, 220, 60), M.SmoothPlastic)
+	box(f, V(30, 1, 20), CFrame.new(gs + V(0, 0.5, 0)), C(40, 220, 60), M.SmoothPlastic)
+	vcyl(f, 3, 1, gs + V(0, 2.5, 0), C(40, 40, 44), M.Metal)
+	box(f, V(6, 0.4, 9), CFrame.new(gs + V(0, 4.2, 0)), C(170, 30, 50), M.Fabric)
+	box(f, V(6.4, 0.42, 0.6), CFrame.new(gs + V(0, 4.2, 4.6)), C(220, 180, 60), M.Fabric)
+	local gl = box(f, V(1, 1, 1), CFrame.new(gs + V(0, 12, 0)), C(0, 0, 0), SMOOTH, { Transparency = 1, CanCollide = false })
+	label(gl, "🟩 GREEN SCREEN — stand on the flying carpet for your movie scene!", 0, C(200, 255, 200), 18, 2.2)
+	-- tour guides and visitors
+	addPerson({ zone = z.id, cf = CFrame.lookAt(ep + V(6, 0.4, -9), ep + V(6, 0.4, -30)), wave = true })
+	for k = 0, 7 do
+		local p = o + V(-1340 + (k % 4) * 22, 0.4, 210 + math.floor(k / 4) * 70)
+		addPerson({ zone = z.id, path = { p, p + V(14, 0, 18), p + V(-10, 0, 8) }, minY = o.Y - 20 })
+	end
+end
+
+-- SPORT: Thames Park football stadium (live match) and the Thames Cricket Ground (live cricket on your screen)
+WB.lonSport = function(z)
+	local o = z.origin
+	local green, white = C(20, 120, 70), C(245, 245, 245)
+	stadium(z, o + V(760, 0, -40), {
+		name = "Thames Park Stadium", sign = "⚽ THAMES PARK STADIUM", signBg = C(20, 40, 30), signFg = C(240, 240, 240),
+		seats = { green, white, green }, facade = C(200, 203, 208), roof = C(235, 237, 240), led = C(20, 60, 40),
+		fans = { green, white, green, C(240, 140, 30) }, snack = "london",
+		teamA = { name = "THAMES", shirt = green, sleeves = white, shorts = white, socks = green, gk = C(250, 200, 40) },
+		teamB = { name = "CAMDEN", shirt = C(240, 130, 30), sleeves = C(240, 130, 30), shorts = C(20, 20, 24), socks = C(240, 130, 30), gk = C(80, 160, 230) },
+	})
+	-- a road out to the stadiums from the city
+	box(z.folder, V(200, 0.4, 20), CFrame.new(o + V(660, 0.05 + LIFT, 130)), ASPHALT, M.Asphalt, { CanCollide = false })
+
+	-- CRICKET GROUND
+	local f = folder("Thames Cricket Ground", z.folder)
+	local cc = o + V(760, 0, 320)
+	local grass, grassD = C(88, 156, 64), C(72, 138, 54)
+	vcyl(f, 0.4, 190, cc + V(0, 0.2, 0), grass, M.Grass)
+	for k = -2, 2 do
+		box(f, V(20, 0.42, 140), CFrame.new(cc + V(k * 20, 0.21, 0)), (k % 2 == 0) and grassD or grass, M.Grass)
+	end
+	box(f, V(7, 0.44, 26), CFrame.new(cc + V(0, 0.22, 0)), C(205, 190, 145), M.Ground)
+	for _, sz in ipairs({ -1, 1 }) do
+		box(f, V(7, 0.46, 0.25), CFrame.new(cc + V(0, 0.23, sz * 9.6)), white, SMOOTH, { CanCollide = false })
+		box(f, V(7, 0.46, 0.25), CFrame.new(cc + V(0, 0.23, sz * 11)), white, SMOOTH, { CanCollide = false })
+		for _, sx in ipairs({ -0.45, 0, 0.45 }) do
+			vcyl(f, 2.6, 0.32, cc + V(sx, 1.7, sz * 11), C(240, 230, 200), M.Wood, { CanCollide = false })
+		end
+		for _, sx in ipairs({ -0.22, 0.22 }) do
+			local bail = box(f, V(0.45, 0.15, 0.15), CFrame.new(cc + V(sx, 3.07, sz * 11)), C(240, 230, 200), M.Wood, { CanCollide = false })
+			bail:SetAttribute("End", sz)
+			CollectionService:AddTag(bail, "CricketBail")
+		end
+	end
+	-- boundary rope and boards
+	for k = 0, 47 do
+		local a = k * math.pi / 24
+		box(f, V(0.6, 0.6, 2 * math.pi * 88 / 48 + 0.2), CFrame.new(cc + V(math.sin(a) * 88, 0.5, math.cos(a) * 88)) * CFrame.Angles(0, a + math.pi / 2, 0), white, M.Fabric, { CanCollide = false })
+	end
+	-- stands round the ground (gaps for the pavilion, the entrances and the media centre)
+	local function inGap(a)
+		local d = math.abs(((a - math.pi + math.pi) % (2 * math.pi)) - math.pi) -- distance from the pavilion end
+		return d < 0.5 or math.abs(((a + math.pi) % (2 * math.pi)) - math.pi) < 0.28
+	end
+	local NA = 40
+	for i = 0, NA - 1 do
+		local a = (i + 0.5) * 2 * math.pi / NA
+		if not inGap(a) then
+			for k = 0, 7 do
+				local r = 100 + k * 2.4
+				local seg = 2 * math.pi * r / NA + 0.3
+				local h = 1 + k * 1.2
+				box(f, V(seg, h, 2.4), CFrame.new(cc + V(math.sin(a) * r, h / 2, math.cos(a) * r)) * CFrame.Angles(0, a, 0), (k % 2 == 0) and C(235, 235, 235) or C(40, 110, 70), M.Concrete)
+			end
+			local rr = 100 + 8 * 2.4
+			box(f, V(2 * math.pi * rr / NA + 0.4, 14, 1), CFrame.new(cc + V(math.sin(a) * (rr + 0.5), 7, math.cos(a) * (rr + 0.5))) * CFrame.Angles(0, a, 0), C(200, 200, 205), M.Concrete)
+			box(f, V(2 * math.pi * rr / NA + 0.6, 0.6, 12), CFrame.new(cc + V(math.sin(a) * (rr - 5), 15, math.cos(a) * (rr - 5))) * CFrame.Angles(math.rad(-8), a, 0), C(245, 245, 245), M.Metal)
+			-- a few spectators
+			if i % 2 == 0 then
+				for k = 1, 6, 2 do
+					local r = 100 + k * 2.4
+					local h = 1 + k * 1.2
+					box(f, V(1.2, 2.6, 1), CFrame.new(cc + V(math.sin(a) * r, h + 1.3, math.cos(a) * r)) * CFrame.Angles(0, a, 0), pick({ C(200, 40, 50), C(40, 90, 170), C(240, 240, 240), C(60, 60, 64), C(240, 200, 50) }), M.Fabric)
+				end
+			end
+		end
+	end
+	-- THE PAVILION (red brick, balconies, two towers)
+	local pv = cc + V(0, 0, -112)
+	local brick = C(150, 65, 50)
+	box(f, V(60, 20, 18), CFrame.new(pv + V(0, 10, -4)), brick, M.Brick)
+	for k = 0, 2 do
+		box(f, V(56, 1, 6), CFrame.new(pv + V(0, 0.5 + k * 6.4, 7 + (2 - k) * 0)), C(230, 225, 215), M.Wood)
+		box(f, V(56, 2.4, 0.3), CFrame.new(pv + V(0, 1.9 + k * 6.4, 9.8)), white, M.Wood, { Transparency = 0.2 })
+		box(f, V(56, 3.6, 0.3), CFrame.new(pv + V(0, 3 + k * 6.4, 4.9)), C(40, 45, 55), M.Glass)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		local tp = pv + V(sx * 26, 0, -4)
+		box(f, V(9, 26, 9), CFrame.new(tp + V(0, 13, 0)), brick, M.Brick)
+		WB.lonSpire(f, tp + V(0, 26, 0), 9, 8, 4, C(90, 140, 120), C(212, 175, 55))
+	end
+	box(f, V(4, 4, 0.4), CFrame.new(pv + V(0, 17, 5.1)), C(240, 236, 220), SMOOTH)
+	sign(f, "THAMES CRICKET GROUND · PAVILION", CFrame.new(pv + V(0, 21.5, 5.1)) * CFrame.Angles(0, math.pi, 0), V(30, 2, 0.3), C(30, 30, 34), C(240, 220, 160))
+	for k = 0, 5 do
+		local p = pv + V(-20 + k * 8, 7.4, 8)
+		addPerson({ zone = z.id, cf = CFrame.lookAt(p, p + V(0, 0, 10)), wave = k == 2 })
+	end
+	-- MEDIA CENTRE (the white pod on legs at the far end)
+	local mc = cc + V(0, 0, 114)
+	local pod = box(f, V(46, 15, 15), CFrame.new(mc + V(0, 19, 0)), C(245, 245, 245), M.SmoothPlastic)
+	pod.Shape = Enum.PartType.Cylinder
+	box(f, V(40, 3, 0.4), CFrame.new(mc + V(0, 19, -7.3)), C(40, 50, 60), M.Glass)
+	for _, sx in ipairs({ -12, 12 }) do
+		vcyl(f, 12, 3, mc + V(sx, 6, 0), C(235, 235, 235), M.Concrete)
+	end
+	-- SCOREBOARD (the live score is written on each screen)
+	local sbp = cc + V(126, 0, 0)
+	for _, sz in ipairs({ -10, 10 }) do
+		vcyl(f, 8, 1.2, sbp + V(0, 4, sz), C(60, 60, 64), M.Metal)
+	end
+	local board, txt = sign(f, "THAMES vs RIVERSIDE\n0/0  ·  0.0 overs", CFrame.lookAt(sbp + V(0, 14, 0), sbp + V(-10, 14, 0)), V(28, 12, 0.6), C(15, 25, 20), C(240, 230, 160))
+	board.Name = "CricketBoard"
+	txt.Name = "Score"
+	CollectionService:AddTag(board, "CricketBoard")
+	-- match folder (the players are added after the world is built, see WB.spawnCricket)
+	local mf = Instance.new("Folder")
+	mf.Name = "CricketMatch"
+	mf:SetAttribute("Center", cc + V(0, 0.4, 0))
+	mf:SetAttribute("Zone", z.id)
+	mf.Parent = f
+	CollectionService:AddTag(mf, "Scan_Cricket")
+	WB.cricketMatch = mf
+	-- entrance signs beside the pavilion
+	for _, sx in ipairs({ -1, 1 }) do
+		local gp = cc + V(sx * 44, 0, -100)
+		local g = box(f, V(1, 6, 1), CFrame.new(gp + V(0, 3, 0)), C(40, 110, 70), M.Metal)
+		label(g, "🏏 ENTRANCE · watch the cricket!", 5, C(220, 255, 220), 12, 2)
+	end
+end
+
+-- cricket players: 11 fielders, 2 batters (helmets, pads, a bat that swings) and 2 umpires
+function WB.spawnCricket()
+	local mf = WB.cricketMatch
+	if not mf then
+		return
+	end
+	local center = mf:GetAttribute("Center")
+	local whites = { shirt = C(245, 245, 240), sleeves = C(245, 245, 240), shorts = C(240, 240, 232), socks = C(240, 240, 232), gk = C(245, 245, 240) }
+	local function place(model, name, role, pos)
+		model.Name = name
+		model:SetAttribute("Role", role)
+		model:PivotTo(CFrame.new(center + pos + V(0, model:GetAttribute("YOff"), 0)))
+		model.Parent = mf
+	end
+	for i = 1, 11 do
+		local m = makeFootballer(whites, i, "")
+		if m then
+			attach(m, "Head", V(1.3, 0.35, 1.5), CFrame.new(0, 0.55, -0.15), C(30, 40, 90), M.Fabric) -- cap
+			if i == 2 then
+				attach(m, "LeftHand", V(0.9, 0.9, 0.9), CFrame.new(), C(240, 240, 240), M.Fabric) -- keeper gloves
+				attach(m, "RightHand", V(0.9, 0.9, 0.9), CFrame.new(), C(240, 240, 240), M.Fabric)
+			end
+			place(m, "F" .. i, i == 1 and "bowler" or (i == 2 and "keeper" or "fielder"), V((i - 6) * 6, 0, 30))
+		end
+		if i % 3 == 0 then
+			task.wait()
+		end
+	end
+	for i = 1, 2 do
+		local m = makeFootballer(whites, i, "")
+		if m then
+			attach(m, "Head", V(1.45, 1.35, 1.55), CFrame.new(0, 0.3, 0.05), C(25, 35, 80), M.SmoothPlastic) -- helmet
+			attach(m, "Head", V(1.2, 0.9, 0.15), CFrame.new(0, -0.1, -0.8), C(120, 120, 120), M.Metal) -- grille
+			for _, leg in ipairs({ "LeftLowerLeg", "RightLowerLeg" }) do
+				local lp = m:FindFirstChild(leg)
+				if lp then
+					attach(m, leg, lp.Size + V(0.35, 0.1, 0.45), CFrame.new(0, 0, -0.15), C(250, 250, 250), M.Fabric) -- pads
+				end
+			end
+			local hand = m:FindFirstChild("RightHand")
+			if hand then
+				local bat = Instance.new("Part")
+				bat.Name = "Bat"
+				bat.Size = V(0.4, 3.4, 1)
+				bat.Color = C(226, 200, 150)
+				bat.Material = M.Wood
+				bat.CanCollide, bat.CanQuery, bat.CanTouch, bat.Massless = false, false, false, true
+				bat.CFrame = hand.CFrame * CFrame.new(0, -1.8, -0.3)
+				local w = Instance.new("Weld")
+				w.Name = "BatWeld"
+				w.Part0, w.Part1 = hand, bat
+				w.C0 = CFrame.new(0, -1.8, -0.3)
+				w.Parent = bat
+				bat.Parent = m
+			end
+			place(m, "B" .. i, "batter", V(i * 4, 0, -2))
+		end
+	end
+	for i = 1, 2 do
+		local m = makeFootballer(whites, 0, "REF")
+		if m then
+			for _, n in ipairs({ "UpperTorso", "LeftUpperArm", "RightUpperArm" }) do
+				local p = m:FindFirstChild(n)
+				if p then
+					p.Color = C(245, 245, 240)
+				end
+			end
+			attach(m, "Head", V(2.2, 0.25, 2.2), CFrame.new(0, 0.55, 0), C(245, 245, 240), M.Fabric) -- wide hat
+			attach(m, "Head", V(1.25, 0.6, 1.25), CFrame.new(0, 0.8, 0), C(245, 245, 240), M.Fabric)
+			place(m, "U" .. i, "umpire", V(-10 - i * 4, 0, 0))
+		end
+	end
+	print("[WorldBuilder] 🏏 cricket match ready")
+end
+
+local function buildLondon(z)
+	baseZone(z, M.Grass)
+	local o = z.origin
 	cityGrid(z, {
 		style = "london",
-		reserved = { R(-900, -273, 900, -187), R(-172, -165, -8, -115), R(-95, -330, 15, -270), R(118, -318, 162, -142) },
-		water = { { -1450, -273, 1450, -187, { "z1", "z2" } } },
+		reserved = {
+			R(-1450, -273, 1450, -187), -- the Thames
+			R(-560, -186, 560, -122), -- north bank: Westminster, St Paul's, the Tower
+			R(-560, -318, 560, -274), -- south bank promenade
+			R(-318, -98, -232, -12, M.Grass), -- Westminster Abbey
+			R(-208, -98, -122, -12), -- Trafalgar Square & National Gallery
+			R(-98, -98, -12, -12), -- Covent Garden
+			R(-98, 12, -12, 98), -- British Museum
+			R(122, -98, 208, -12), -- Sky Dome Garden
+			R(232, -98, 318, -12), -- the "Gherkin"
+			R(-560, -186, -342, 124, M.Grass), -- Buckingham Palace & the royal parks
+			R(-270, -392, -110, -342), -- the wheel's legs
+			R(-110, -430, 30, -342), -- Bankside Gallery
+			R(100, -440, 190, -342), -- The Shard
+		},
+		water = { { -1450, -273, 1450, -187 } },
 	})
+	local function try(name, fn)
+		local ok, err = pcall(fn, z)
+		if not ok then
+			warn("[WorldBuilder] London " .. name .. " failed: " .. tostring(err))
+		end
+	end
+	try("river", WB.lonRiver)
+	try("bridges", function()
+		local bf = folder("Bridges", z.folder)
+		WB.lonBridge(z, bf, -110, 26, 10, { -200, -231, -262 }, "westminster")
+		WB.lonBridge(z, bf, 110, 24, 10, { -205, -255 }, "london")
+		WB.lonBridge(z, bf, -40, 8, 7, { -205, -255 }, "millennium")
+		local lb = box(bf, V(1, 1, 1), CFrame.new(o + V(110, 16, -200)), C(0, 0, 0), SMOOTH, { Transparency = 1, CanCollide = false })
+		label(lb, "LONDON BRIDGE", 0, C(255, 255, 255), 10, 1.4)
+		local wb = box(bf, V(1, 1, 1), CFrame.new(o + V(-110, 16, -200)), C(0, 0, 0), SMOOTH, { Transparency = 1, CanCollide = false })
+		label(wb, "WESTMINSTER BRIDGE", 0, C(255, 255, 255), 12, 1.4)
+	end)
+	try("Tower Bridge", WB.lonTowerBridge)
+	try("Westminster", WB.lonWestminster)
+	try("Trafalgar", WB.lonTrafalgar)
+	try("Covent Garden", WB.lonCovent)
+	try("British Museum", WB.lonMuseum)
+	try("St Paul's", WB.lonStPauls)
+	try("Tower of London", WB.lonTower)
+	try("wheel", WB.lonWheel)
+	try("Bankside", WB.lonBankside)
+	try("market", WB.lonMarket)
+	try("Shard", WB.lonShard)
+	try("Sky Dome Garden", WB.lonSkyGarden)
+	try("royal", WB.lonRoyal)
+	try("parks", WB.lonParks)
+	try("museum", WB.lonNHM)
+	try("Windsor", WB.lonWindsor)
+	try("studio", WB.lonStudio)
+	try("sport", WB.lonSport)
 	seaTraffic(z, {
-		{ "river", V(-1000, 0, -238), V(80, 0, -238), 5 },
-		{ "river", V(60, 0, -222), V(-1000, 0, -222), 4 },
+		{ "river", V(-1300, 0, -240), V(1300, 0, -240), 5 },
+		{ "river", V(1300, 0, -222), V(-1300, 0, -222), 4 },
+		{ "river", V(-1300, 0, -240), V(1300, 0, -240), 6 },
+		{ "ferry", V(1300, 0, -222), V(-1300, 0, -222), 7, { name = "RIVER BUS", color = C(30, 60, 120) } },
 	})
 end
 
@@ -13224,7 +15429,28 @@ function WB.build(catalog)
 		},
 		dubai = { { "🏜️ Desert dunes", V(-900, 0, 120), "Golden sand dunes outside the city" }, { "🏖️ Beach", V(285, 0, -60), "Beach with waves and ships out at sea" } },
 		brazil = { { "⛰️ Mountain & statue", V(0, 0, -180), "The big mountain over the bay" }, { "🏖️ Beach", V(285, 0, 0), "Famous beach with palms" } },
-		london = { { "🕰️ Clock Tower", V(-150, 0, -105), "The famous clock tower by the river" } },
+		london = {
+			{ "🕰️ Big Ben & Parliament", V(-150, 0, -116), "The famous clock tower by the Thames" },
+			{ "🌉 Tower Bridge", V(220, 0, -138), "Walk across, then ride up to the glass-floor walkways" },
+			{ "🏰 Tower of London & Crown Jewels", V(116, 0, -138), "Castle from 1078, Beefeaters, ravens and the crowns" },
+			{ "👑 Buckingham Palace", V(-405, 0, 8), "The King's Guard, the golden memorial and The Mall" },
+			{ "⛪ Westminster Abbey", V(-322, 0, -40), "Royal church with two tall west towers" },
+			{ "⛪ St Paul's Cathedral", V(-104, 0, -136), "The great dome — go up to the Stone Gallery" },
+			{ "🎡 Thames Wheel", V(-190, 0, -326), "Ride a glass pod high over the river" },
+			{ "🔺 The Shard", V(145, 0, -330), "London's highest view, 244 m up" },
+			{ "🌿 Sky Dome Garden", V(165, 0, -100), "Free garden on the 35th floor" },
+			{ "🎨 Trafalgar Sq & National Gallery", V(-165, 0, -104), "Lions, fountains and famous paintings (free)" },
+			{ "🏛️ British Museum", V(-55, 0, 6), "The Rosetta Stone, mummies and more (free)" },
+			{ "🎭 Covent Garden", V(-55, 0, -104), "Market hall, street performers and theatres" },
+			{ "🧺 Borough Market", V(150, 0, -320), "Food market by London Bridge" },
+			{ "🖼️ Bankside Gallery", V(-40, 0, -330), "Modern art in an old power station" },
+			{ "🌳 Hyde Park & Kensington Palace", V(-880, 0, -64), "Lake, pedal boats, Round Pond and the palace" },
+			{ "🦕 Natural History Museum", V(-760, 0, 186), "Dinosaur and blue whale skeletons (free)" },
+			{ "🏟️ Thames Park Stadium", V(760, 0, 112), "Live football match and VIP seats" },
+			{ "🏏 Thames Cricket Ground", V(760, 0, 182), "Watch a live cricket match" },
+			{ "🏰 Windsor Castle", V(-1130, 0, -10), "Royal day trip: Round Tower and the Long Walk" },
+			{ "🎬 Movie Studio Tour", V(-1325, 0, 172), "Sets, props, a dragon and a steam train" },
+		},
 		egypt = { { "🐫 Sphinx", V(-30, 0, -20), "The great lion statue" }, { "🔺 Pyramids & camels", V(90, 0, -140), "Ride past the pyramids" } },
 		india = {
 			{ "🕌 Taj Mahal (Great Gate)", V(0, 0, -8), "Walk through the red gate to the garden and the Taj" },

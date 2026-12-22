@@ -2141,12 +2141,12 @@ promptHandlers.towerLift = function(plr, arg)
 			if Data[plr] and s.zone == L.zone then
 				teleport(plr, L.spots[lb])
 				if lb > la then
-					notify(plr, "🌉 Welcome to " .. L.names[lb] .. " — " .. L.heights[lb] .. " m above the city! Take a selfie 📸", "good")
+					notify(plr, "🌆 Welcome to " .. L.names[lb] .. " — " .. L.heights[lb] .. " m above the city! Take a selfie 📸", "good")
 					s.liftXP = s.liftXP or {}
 					if not s.liftXP[liftName] then
 						s.liftXP[liftName] = true
-						addXP(plr, 40, "Skybridge")
-						createPost(plr, "Walking across the SKYBRIDGE 300 m above Riyadh 🌉🦅 Don't look down!")
+						addXP(plr, 40, L.xp or "Skybridge")
+						createPost(plr, L.post or "Walking across the SKYBRIDGE 300 m above Riyadh 🌉🦅 Don't look down!")
 					end
 				end
 			end
@@ -2219,6 +2219,25 @@ promptHandlers.burjUp = function(plr)
 end
 promptHandlers.burjDown = function(plr)
 	liftRide(plr, false)
+end
+
+-- London: ride a glass pod of the Thames Wheel (the ride itself plays on the player's screen)
+promptHandlers.thamesWheel = function(plr)
+	local W = WB.thamesWheel
+	local s = Session[plr]
+	if not (W and s) or s.zone ~= "london" or s.lift or s.traveling then
+		return
+	end
+	s.lift = true
+	local ride = {}
+	s.wheelRide = ride
+	ClientRE:FireClient(plr, "wheelRide", { model = W.model, arrive = W.arrive })
+	task.delay(120, function()
+		if s.wheelRide == ride then
+			s.wheelRide = nil
+			s.lift = false
+		end
+	end)
 end
 
 -- Burj Sky Tower glass capsule: the landing button opens a floor picker on the player's screen
@@ -3313,6 +3332,23 @@ local CAPSULE_HELLO = {
 	"🌆 SKY DECK · Level 148 — the open-air deck, 555 m up! Great place for a selfie 📸",
 	"🍹 SKY LOUNGE 154 — about 585 m up, the highest lounge in the tower!",
 }
+actions.wheelDone = function(plr)
+	local s = Session[plr]
+	if not (s and s.wheelRide) then
+		return
+	end
+	s.wheelRide = nil
+	task.delay(0.5, function()
+		s.lift = false
+	end)
+	notify(plr, "🎡 What a view! You went all the way round the Thames Wheel.", "good")
+	if not s.wheelXP then
+		s.wheelXP = true
+		addXP(plr, 40, "Thames Wheel")
+		createPost(plr, "Riding the Thames Wheel — Big Ben, the river and all of London below me 🎡🇬🇧")
+	end
+end
+
 actions.skyCapsuleDone = function(plr)
 	local s = Session[plr]
 	local ride = s and s.capsuleRide
