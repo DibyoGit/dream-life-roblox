@@ -2925,8 +2925,21 @@ local function groundAt(pos)
 		table.insert(list, p.Character)
 	end
 	taxiRay.FilterDescendantsInstances = list
-	local hit = workspace:Raycast(pos + Vector3.new(0, 120, 0), Vector3.new(0, -260, 0), taxiRay)
-	return hit and hit.Position or pos
+	-- look down from above, but skip roofs, canopies and bridges high over the spot, so you land on the ground
+	local first
+	for _ = 1, 8 do
+		local hit = workspace:Raycast(pos + Vector3.new(0, 120, 0), Vector3.new(0, -260, 0), taxiRay)
+		if not hit then
+			break
+		end
+		first = first or hit
+		if hit.Instance == workspace.Terrain or hit.Position.Y <= pos.Y + 12 then
+			return hit.Position
+		end
+		table.insert(list, hit.Instance)
+		taxiRay.FilterDescendantsInstances = list
+	end
+	return first and first.Position or pos
 end
 
 actions.taxi = function(plr, idx)

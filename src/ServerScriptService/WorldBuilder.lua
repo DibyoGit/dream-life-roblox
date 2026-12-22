@@ -2596,16 +2596,19 @@ local function airportArea(z)
 	}
 	local wc = WELCOME[z.id]
 	if wc then
-		-- you walk out of the arrivals door straight under it
-		local ws = sign(f, "WELCOME TO " .. string.upper(z.short) .. " " .. (z.emoji or ""), CFrame.new(o + V(exitX - 2, 12, 128)) * CFrame.Angles(0, math.pi, 0), V(40, 7, 1.2), wc[1], wc[2])
+		-- a low sign off to the left as you walk out (not in front of you, so the view of the city stays open)
+		local wp = o + V(exitX - 30, 0, 144)
+		local wcf = CFrame.lookAt(wp + V(0, 4.5, 0), o + V(exitX, 4.5, 128))
+		local ws = sign(f, "WELCOME TO " .. string.upper(z.short) .. " " .. (z.emoji or ""), wcf, V(22, 4, 0.8), wc[1], wc[2])
 		backText(ws, { "✈ " .. string.upper(z.short) .. " AIRPORT", "Flying home? DEPARTURES door ➜ check-in inside", "Thank you for visiting! " .. (z.emoji or "") }, wc[1], wc[2])
-		box(f, V(1.5, 12, 1.5), CFrame.new(o + V(exitX - 23, 6, 128)), C(70, 70, 75), M.Metal)
-		box(f, V(1.5, 12, 1.5), CFrame.new(o + V(exitX + 19, 6, 128)), C(70, 70, 75), M.Metal)
+		for _, sx in ipairs({ -10, 10 }) do
+			box(f, V(1, 4.5, 1), wcf * CFrame.new(sx, -2.25, 0), C(70, 70, 75), M.Metal)
+		end
 	end
 	if HISTORY[z.id] then
 		-- just outside the arrivals door, turned towards you as you come out
-		local bp = o + V(exitX + 38, 0, 129) -- next to the WELCOME sign
-		z.boardBack = historyBoard(f, CFrame.lookAt(bp, bp + V(0, 0, 1)), HISTORY[z.id])
+		local bp = o + V(exitX + 40, 0, 144) -- off to the right, turned towards the path so it doesn't block the view
+		z.boardBack = historyBoard(f, CFrame.lookAt(bp, o + V(exitX, 0, 128)), HISTORY[z.id])
 	end
 	z.airport = kiosk.Position
 	z.spawn = CFrame.lookAt(o + V(exitX, 4, 138), o + V(exitX, 4, 120))
@@ -19545,7 +19548,9 @@ function WB.build(catalog)
 	for id, list in pairs(PLACES) do
 		local z = WB.zones[id]
 		if z then
-			z.taxi = { { name = "✈️ Airport", pos = z.origin + V(-20, 0, 138), desc = "Fly to another city" } }
+			-- the airport stop: right outside the terminal doors, facing the airport (never on the roof)
+			local ap = z.spawn and z.spawn.Position or (z.origin + V(-20, 4, 138))
+			z.taxi = { { name = "✈️ Airport", cf = CFrame.lookAt(ap, ap + V(0, 0, 20)), pos = ap, desc = "Fly to another city" } }
 			for _, t in ipairs(list) do
 				table.insert(z.taxi, { name = t[1], pos = z.origin + t[2], desc = t[3] })
 			end
