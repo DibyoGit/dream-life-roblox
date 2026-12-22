@@ -121,7 +121,7 @@ local hidden = {}
 -- every city is far apart, but you could still see the tall towers of the others across the sea: only show the one you're in
 local ZONE_IDS = {
 	home = true, spain = true, usa = true, japan = true, france = true, dubai = true, brazil = true,
-	london = true, egypt = true, india = true, madrid = true, saudi = true, space = true,
+	london = true, egypt = true, india = true, madrid = true, saudi = true, space = true, china = true, australia = true,
 }
 local function cull()
 	local world = workspace:FindFirstChild("World")

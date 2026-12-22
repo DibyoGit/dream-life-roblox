@@ -138,6 +138,16 @@ local CATALOG = {
 			{ name = "Space Juice", emoji = "🧃", price = 15, shape = "cup", color = Color3.fromRGB(120, 200, 255) },
 			{ name = "Moon Pie", emoji = "🌕", price = 20, shape = "round", color = Color3.fromRGB(200, 200, 190) },
 		},
+		china = {
+			{ name = "Dumplings", emoji = "🥟", price = 8, shape = "round", color = Color3.fromRGB(245, 235, 215) },
+			{ name = "Noodles", emoji = "🍜", price = 10, shape = "bowl", color = Color3.fromRGB(235, 200, 120) },
+			{ name = "Jasmine Tea", emoji = "🍵", price = 4, shape = "cup", color = Color3.fromRGB(200, 210, 130) },
+		},
+		australia = {
+			{ name = "Meat Pie", emoji = "🥧", price = 9, shape = "slice", color = Color3.fromRGB(200, 140, 60) },
+			{ name = "Lamington", emoji = "🍰", price = 6, shape = "box", color = Color3.fromRGB(120, 70, 40) },
+			{ name = "Pavlova", emoji = "🍓", price = 8, shape = "round", color = Color3.fromRGB(250, 245, 240) },
+		},
 		saudi = {
 			{ name = "Kabsa", emoji = "🍛", price = 16, shape = "bowl", color = Color3.fromRGB(215, 150, 60) },
 			{ name = "Arabic Coffee", emoji = "☕", price = 5, shape = "cup", color = Color3.fromRGB(190, 150, 80) },
@@ -397,7 +407,7 @@ local function sendState(plr)
 		autographs = d.autographs, footballWins = d.footballWins, haircutsDone = d.haircutsDone,
 		pets = d.pets, pet = d.pet, outfits = d.outfits, outfit = d.outfit, accs = d.accs, accOn = d.accOn,
 		pilotFlights = d.pilotFlights, trainings = d.trainings, penaltyWins = d.penaltyWins,
-		zone = s and s.zone or "home",
+		zone = s and s.zone or "home", astro = s and s.astro or false,
 		level = lvl, xpInto = into, xpNeed = need, title = titleFor(lvl),
 		streak = d.streak, dailyReady = s and s.dailyReady or false, dailyDay = dailyDay(d),
 		bestRace = d.bestRace, races = d.races, racing = s and s.race ~= nil or false,
@@ -458,7 +468,7 @@ end
 
 local finishArrival
 -- 👨‍🚀 astronaut mode: everyone in space wears a helmet with a gold visor and a life-support backpack
-local function spaceGear(plr, on)
+local function spaceGear(plr, on, full)
 	local char = plr.Character
 	if not char then
 		return
@@ -495,14 +505,57 @@ local function spaceGear(plr, on)
 	part(torso, Vector3.new(2.2, 2.6, 1.2), CFrame.new(0, 0.1, 1.2), Color3.fromRGB(240, 240, 242), Enum.Material.SmoothPlastic)
 	part(torso, Vector3.new(0.5, 0.5, 0.3), CFrame.new(-0.6, 0.8, 1.85), Color3.fromRGB(220, 40, 40), Enum.Material.Neon)
 	part(torso, Vector3.new(0.5, 0.5, 0.3), CFrame.new(0.6, 0.8, 1.85), Color3.fromRGB(40, 200, 90), Enum.Material.Neon)
+	if full then
+		-- the full suit: chest control box, mission patch, chunky gloves and moon boots, orange stripes
+		local suitWhite, grey, orange = Color3.fromRGB(242, 242, 245), Color3.fromRGB(150, 150, 158), Color3.fromRGB(240, 120, 30)
+		part(torso, Vector3.new(1.3, 0.8, 0.4), CFrame.new(0, -0.2, -0.75), grey, Enum.Material.Metal)
+		part(torso, Vector3.new(0.25, 0.25, 0.1), CFrame.new(-0.35, -0.2, -0.98), Color3.fromRGB(60, 160, 255), Enum.Material.Neon)
+		part(torso, Vector3.new(0.25, 0.25, 0.1), CFrame.new(0.35, -0.2, -0.98), Color3.fromRGB(255, 70, 70), Enum.Material.Neon)
+		-- made-up "WH SPACE" mission patch on the chest
+		local patch = part(torso, Vector3.new(0.7, 0.7, 0.1), CFrame.new(-0.55, 0.55, -0.6), Color3.fromRGB(20, 40, 120), Enum.Material.SmoothPlastic)
+		local sg = Instance.new("SurfaceGui")
+		sg.Face = Enum.NormalId.Front
+		sg.CanvasSize = Vector2.new(100, 100)
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.fromScale(1, 1)
+		t.BackgroundTransparency = 1
+		t.Text = "🚀\nWH"
+		t.TextScaled = true
+		t.TextColor3 = Color3.new(1, 1, 1)
+		t.Font = Enum.Font.GothamBlack
+		t.Parent = sg
+		sg.Parent = patch
+		local function cover(name, alt, grow, color, mat)
+			local limb = char:FindFirstChild(name) or (alt and char:FindFirstChild(alt))
+			if limb and limb:IsA("BasePart") then
+				part(limb, limb.Size + grow, CFrame.new(), color, mat or Enum.Material.Fabric)
+			end
+		end
+		for _, side in ipairs({ "Left", "Right" }) do
+			cover(side .. "Hand", nil, Vector3.new(0.35, 0.3, 0.35), grey, Enum.Material.Fabric)
+			cover(side .. "Foot", nil, Vector3.new(0.4, 0.5, 0.5), grey, Enum.Material.Fabric)
+			cover(side .. "LowerArm", nil, Vector3.new(0.12, -0.3, 0.12), suitWhite)
+			local up = char:FindFirstChild(side .. "UpperArm") or char:FindFirstChild(side .. " Arm")
+			if up then
+				part(up, Vector3.new(up.Size.X + 0.14, 0.3, up.Size.Z + 0.14), CFrame.new(0, up.Size.Y * 0.2, 0), orange, Enum.Material.Fabric)
+			end
+			local leg = char:FindFirstChild(side .. "LowerLeg") or char:FindFirstChild(side .. " Leg")
+			if leg then
+				part(leg, Vector3.new(leg.Size.X + 0.16, leg.Size.Y * 0.45, leg.Size.Z + 0.16), CFrame.new(0, -leg.Size.Y * 0.28, 0), grey, Enum.Material.Fabric)
+			end
+		end
+	end
 	gear.Parent = char
 end
+-- astronaut mode on: white suit colours (used by applyLook instead of the outfit)
+local ASTRO_SUIT = { shirt = Color3.fromRGB(240, 240, 243), pants = Color3.fromRGB(232, 232, 236) }
 
 local function setZone(plr, id)
 	Session[plr].zone = id
 	plr:SetAttribute("Zone", id)
 	plr:SetAttribute("Planet", id == "space" and "moon" or nil)
-	pcall(spaceGear, plr, id == "space")
+	local astro = Session[plr].astro == true
+	pcall(spaceGear, plr, id == "space" or astro, astro)
 	sendState(plr)
 end
 
@@ -773,11 +826,11 @@ finishArrival = function(plr, walked)
 	addXP(plr, 20, "Travel")
 end
 
-local function doTravel(plr, zoneId, mode)
+local function doTravel(plr, zoneId, mode, show)
 	local s = Session[plr]
 	local zone = WB.zones[zoneId]
 	s.traveling = true
-	ClientRE:FireClient(plr, "travel", { zone = zoneId, name = zone.name, emoji = zone.emoji, mode = mode })
+	ClientRE:FireClient(plr, "travel", { zone = zoneId, name = show and show.name or zone.name, emoji = show and show.emoji or zone.emoji, mode = mode })
 	task.spawn(function()
 		pcall(function()
 			plr:RequestStreamAroundAsync(zone.spawn.Position)
@@ -828,7 +881,7 @@ local function applyLook(plr)
 			s.baseDesc = desc
 		end
 	end
-	local outfit = outfitById[d.outfit] or outfitById.default
+	local outfit = (s.astro and ASTRO_SUIT) or outfitById[d.outfit] or outfitById.default
 	if s.baseDesc and (outfit.shirt or s.outfitApplied) then
 		local desc = s.baseDesc:Clone()
 		if outfit.shirt then
@@ -1328,14 +1381,14 @@ end
 -- Moon fun: buggy, flags, moon rocks
 ------------------------------------------------------------------
 -- 🚀 rocket trips between the Moon, Mars and the Jupiter Orbit Station
-promptHandlers.planetTrip = function(plr, id)
+promptHandlers.planetTrip = function(plr, id, mode)
 	local s = Session[plr]
 	local dest = WB.planets and WB.planets[id]
 	if not dest or s.zone ~= "space" or s.traveling or plr:GetAttribute("Planet") == id then
 		return
 	end
 	s.traveling = true
-	ClientRE:FireClient(plr, "travel", { zone = "space", name = dest.name, emoji = dest.emoji, mode = "rocket" })
+	ClientRE:FireClient(plr, "travel", { zone = "space", name = dest.name, emoji = dest.emoji, mode = mode == "ship" and "ship" or "rocket" })
 	task.delay(3, function()
 		if Data[plr] and Session[plr] == s then
 			teleport(plr, dest.spawn)
@@ -3053,6 +3106,90 @@ actions.travel = function(plr, zoneId)
 	doTravel(plr, zoneId, mode)
 end
 
+-- 👨‍🚀 ASTRONAUT MODE: put the space suit on (or take it off) anywhere
+actions.astronaut = function(plr, on)
+	local s = Session[plr]
+	if type(on) ~= "boolean" or not s or s.traveling then
+		return
+	end
+	if not on and s.zone == "space" then
+		notify(plr, "🧑‍🚀 You can't take your suit off in space — there's no air! Fly back to Earth first.", "bad")
+		return
+	end
+	s.astro = on
+	plr:SetAttribute("Astronaut", on)
+	applyLook(plr)
+	task.delay(0.6, function()
+		if Session[plr] == s and s.astro == on then
+			pcall(spaceGear, plr, on or s.zone == "space", on)
+		end
+	end)
+	if on then
+		notify(plr, "👨‍🚀 Astronaut Mode ON! Board a 🛸 spaceship from 📱 Phone → Space to visit the planets.", "good")
+	else
+		notify(plr, "👕 Astronaut Mode off — back to your normal clothes.")
+	end
+	sendState(plr)
+end
+
+-- 🛸 SPACESHIP: fly to the Moon, Mars, Jupiter or back to Earth (astronauts only)
+actions.spaceFlight = function(plr, id)
+	local d, s = Data[plr], Session[plr]
+	local root = getRoot(plr)
+	if type(id) ~= "string" or not (d and s and root) or s.traveling or s.parasail then
+		return
+	end
+	if not s.astro then
+		notify(plr, "👨‍🚀 Turn on ASTRONAUT MODE first (📱 Phone → Space)!", "bad")
+		return
+	end
+	if s.zone == "space" then
+		if id == "earth" then
+			doTravel(plr, "home", "ship", { name = "Earth", emoji = "🌍" })
+		elseif WB.planets and WB.planets[id] then
+			promptHandlers.planetTrip(plr, id, "ship")
+		end
+		return
+	end
+	if id == "earth" or not (WB.planets and WB.planets[id]) then
+		return
+	end
+	releaseCamel(plr)
+	if not d.ship then
+		if not WB.rocketPad or (root.Position - WB.rocketPad).Magnitude > 45 then
+			notify(plr, "🛸 Go to the SPACE CENTER in Sunny City to board the spaceship (or buy your own Spaceship)!", "bad")
+			return
+		end
+		if not trySpend(plr, CATALOG.MOON_PRICE) then
+			return
+		end
+	end
+	endRace(plr)
+	if s.penalty then
+		endPenalty(plr, true)
+	end
+	doTravel(plr, "space", "ship", WB.planets[id])
+	if id ~= "moon" then
+		-- straight on from the Moon to the planet once the ship lands
+		task.spawn(function()
+			local t0 = os.clock()
+			repeat
+				task.wait(0.25)
+			until not Data[plr] or Session[plr] ~= s or (s.zone == "space" and not s.traveling) or os.clock() - t0 > 15
+			if Data[plr] and Session[plr] == s and s.zone == "space" and not s.traveling then
+				local dest = WB.planets[id]
+				teleport(plr, dest.spawn)
+				plr:SetAttribute("Planet", id)
+				notify(plr, dest.emoji .. " Welcome to " .. dest.name .. "!", "good")
+			end
+		end)
+	end
+end
+
+promptHandlers.boardShip = function(plr)
+	ClientRE:FireClient(plr, "openApp", "space")
+end
+
 actions.equipPet = function(plr, petId)
 	local d = Data[plr]
 	if petId == "" then
@@ -3096,6 +3233,11 @@ actions.wearOutfit = function(plr, id)
 		return
 	end
 	d.outfit = id
+	if Session[plr].astro then
+		Session[plr].astro = false
+		plr:SetAttribute("Astronaut", false)
+		pcall(spaceGear, plr, Session[plr].zone == "space", false)
+	end
 	sendState(plr)
 	applyLook(plr)
 end
@@ -3579,6 +3721,10 @@ local function onCharacter(plr, char)
 		if char.Parent and plr.Character == char then
 			applyLook(plr)
 			updateNameTag(plr)
+			local ss = Session[plr]
+			if ss and ss.astro then
+				pcall(spaceGear, plr, true, true)
+			end
 		end
 	end
 	if plr:HasAppearanceLoaded() then

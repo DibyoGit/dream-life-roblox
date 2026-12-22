@@ -305,6 +305,7 @@ local APPS = {
 	{ id = "garage", icon = "🏎️", name = "Garage", color = Color3.fromRGB(255, 170, 0) },
 	{ id = "house", icon = "🏠", name = "Home", color = Color3.fromRGB(80, 200, 120) },
 	{ id = "taxi", icon = "📍", name = "Places", color = Color3.fromRGB(235, 175, 20) },
+	{ id = "space", icon = "🚀", name = "Space", color = Color3.fromRGB(70, 40, 140) },
 	{ id = "tube", icon = "▶️", name = "TubeStar", color = Color3.fromRGB(235, 50, 50) },
 	{ id = "chirp", icon = "🐦", name = "Chirp", color = Color3.fromRGB(30, 170, 240) },
 	{ id = "gs", icon = "🎮", name = "GameStation", color = Color3.fromRGB(40, 60, 160) },
@@ -423,6 +424,45 @@ renderers.travel = function()
 			B(z.emoji .. "  " .. z.name .. "\n<font size=\"13\">" .. price .. "</font>", col, function()
 				Action:FireServer("travel", z.id)
 			end, 54).RichText = true
+		end
+	end
+end
+
+-- 🚀 SPACE: astronaut mode + spaceship to the planets
+renderers.space = function()
+	local astro = state.astro == true
+	T(astro and "👨‍🚀 <b>Astronaut Mode is ON</b> — you're wearing your space suit!" or "👨‍🚀 Put on your <b>space suit</b> to become an astronaut.", 16)
+	B(astro and "👕 Take the suit off" or "👨‍🚀 Turn ON Astronaut Mode", astro and Color3.fromRGB(90, 90, 110) or Color3.fromRGB(240, 120, 30), function()
+		Action:FireServer("astronaut", not astro)
+		task.delay(0.4, function()
+			if phone.Visible and currentApp == "space" then
+				render()
+			end
+		end)
+	end, 50)
+	T("🛸 <b>Spaceship</b> — pick where to fly:", 17)
+	if state.zone ~= "space" then
+		T(state.ship and "You own a spaceship — fly from anywhere for FREE!" or ("Board at the 🚀 SPACE CENTER in Sunny City. Ticket <b>$" .. fmt(catalog and catalog.prices.moon or 2000) .. "</b> (trips between planets are free)."), 14)
+	else
+		T("Flying between planets is <b>FREE</b>.", 14)
+	end
+	local here = state.zone == "space" and (player:GetAttribute("Planet") or "moon") or "earth"
+	local dests = {
+		{ "moon", "🌙 The Moon", "Moon base, buggy, craters and moon rocks", Color3.fromRGB(110, 110, 140) },
+		{ "mars", "🔴 Mars", "Red dunes, a giant volcano and Mars Base", Color3.fromRGB(190, 80, 45) },
+		{ "jupiter", "🪐 Jupiter", "Orbit station over the giant gas planet", Color3.fromRGB(200, 140, 80) },
+		{ "earth", "🌍 Back to Earth", "Land in Sunny City", Color3.fromRGB(40, 120, 200) },
+	}
+	for _, dst in ipairs(dests) do
+		if dst[1] ~= here and not (dst[1] == "earth" and state.zone ~= "space") then
+			B(dst[2] .. "\n<font size=\"12\">" .. dst[3] .. (astro and "" or "  (astronauts only)") .. "</font>", astro and dst[4] or Color3.fromRGB(70, 70, 80), function()
+				if not astro then
+					Action:FireServer("spaceFlight", dst[1]) -- the server explains what to do
+					return
+				end
+				closePhone()
+				Action:FireServer("spaceFlight", dst[1])
+			end, 56).RichText = true
 		end
 	end
 end
@@ -1116,6 +1156,11 @@ local function playTravel(info)
 		TextScaled = true, Font = FONT, TextColor3 = WHITE, TextStrokeTransparency = 0.3, ZIndex = 53, Parent = f,
 	})
 	TweenService:Create(f, TweenInfo.new(0.4), { BackgroundTransparency = 0 }):Play()
+	if space and info.mode == "ship" then
+		local planet = new("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, Text = info.emoji or "🌙", TextSize = 20, Position = UDim2.fromScale(0.5, 0.42), ZIndex = 51, Parent = f })
+		TweenService:Create(planet, TweenInfo.new(3.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { TextSize = 260 }):Play()
+		title.Text = "🛸 Spaceship to " .. info.name .. " " .. (info.emoji or "")
+	end
 	if space then
 		mover.Position = UDim2.fromScale(0.5, 1.1)
 		TweenService:Create(mover, TweenInfo.new(3.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Position = UDim2.fromScale(0.5, -0.2) }):Play()
@@ -1519,6 +1564,9 @@ local SKY = {
 	egypt = { clock = 15.2, density = 0.26, haze = 1.0, color = RGB(222, 214, 200), decay = RGB(205, 165, 115), tint = RGB(255, 240, 214), sat = 0.22, cover = 0.3 },
 	madrid = { clock = 16.4, density = 0.28, haze = 1.3, color = RGB(240, 200, 175), decay = RGB(170, 110, 120), tint = RGB(255, 236, 222), sat = 0.14, cover = 0.2 },
 	india = { clock = 9.3, density = 0.4, haze = 2.4, color = RGB(242, 214, 188), decay = RGB(205, 150, 110), tint = RGB(255, 238, 222), sat = 0.12, cover = 0.3 },
+	-- Beijing: soft hazy morning light over the mountains; Sydney: bright clear harbour sky
+	china = { clock = 10.5, density = 0.36, haze = 1.9, color = RGB(226, 220, 204), decay = RGB(170, 150, 118), tint = RGB(255, 246, 232), sat = 0.1, cover = 0.4 },
+	australia = { clock = 13, density = 0.18, haze = 0.4, color = RGB(186, 212, 240), decay = RGB(90, 130, 180), tint = RGB(250, 252, 255), sat = 0.25, cover = 0.2 },
 	saudi = { clock = 15.6, density = 0.4, haze = 2.8, color = RGB(242, 214, 176), decay = RGB(212, 150, 98), tint = RGB(255, 240, 220), sat = 0.06, cover = 0.05 },
 	-- the Amazon rainforest (inside the Brazil zone): humid morning mist, green light, brown river
 	amazon = { clock = 9.4, density = 0.46, haze = 2.4, color = RGB(186, 205, 186), decay = RGB(92, 120, 92), tint = RGB(238, 255, 236), sat = 0.18, cover = 0.75 },
@@ -1531,6 +1579,8 @@ local WATER = {
 	brazil = { RGB(22, 130, 150), 0.6, 0.2, 9, 0.3 }, dubai = { RGB(30, 150, 160), 0.65, 0.15, 8, 0.25 },
 	usa = { RGB(30, 90, 115), 0.5, 0.18, 9, 0.3 }, london = { RGB(60, 82, 74), 0.35, 0.1, 6, 0.3 },
 	egypt = { RGB(40, 105, 110), 0.45, 0.1, 6, 0.3 },
+	-- the Yellow River: thick yellow-brown mud water; Sydney harbour: deep blue
+	china = { RGB(170, 134, 66), 0.05, 0.12, 6, 0.25 }, australia = { RGB(15, 115, 165), 0.6, 0.2, 9, 0.3 },
 	-- murky Amazon: dark tea-brown, gentle ripples, a little reflective
 	amazon = { RGB(104, 80, 46), 0.06, 0.1, 5, 0.45 }, -- café-au-lait, murky: you can't see the bottom
 }
