@@ -214,6 +214,11 @@ local CATALOG = {
 			{ name = "Laksa", emoji = "🍜", price = 10, shape = "bowl", color = Color3.fromRGB(230, 140, 60) },
 			{ name = "Kaya Toast", emoji = "🍞", price = 5, shape = "slice", color = Color3.fromRGB(220, 170, 90) },
 		},
+		kenya = {
+			{ name = "Nyama Choma", emoji = "🍖", price = 12, shape = "bowl", color = Color3.fromRGB(150, 80, 40) },
+			{ name = "Mandazi", emoji = "🍩", price = 4, shape = "round", color = Color3.fromRGB(220, 170, 90) },
+			{ name = "Kenyan Chai", emoji = "☕", price = 3, shape = "cup", color = Color3.fromRGB(200, 150, 100) },
+		},
 		thailand = {
 			{ name = "Pad Thai", emoji = "🍜", price = 9, shape = "bowl", color = Color3.fromRGB(230, 170, 90) },
 			{ name = "Mango Sticky Rice", emoji = "🥭", price = 7, shape = "bowl", color = Color3.fromRGB(250, 200, 60) },
@@ -353,7 +358,7 @@ local function defaults()
 		followers = 0, autographs = {}, collectorBonus = false, footballWins = 0, haircutsDone = 0,
 		pets = {}, pet = "", outfits = { "default" }, outfit = "default", accs = {}, accOn = {},
 		pilotFlights = 0, trainings = 0, penaltyWins = 0,
-		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
+		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
 		homeCity = "home", -- the city you start in when you join (pick it in 📱 Travel)
 		stamps = {}, badges = {}, daily = {}, -- 🛂 World Passport stamps / city badges, today's challenges
 	}
@@ -3724,6 +3729,117 @@ promptHandlers.bkDeliver = function(plr)
 			end
 		end
 	end)
+end
+
+-- 🦒 Nairobi: the self-drive safari jeep, feeding the giraffes, and the safari photo passport
+promptHandlers.keJeep = function(plr)
+	local s = Session[plr]
+	local J = WB.keSafari
+	local root, hum = getRoot(plr)
+	if not (J and root and hum) or s.zone ~= J.zone or s.tour or s.race or s.parasail or s.bjRide or s.bkDel then
+		return
+	end
+	if (root.Position - J.office).Magnitude > 60 then
+		return
+	end
+	if s.vehicle then
+		s.vehicle:Destroy()
+		s.vehicle = nil
+	end
+	if hum.SeatPart then
+		hum.Sit = false
+		task.wait(0.15)
+	end
+	local model = WB.buildSafariJeep(J.jeep)
+	setupVehicle(model, 50, false, plr)
+	model.Name = plr.Name .. "_Vehicle"
+	s.vehicle = model
+	local seat = model:FindFirstChild("DriverSeat")
+	task.wait(0.2)
+	if seat and hum.Parent and not hum.SeatPart then
+		seat:Sit(hum)
+	end
+	notify(plr, "🚙 Your safari jeep! W A S D to drive (controller: triggers + left stick). Find all 11 animals and press Z (L3) or 📷 to photograph them!", "good")
+end
+
+promptHandlers.feedGiraffe = function(plr, arg)
+	local s, d = Session[plr], Data[plr]
+	local g = WB.keGiraffes and WB.keGiraffes[tonumber(arg) or 0]
+	local root = getRoot(plr)
+	if not (g and root and d) or s.zone ~= "kenya" or (root.Position - g.bucket).Magnitude > 30 then
+		return
+	end
+	if s.feedT and os.clock() - s.feedT < 2.5 then
+		return
+	end
+	s.feedT = os.clock()
+	ClientRE:FireClient(plr, "giraffeFeed", { head = g.head, from = g.bucket })
+	if not d.giraffeFed then
+		d.giraffeFed = true
+		addXP(plr, 30, "Fed a giraffe")
+		createPost(plr, "Fed a giraffe face to face in Nairobi 🦒🥬 its tongue is PURPLE!")
+	end
+end
+
+local KE_SPECIES = { "lion", "elephant", "giraffe", "zebra", "rhino", "buffalo", "hippo", "ostrich", "gazelle", "wildebeest", "crocodile" }
+local function sendPassport(plr, new)
+	local d = Data[plr]
+	if d then
+		ClientRE:FireClient(plr, "passport", { seen = d.passport or {}, new = new or {}, all = KE_SPECIES })
+	end
+end
+actions.passportGet = function(plr)
+	sendPassport(plr)
+end
+actions.safariPhoto = function(plr, list)
+	local s, d = Session[plr], Data[plr]
+	local root = getRoot(plr)
+	if not (s and d and root and WB.kePens) or s.zone ~= "kenya" or type(list) ~= "table" then
+		return
+	end
+	if s.photoT and os.clock() - s.photoT < 1.2 then
+		return
+	end
+	s.photoT = os.clock()
+	d.passport = type(d.passport) == "table" and d.passport or {}
+	local new = {}
+	for i, sp in ipairs(list) do
+		if i > 12 then
+			break
+		end
+		if type(sp) == "string" and table.find(KE_SPECIES, sp) and not d.passport[sp] then
+			for _, pen in ipairs(WB.kePens) do
+				if pen.species[sp] then
+					local dx = math.max(0, math.abs(root.Position.X - pen.center.X) - pen.hx)
+					local dz = math.max(0, math.abs(root.Position.Z - pen.center.Z) - pen.hz)
+					if dx * dx + dz * dz < 200 * 200 then
+						d.passport[sp] = true
+						table.insert(new, sp)
+						break
+					end
+				end
+			end
+		end
+	end
+	if #new > 0 then
+		addCash(plr, 40 * #new)
+		addXP(plr, 15 * #new, "Safari photos")
+		local got = 0
+		for _, sp in ipairs(KE_SPECIES) do
+			if d.passport[sp] then
+				got += 1
+			end
+		end
+		if got == #KE_SPECIES then
+			addCash(plr, 500)
+			addXP(plr, 150, "Safari Passport complete")
+			notify(plr, "🏆 SAFARI PASSPORT COMPLETE! All " .. got .. " animals photographed — +$500!", "good")
+			createPost(plr, "Completed my Safari Photo Passport in Nairobi National Park 📷🦁🦒🦓🦏🦛 all " .. got .. " animals!")
+		else
+			notify(plr, "📔 New in your Safari Passport! (" .. got .. "/" .. #KE_SPECIES .. ") +$" .. 40 * #new, "good")
+		end
+	end
+	sendPassport(plr, new)
 end
 
 actions.cableDone = function(plr)

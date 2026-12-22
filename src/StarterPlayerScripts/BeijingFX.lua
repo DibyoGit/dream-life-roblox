@@ -341,6 +341,40 @@ local function makeTukTuk(parent)
 	return m
 end
 
+-- an open-top safari jeep with a ranger at the wheel and a pop-up roof
+local function makeJeep(parent)
+	local m = Instance.new("Model")
+	m.Name = "SafariJeep"
+	local khaki, dark, canvas = C(196, 172, 118), C(40, 40, 38), C(214, 200, 160)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, z in ipairs({ -4.2, 4.4 }) do
+			local w = part(m, V(0.9, 2.6, 2.6), CFrame.new(sx * 3, 1.3, z), dark, Enum.Material.Rubber)
+			w.Shape = Enum.PartType.Cylinder
+		end
+		part(m, V(0.3, 3.6, 0.3), CFrame.new(sx * 3.1, 5.2, -1.6), dark, Enum.Material.Metal)
+		part(m, V(0.3, 3.6, 0.3), CFrame.new(sx * 3.1, 5.2, 5.6), dark, Enum.Material.Metal)
+	end
+	part(m, V(6.4, 2.2, 14), CFrame.new(0, 2.4, 0), khaki)
+	part(m, V(6.2, 1.4, 4), CFrame.new(0, 3.6, -5), khaki) -- bonnet
+	part(m, V(6, 2, 0.3), CFrame.new(0, 4.8, -2.9), C(160, 190, 200), Enum.Material.Glass, 0.5)
+	part(m, V(6.6, 0.3, 7.8), CFrame.new(0, 7.1, 2), canvas, Enum.Material.Fabric)
+	for z = -1, 5, 3 do
+		part(m, V(5.4, 0.8, 1.8), CFrame.new(0, 3.9, z), C(110, 80, 50), Enum.Material.Fabric) -- seats
+		part(m, V(5.4, 1.6, 0.4), CFrame.new(0, 4.6, z + 1), C(110, 80, 50), Enum.Material.Fabric)
+	end
+	local sp = part(m, V(0.9, 2.6, 2.6), CFrame.new(0, 2.8, 7.3) * CFrame.Angles(0, math.rad(90), 0), dark, Enum.Material.Rubber)
+	sp.Shape = Enum.PartType.Cylinder
+	part(m, V(6.6, 0.5, 0.5), CFrame.new(0, 1.8, -7.2), dark, Enum.Material.Metal)
+	-- the ranger
+	part(m, V(1.6, 1.8, 0.9), CFrame.new(-1.4, 5.1, -1.2), C(90, 110, 60), Enum.Material.Fabric)
+	local hd = part(m, V(1.1, 1.1, 1.1), CFrame.new(-1.4, 6.5, -1.2), C(110, 75, 50))
+	hd.Shape = Enum.PartType.Ball
+	part(m, V(1.8, 0.2, 1.8), CFrame.new(-1.4, 7.05, -1.2), C(150, 120, 70), Enum.Material.Fabric) -- hat brim
+	part(m, V(1.1, 0.5, 1.1), CFrame.new(-1.4, 7.3, -1.2), C(150, 120, 70), Enum.Material.Fabric)
+	m.Parent = parent
+	return m
+end
+
 -- a Flyer capsule: a glass tube along its own Z axis with a floor and a rail
 local function makeCapsule(parent)
 	local m = Instance.new("Model")
@@ -391,7 +425,8 @@ function BJ.ride(info)
 	local sled = kind == "toboggan"
 	local isTram = kind == "tram"
 	local isTuk = kind == "tuktuk"
-	local isLand = isTram or isTuk
+	local isJeep = kind == "jeep"
+	local isLand = isTram or isTuk or isJeep
 	local isCap = kind == "capsule"
 	local isBoat = not (sled or isLand or isCap)
 	local longtail = kind == "longtail"
@@ -432,6 +467,8 @@ function BJ.ride(info)
 		veh = makeCapsule(fx())
 	elseif isTuk then
 		veh = makeTukTuk(fx())
+	elseif isJeep then
+		veh = makeJeep(fx())
 	elseif longtail then
 		veh = makeLongtail(fx())
 	elseif dragon then
@@ -441,9 +478,9 @@ function BJ.ride(info)
 	end
 	oars = oars or {}
 	-- speed: the toboggan has 3 modes (brake / normal / fast), the boat 4 rowing speeds
-	local MODES = sled and { 0.45, 1, 1.5 } or isCap and { 0.5, 1, 2, 3 } or isTuk and { 0.75, 1, 1.5, 2 } or { 0.5, 1, 1.6, 2.4 }
-	local BASE = isCap and 4 or isTram and 6 or (isTuk or longtail) and 15 or (kind == "bumboat") and 7 or 6
-	local ICON = isCap and "🎡 Speed " or isTram and "🚋 Speed " or isTuk and "🛺 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or "🛶 Speed "
+	local MODES = sled and { 0.45, 1, 1.5 } or isCap and { 0.5, 1, 2, 3 } or (isTuk or isJeep) and { 0.75, 1, 1.5, 2 } or { 0.5, 1, 1.6, 2.4 }
+	local BASE = isCap and 4 or isTram and 6 or isJeep and 22 or (isTuk or longtail) and 15 or (kind == "bumboat") and 7 or 6
+	local ICON = isCap and "🎡 Speed " or isTram and "🚋 Speed " or isTuk and "🛺 Speed " or isJeep and "🚙 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or "🛶 Speed "
 	local NAMES = sled and { "🐢 Brake", "🛷 Normal", "🚀 Fast" } or nil
 	local si = 2
 	local fr, lab, minus, plus = speedUI()
@@ -480,7 +517,7 @@ function BJ.ride(info)
 	else
 		hum.Sit = true
 		SEAT = sled and CFrame.new(0, 0.5 + seatUp, 0.4) or isTram and CFrame.new(0, 2 + seatUp, 0.3)
-			or isTuk and CFrame.new(0, 2.75 + seatUp, 2.2) or longtail and CFrame.new(0, 1.05 + seatUp, 1.6)
+			or isTuk and CFrame.new(0, 2.75 + seatUp, 2.2) or isJeep and CFrame.new(1.4, 4.3 + seatUp, 2) or longtail and CFrame.new(0, 1.05 + seatUp, 1.6)
 			or dragon and CFrame.new(0, 1 + seatUp, 6.6) or CFrame.new(0, 1.25 + seatUp, 1.5)
 	end
 	local FACE = (typeof(info.face) == "Vector3" and info.face.Magnitude > 0.01) and info.face.Unit or nil

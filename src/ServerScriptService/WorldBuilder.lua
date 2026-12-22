@@ -605,6 +605,14 @@ local STYLES = {
 		awnings = { C(165, 25, 49), C(45, 42, 110), C(240, 180, 40) },
 		traffic = { "car", "taxi", "taxi", "bus" }, taxiColor = C(236, 96, 160),
 	},
+	-- Nairobi: a cluster of modern towers, pale concrete and warm stone, jacaranda trees; driving on the left
+	nairobi = {
+		floors = { 6, 30 }, glass = 0.65, big = 0.4, trees = true, leftHand = true,
+		walls = { { C(232, 228, 218), M.Concrete }, { C(200, 170, 130), M.Sandstone }, { C(214, 206, 192), M.Concrete }, { C(170, 110, 80), M.Brick } },
+		glassColors = { C(70, 120, 140), C(120, 160, 170), C(50, 90, 110), C(150, 140, 110) }, windowGlass = C(55, 72, 85), frame = C(210, 210, 214),
+		awnings = { C(0, 102, 51), C(187, 0, 0), C(30, 30, 30) },
+		traffic = { "car", "car", "bus", "taxi" }, taxiColor = C(250, 250, 250),
+	},
 	riyadh = {
 		floors = { 4, 22 }, glass = 0.45, big = 0.35, palms = true,
 		walls = { { C(214, 190, 150), M.Sandstone }, { C(232, 220, 195), M.Limestone }, { C(196, 160, 115), M.Sandstone }, { C(240, 236, 226), M.Concrete } },
@@ -1674,7 +1682,7 @@ local CITY_PROPS = {
 	london = { "phonebox", "postbox" }, nyc = { "hydrant", "hotdog" }, paris = { "cafe", "morris" },
 	tokyo = { "vending", "lanterns" }, barcelona = { "mosaicbench", "orangetree" }, rio = { "coconut", "hydrant" },
 	cairo = { "spicestall", "spicestall" }, agra = { "chai", "cow" }, madrid = { "cafe", "orangetree" },
-	riyadh = { "coffeecart", "majlis" }, beijing = { "lanterns", "vending" }, sydney = { "cafe", "hydrant" }, singapore = { "vending", "cafe" }, bangkok = { "cafe", "vending" },
+	riyadh = { "coffeecart", "majlis" }, beijing = { "lanterns", "vending" }, sydney = { "cafe", "hydrant" }, singapore = { "vending", "cafe" }, bangkok = { "cafe", "vending" }, nairobi = { "cafe", "vending" },
 }
 
 local function cityGrid(z, opts)
@@ -2191,7 +2199,7 @@ local SNACK_LOOK = {
 	india = { C(240, 130, 30), C(255, 255, 255), "CHAAT & CHAI" }, space = { C(40, 45, 60), C(120, 200, 255), "SPACE FOOD" },
 	zoo = { C(60, 120, 50), C(255, 230, 120), "ZOO CAFÉ" },
 	china = { C(172, 34, 28), C(255, 215, 80), "饺子 DUMPLING HOUSE" }, australia = { C(0, 110, 60), C(255, 205, 0), "AUSSIE PIE SHOP" },
-	saudi = { C(0, 108, 53), C(255, 255, 255), "QAHWA & KABSA" }, singapore = { C(237, 41, 57), C(255, 255, 255), "HAWKER STALL" }, thailand = { C(165, 25, 49), C(255, 255, 255), "PAD THAI & MORE" }, amazon = { C(40, 90, 40), C(250, 200, 60), "JUNGLE LODGE CAFÉ" },
+	saudi = { C(0, 108, 53), C(255, 255, 255), "QAHWA & KABSA" }, singapore = { C(237, 41, 57), C(255, 255, 255), "HAWKER STALL" }, thailand = { C(165, 25, 49), C(255, 255, 255), "PAD THAI & MORE" }, kenya = { C(0, 102, 51), C(255, 255, 255), "NYAMA CHOMA GRILL" }, amazon = { C(40, 90, 40), C(250, 200, 60), "JUNGLE LODGE CAFÉ" },
 }
 
 -- snack counter: walk along it, each food has its own buy button
@@ -2271,6 +2279,7 @@ local HISTORY = {
 	madrid = { "MADRID, SPAIN", "👑 Madrid became the capital of Spain in 1561", "🏰 Its Royal Palace is one of the biggest palaces in Europe", "🖼️ The Prado art museum opened in 1819", "⛰️ At about 650 m high, it is one of the highest capitals in Europe" },
 	china = { "BEIJING, CHINA", "🧱 The Great Wall is over 21,000 km long and was built over 2,000 years", "🏯 The Forbidden City palace has almost 9,000 rooms", "🌊 The Yellow River is named after the yellow mud it carries", "🧭 Paper, the compass and fireworks were invented in China" },
 	australia = { "SYDNEY, AUSTRALIA", "🪃 Aboriginal people have lived in Australia for more than 60,000 years", "🎭 The Opera House opened in 1973 — its roof looks like sails", "🌉 The Harbour Bridge (1932) is nicknamed 'the Coathanger'", "🦘 Kangaroos and koalas live in the wild only in Australia" },
+	kenya = { "NAIROBI, KENYA", "🦒 Nairobi is the only capital city with a national park full of wild animals right next to it", "🏃 Kenya's runners are some of the fastest long-distance runners in the world", "☕ Kenyan tea and coffee are drunk all over the world", "🗣️ 'Jambo!' means 'Hello!' in Swahili", "🌍 The name Nairobi comes from a Maasai phrase meaning 'cool water'" },
 	thailand = { "BANGKOK, THAILAND", "🛕 Bangkok has more than 400 Buddhist temples, called 'wats'", "🛶 It was once called the 'Venice of the East' because of all its canals", "🐘 The elephant is Thailand's national animal", "🙏 People say hello with a 'wai': palms together and a little bow", "📜 Bangkok's full name in Thai is one of the longest place names in the world" },
 	singapore = { "SINGAPORE", "🦁 'Singapura' means 'Lion City'", "🏝️ Singapore is an island, a city and a country all at once", "🌳 It's called a 'City in a Garden' — trees and plants grow everywhere, even up the buildings", "🗣️ It has four official languages: English, Malay, Mandarin and Tamil", "🚢 Its port is one of the busiest in the world" },
 	saudi = { "RIYADH, SAUDI ARABIA", "🌴 'Riyadh' means 'the gardens' — it grew around a desert oasis", "🏰 Masmak Fortress, made of mud bricks, was built around 1865", "🇸🇦 The Kingdom of Saudi Arabia was founded in 1932", "🏙️ From a small town it has grown into a city of over 7 million people" },
@@ -2612,7 +2621,7 @@ local function airportArea(z)
 		london = { C(170, 20, 30), C(255, 255, 255) }, egypt = { C(30, 30, 30), C(235, 200, 120) }, india = { C(255, 140, 30), C(20, 100, 40) },
 		madrid = { C(245, 245, 245), C(95, 40, 125) }, saudi = { C(0, 108, 53), C(255, 255, 255) },
 		china = { C(190, 20, 30), C(255, 215, 0) }, australia = { C(0, 110, 60), C(255, 205, 0) }, singapore = { C(237, 41, 57), C(255, 255, 255) },
-		thailand = { C(45, 42, 110), C(255, 255, 255) },
+		thailand = { C(45, 42, 110), C(255, 255, 255) }, kenya = { C(0, 102, 51), C(255, 255, 255) },
 	}
 	local wc = WELCOME[z.id]
 	if wc then
@@ -2655,6 +2664,7 @@ WB.ZONE_LIST = {
 	{ id = "australia", name = "Sydney, Australia", short = "Sydney", emoji = "🦘", origin = V(-6000, 0, 3000) },
 	{ id = "singapore", name = "Singapore", short = "Singapore", emoji = "🦁", origin = V(-6000, 0, -3000) },
 	{ id = "thailand", name = "Bangkok, Thailand", short = "Bangkok", emoji = "🛕", origin = V(0, 0, 6000) },
+	{ id = "kenya", name = "Nairobi, Kenya", short = "Nairobi", emoji = "🦒", origin = V(3000, 0, 6000) },
 	{ id = "space", name = "The Moon", short = "Moon Base", emoji = "🌙", origin = V(0, 2500, -14000) },
 }
 WB.zones = {}
@@ -4146,6 +4156,121 @@ function WB.animal(kind, s)
 			local mid = (tpts[i] + tpts[i + 1]) / 2
 			P(V(0.15, 0.4, 1.2), mid + V(0, 0.55 - i * 0.08, 0), dark, M.Slate, nil, "tail")
 		end
+	elseif kind == "rhino" then
+		local skin, dark, horn = C(118, 112, 106), C(88, 84, 80), C(150, 138, 118)
+		O(V(4.2, 4.0, 8.2), V(0, 5.0, 0.2), skin, M.Slate)
+		O(V(4.1, 4.3, 3.6), V(0, 5.5, -2.4), skin, M.Slate) -- shoulders
+		O(V(3.9, 3.9, 3.4), V(0, 5.0, 2.9), skin, M.Slate) -- haunches
+		O(V(3.5, 2.0, 6.0), V(0, 3.7, 0.3), skin, M.Slate)
+		for _, zz in ipairs({ -1.0, 1.6 }) do
+			O(V(4.3, 3.6, 0.25), V(0, 5.0, zz), dark, M.Slate) -- folds in the thick skin
+		end
+		for _, q in ipairs({ { -1.3, -2.5, 1 }, { 1.3, -2.5, -1 }, { -1.35, 3.0, -1 }, { 1.35, 3.0, 1 } }) do
+			leg(q[1], q[2], 4.4, 1.5, skin, dark, q[3], "pad")
+		end
+		m:SetAttribute("NeckPivot", V(0, 5.6, -3.9) * s)
+		O(V(2.5, 2.6, 3.8), V(0, 4.8, -5.4), skin, M.Slate, CFrame.Angles(deg(22), 0, 0), "head")
+		O(V(2.1, 1.8, 1.8), V(0, 3.7, -7.0), skin, M.Slate, nil, "head") -- snout
+		O(V(0.7, 0.5, 0.6), V(0, 3.1, -7.8), dark, M.Slate, nil, "head") -- the hooked lip of a black rhino
+		chain({ V(0, 4.3, -7.4), V(0, 5.5, -7.9), V(0, 6.8, -7.8), V(0, 7.6, -7.4) }, 1.0, 0.25, horn, M.Slate, "head", 1.25)
+		chain({ V(0, 5.1, -6.3), V(0, 5.9, -6.5), V(0, 6.5, -6.4) }, 0.8, 0.3, horn, M.Slate, "head", 1.25)
+		for _, sx in ipairs({ -1, 1 }) do
+			eye(V(sx * 1.1, 4.7, -6.0), 0.26)
+			O(V(0.55, 1.1, 0.4), V(sx * 0.9, 6.5, -4.4), skin, M.Slate, CFrame.Angles(0, 0, deg(sx * -20)), "head")
+		end
+		tail({ V(0, 5.8, 4.5), V(0, 4.9, 4.9), V(0, 4.0, 5.0) }, 0.3, 0.2, skin, dark, 0.35)
+	elseif kind == "buffalo" then
+		local hide, dark, hornC = C(48, 42, 40), C(28, 25, 24), C(70, 64, 58)
+		O(V(3.6, 3.6, 7.0), V(0, 5.0, 0.2), hide, M.Fabric)
+		O(V(3.6, 3.9, 3.2), V(0, 5.6, -2.2), hide, M.Fabric)
+		O(V(3.3, 3.3, 3.0), V(0, 5.0, 2.7), hide, M.Fabric)
+		for _, q in ipairs({ { -1.05, -2.2, 1 }, { 1.05, -2.2, -1 }, { -1.1, 2.6, -1 }, { 1.1, 2.6, 1 } }) do
+			leg(q[1], q[2], 4.4, 1.05, hide, dark, q[3], "hoof")
+		end
+		m:SetAttribute("NeckPivot", V(0, 5.6, -3.3) * s)
+		O(V(1.9, 2.3, 2.8), V(0, 4.8, -4.6), hide, M.Fabric, CFrame.Angles(deg(25), 0, 0), "head")
+		O(V(1.5, 1.3, 1.3), V(0, 3.8, -5.8), dark, M.Fabric, nil, "head")
+		O(V(2.6, 0.75, 1.3), V(0, 6.0, -4.3), hornC, SMOOTH, nil, "head") -- the horn "boss" across the forehead
+		for _, sx in ipairs({ -1, 1 }) do
+			chain({ V(sx * 1.0, 6.0, -4.3), V(sx * 2.2, 5.4, -4.1), V(sx * 2.7, 6.1, -4.4), V(sx * 2.4, 6.9, -4.9) }, 0.75, 0.25, hornC, SMOOTH, "head", 1.3)
+			O(V(1.2, 0.5, 0.45), V(sx * 1.4, 5.2, -4.1), hide, M.Fabric, CFrame.Angles(0, 0, deg(sx * -15)), "head")
+			eye(V(sx * 0.8, 5.1, -5.2), 0.25)
+		end
+		tail({ V(0, 6.0, 4.0), V(0, 4.8, 4.4), V(0, 3.4, 4.5) }, 0.3, 0.22, hide, dark, 0.5)
+	elseif kind == "hippo" then
+		local skin, belly, dark = C(122, 100, 104), C(196, 146, 140), C(80, 66, 70)
+		O(V(5.2, 4.6, 9.2), V(0, 3.8, 0.3), skin, M.Slate)
+		O(V(4.6, 2.2, 7.0), V(0, 2.4, 0.3), belly, M.Slate)
+		for _, q in ipairs({ { -1.7, -2.7, 1 }, { 1.7, -2.7, -1 }, { -1.8, 3.1, -1 }, { 1.8, 3.1, 1 } }) do
+			leg(q[1], q[2], 2.6, 1.5, skin, dark, q[3], "pad")
+		end
+		m:SetAttribute("NeckPivot", V(0, 4.4, -4.0) * s)
+		O(V(3.6, 2.9, 3.6), V(0, 4.4, -5.0), skin, M.Slate, nil, "head")
+		O(V(3.9, 2.5, 3.0), V(0, 3.7, -7.0), skin, M.Slate, nil, "head") -- the huge muzzle
+		P(V(3.4, 0.2, 0.3), V(0, 3.0, -8.3), belly, SMOOTH, nil, "head")
+		for _, sx in ipairs({ -1, 1 }) do
+			O(V(0.7, 0.5, 0.7), V(sx * 0.75, 5.0, -8.0), dark, M.Slate, nil, "head") -- nostrils on top, for breathing in the water
+			O(V(0.8, 0.7, 0.8), V(sx * 1.15, 5.9, -4.9), skin, M.Slate, nil, "head")
+			eye(V(sx * 1.2, 6.05, -5.25), 0.3)
+			O(V(0.35, 0.55, 0.3), V(sx * 1.0, 6.4, -3.9), skin, M.Slate, nil, "head")
+		end
+		tail({ V(0, 4.6, 4.9), V(0, 4.0, 5.3) }, 0.4, 0.3, skin)
+	elseif kind == "ostrich" then
+		local black, white, pink = C(30, 28, 28), C(245, 244, 238), C(214, 166, 152)
+		O(V(2.7, 2.3, 3.3), V(0, 6.5, 0.2), black, M.Fabric)
+		O(V(1.8, 1.6, 1.4), V(0, 6.9, 2.0), white, M.Fabric) -- tail plumes
+		for _, sx in ipairs({ -1, 1 }) do
+			O(V(0.45, 1.3, 2.2), V(sx * 1.35, 6.4, 0.5), white, M.Fabric) -- white wing tips
+			leg(sx * 0.5, 0.3, 5.7, 0.6, pink, pink, sx, "hoof")
+		end
+		m:SetAttribute("NeckPivot", V(0, 7.3, -1.2) * s)
+		chain({ V(0, 7.2, -1.1), V(0, 8.9, -1.5), V(0, 10.6, -1.8), V(0, 12.2, -1.9) }, 0.7, 0.38, C(200, 172, 162), M.Fabric, "head", 1.4)
+		O(V(0.75, 0.7, 1.0), V(0, 12.6, -2.2), C(200, 172, 162), M.Fabric, nil, "head")
+		P(V(0.4, 0.16, 0.7), V(0, 12.45, -2.9), C(205, 175, 120), SMOOTH, nil, "head")
+		for _, sx in ipairs({ -1, 1 }) do
+			eye(V(sx * 0.3, 12.75, -2.35), 0.26)
+		end
+	elseif kind == "gazelle" then
+		local tan, white, black = C(198, 142, 82), C(245, 240, 230), C(30, 26, 24)
+		O(V(1.6, 1.6, 3.3), V(0, 3.2, 0), tan, M.Fabric)
+		O(V(1.5, 1.7, 1.4), V(0, 3.35, -1.15), tan, M.Fabric)
+		O(V(1.25, 0.7, 2.5), V(0, 2.65, 0.1), white, M.Fabric)
+		O(V(1.66, 0.28, 2.4), V(0, 2.98, 0.1), black, M.Fabric) -- the dark stripe along each side
+		O(V(1.1, 1.1, 0.4), V(0, 3.3, 1.6), white, M.Fabric) -- white rump
+		for _, q in ipairs({ { -0.45, -1.15, 1 }, { 0.45, -1.15, -1 }, { -0.45, 1.2, -1 }, { 0.45, 1.2, 1 } }) do
+			leg(q[1], q[2], 2.8, 0.42, tan, black, q[3], "hoof", tan)
+		end
+		m:SetAttribute("NeckPivot", V(0, 3.8, -1.5) * s)
+		chain({ V(0, 3.7, -1.5), V(0, 4.4, -1.9), V(0, 5.0, -2.1) }, 0.7, 0.5, tan, M.Fabric, "head", 1.4)
+		O(V(0.6, 0.65, 1.25), V(0, 5.25, -2.5), tan, M.Fabric, CFrame.Angles(deg(25), 0, 0), "head")
+		for _, sx in ipairs({ -1, 1 }) do
+			P(V(0.08, 0.12, 0.9), V(sx * 0.27, 5.25, -2.6), white, SMOOTH, CFrame.Angles(deg(25), 0, 0), "head")
+			chain({ V(sx * 0.16, 5.6, -2.3), V(sx * 0.22, 6.3, -2.2), V(sx * 0.18, 6.9, -1.95) }, 0.17, 0.09, black, SMOOTH, "head", 1.2)
+			O(V(0.18, 0.55, 0.32), V(sx * 0.4, 5.7, -2.2), tan, M.Fabric, CFrame.Angles(0, 0, deg(sx * 35)), "head")
+			eye(V(sx * 0.28, 5.4, -2.7), 0.18)
+		end
+		tail({ V(0, 3.5, 1.7), V(0, 3.1, 1.9) }, 0.18, 0.15, black)
+	elseif kind == "wildebeest" then
+		local body, dark = C(104, 98, 92), C(34, 30, 28)
+		O(V(2.4, 2.6, 5.0), V(0, 4.4, 0.2), body, M.Fabric)
+		O(V(2.6, 3.1, 2.4), V(0, 4.9, -1.7), body, M.Fabric)
+		O(V(2.2, 2.3, 2.2), V(0, 4.2, 2.1), body, M.Fabric)
+		for zz = -2.4, -0.4, 0.5 do
+			O(V(2.62, 2.4, 0.16), V(0, 4.7, zz), dark, M.Fabric, CFrame.Angles(deg(10), 0, 0)) -- dark bands over the shoulders
+		end
+		for _, q in ipairs({ { -0.7, -1.8, 1 }, { 0.7, -1.8, -1 }, { -0.7, 2.0, -1 }, { 0.7, 2.0, 1 } }) do
+			leg(q[1], q[2], 3.8, 0.62, body, dark, q[3], "hoof", dark)
+		end
+		m:SetAttribute("NeckPivot", V(0, 5.3, -2.5) * s)
+		P(V(0.3, 0.9, 2.2), V(0, 6.1, -2.4), dark, M.Fabric, CFrame.Angles(deg(-25), 0, 0), "head") -- mane
+		O(V(1.1, 1.3, 2.9), V(0, 5.0, -3.8), body, M.Fabric, CFrame.Angles(deg(48), 0, 0), "head")
+		O(V(1.0, 0.85, 0.95), V(0, 3.95, -4.7), dark, M.Fabric, nil, "head")
+		O(V(0.45, 1.3, 0.9), V(0, 3.7, -3.7), dark, M.Fabric, nil, "head") -- beard
+		for _, sx in ipairs({ -1, 1 }) do
+			chain({ V(sx * 0.35, 6.0, -3.2), V(sx * 1.1, 5.7, -3.1), V(sx * 1.25, 6.4, -3.25) }, 0.35, 0.18, C(44, 40, 38), SMOOTH, "head", 1.3)
+			eye(V(sx * 0.5, 5.4, -3.9), 0.22)
+		end
+		tail({ V(0, 4.9, 3.1), V(0, 3.8, 3.5), V(0, 2.6, 3.6) }, 0.22, 0.18, dark, dark, 0.5)
 	end
 	m.WorldPivot = CFrame.new()
 	return m
@@ -22600,6 +22725,466 @@ function Lands.buildThailand(z)
 	})
 end
 
+---------------- KENYA: Nairobi, the safari capital ----------------
+-- an umbrella acacia: a slim forked trunk and a wide, flat crown (the classic savanna tree)
+function Lands.keAcacia(f, p, s)
+	s = s or 1
+	local nc = { CanCollide = false }
+	local bark = C(96, 78, 60)
+	vcyl(f, 8 * s, 1.1 * s, p + V(0, 4 * s, 0), bark, M.Wood)
+	for k = 0, 2 do
+		local a = k * 2.1 + s
+		local dir = V(math.cos(a), 0, math.sin(a))
+		local top = p + V(0, 13 * s, 0) + dir * 4.5 * s
+		local base = p + V(0, 7.5 * s, 0)
+		local len = (top - base).Magnitude
+		box(f, V(0.7 * s, 0.7 * s, len), CFrame.lookAt((base + top) / 2, top), bark, M.Wood)
+	end
+	vcyl(f, 2.2 * s, 22 * s, p + V(0, 14 * s, 0), C(84, 112, 50), M.LeafyGrass, nc)
+	vcyl(f, 1.4 * s, 17 * s, p + V(0, 15.4 * s, 0), C(98, 126, 58), M.LeafyGrass, nc)
+	vcyl(f, 0.6 * s, 20 * s, p + V(0, 12.9 * s, 0), C(60, 80, 40), M.LeafyGrass, nc) -- the shady underside
+end
+
+-- a clump of dry golden savanna grass
+function Lands.keTuft(f, p, r)
+	local nc = { CanCollide = false, CanQuery = false, CastShadow = false }
+	local col = ({ C(196, 170, 104), C(176, 156, 92), C(208, 186, 120) })[r % 3 + 1]
+	for k = 0, 2 do
+		box(f, V(0.25, 2.2, 3), CFrame.new(p + V(0, 1, 0)) * CFrame.Angles(0, k * 1.05, math.rad(8)), col, M.Grass, nc)
+	end
+end
+
+-- a tall reddish termite mound
+function Lands.keMound(f, p, h)
+	local col = C(168, 104, 66)
+	for k = 0, 3 do
+		Lands.blob(f, V(5 - k * 1.1, h * 0.4, 5 - k * 1.1), CFrame.new(p + V(k * 0.3, h * (0.15 + k * 0.22), 0)), col, M.Sandstone)
+	end
+end
+
+-- 🦒 NAIROBI NATIONAL PARK: open savanna right next to the city. Animals wander in their areas (the AnimalPen system),
+-- a dirt track loops round them for the guided safari and the self-drive jeeps, and the skyline stands behind it all
+Lands.KE_PENS = {
+	{ c = { -380, -820 }, hx = 70, hz = 50, speed = 3, list = { { "giraffe", 4 }, { "giraffe", 1, 0.55 } }, name = "Giraffes" },
+	{ c = { 100, -880 }, hx = 100, hz = 60, speed = 4, list = { { "zebra", 6 }, { "zebra", 2, 0.6 }, { "wildebeest", 6 } }, name = "Zebras & wildebeest" },
+	{ c = { 480, -860 }, hx = 80, hz = 55, speed = 4, list = { { "gazelle", 7 }, { "ostrich", 3 } }, name = "Gazelles & ostriches" },
+	{ c = { -680, -1080 }, hx = 40, hz = 30, speed = 2, list = { { "lion", 1 }, { "lioness", 2 }, { "lioness", 2, 0.45 } }, name = "Lions" },
+	{ c = { 330, -1120 }, hx = 55, hz = 40, speed = 1.8, list = { { "rhino", 2 }, { "rhino", 1, 0.55 } }, name = "Rhinos" },
+	{ c = { -200, -1180 }, hx = 70, hz = 40, speed = 2, list = { { "buffalo", 5 } }, name = "Buffalo" },
+	{ c = { -470, -1270 }, hx = 40, hz = 20, speed = 1, y = -4.6, list = { { "hippo", 3 } }, name = "Hippos" },
+	{ c = { -470, -1226 }, hx = 40, hz = 5, speed = 0.6, list = { { "crocodile", 2 } }, name = "Crocodiles" },
+	{ c = { 260, -700 }, hx = 34, hz = 20, speed = 1.5, list = { { "elephant", 4, 0.5 } }, name = "Baby elephants" },
+}
+Lands.KE_TRACK = { { 20, -640 }, { -60, -700 }, { -250, -726 }, { -470, -726 }, { -560, -830 }, { -600, -980 }, { -560, -1140 }, { -420, -1200 },
+	{ -250, -1116 }, { -60, -1100 }, { 150, -1050 }, { 300, -1040 }, { 480, -1000 }, { 620, -900 }, { 600, -780 }, { 450, -760 }, { 330, -742 },
+	{ 200, -770 }, { 60, -700 }, { 20, -650 } }
+
+function Lands.kePark(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local decor = folder("ParkDecor", f)
+	-- the dirt track
+	local T = Lands.KE_TRACK
+	for i = 1, #T - 1 do
+		local a, b = P(T[i][1], 0, T[i][2]), P(T[i + 1][1], 0, T[i + 1][2])
+		local len = (b - a).Magnitude
+		Terrain:FillBlock(CFrame.lookAt((a + b) / 2 + V(0, -2, 0), b + V(0, -2, 0)), V(12, 4, len + 12), M.Ground)
+	end
+	local function nearTrack(x, zz, m)
+		for i = 1, #T - 1 do
+			local ax, az, bx, bz = T[i][1], T[i][2], T[i + 1][1], T[i + 1][2]
+			local dx, dz = bx - ax, bz - az
+			local t = math.clamp(((x - ax) * dx + (zz - az) * dz) / (dx * dx + dz * dz), 0, 1)
+			if math.sqrt((ax + dx * t - x) ^ 2 + (az + dz * t - zz) ^ 2) < m then
+				return true
+			end
+		end
+		return false
+	end
+	local function inPen(x, zz, m)
+		for _, pn in ipairs(Lands.KE_PENS) do
+			if math.abs(x - pn.c[1]) < pn.hx + m and math.abs(zz - pn.c[2]) < pn.hz + m then
+				return true
+			end
+		end
+		return false
+	end
+	-- dusty patches, trees, grass, termite mounds
+	local r = Random.new(254)
+	for _ = 1, 40 do
+		local x, zz = r:NextNumber(-1050, 1050), r:NextNumber(-1380, -660)
+		local w, d = r:NextNumber(30, 90), r:NextNumber(30, 80)
+		fillRect(z, x - w / 2, zz - d / 2, x + w / 2, zz + d / 2, r:NextNumber() < 0.6 and M.Ground or M.LeafyGrass)
+	end
+	local trees = 0
+	for _ = 1, 400 do
+		if trees >= 75 then
+			break
+		end
+		local x, zz = r:NextNumber(-1080, 1080), r:NextNumber(-1400, -640)
+		if not inPen(x, zz, 6) and not nearTrack(x, zz, 16) and not (math.abs(x) < 60 and zz > -680) then
+			trees += 1
+			Lands.keAcacia(decor, P(x, 0, zz), r:NextNumber(0.8, 1.3))
+		end
+	end
+	for k = 1, 220 do
+		local x, zz = r:NextNumber(-1080, 1080), r:NextNumber(-1400, -640)
+		if not nearTrack(x, zz, 8) then
+			Lands.keTuft(decor, P(x, 0, zz), k)
+		end
+	end
+	for _ = 1, 10 do
+		local x, zz = r:NextNumber(-1000, 1000), r:NextNumber(-1350, -700)
+		if not inPen(x, zz, 4) and not nearTrack(x, zz, 10) then
+			Lands.keMound(decor, P(x, 0, zz), r:NextNumber(6, 10))
+		end
+	end
+	-- the lions' rocky kopje (the rocks sit round the edge of their area)
+	for k = 0, 9 do
+		local a = k / 10 * math.pi * 2
+		local rp = P(-680 + math.cos(a) * 52, 0, -1080 + math.sin(a) * 40)
+		local rk = ball(f, r:NextNumber(9, 15), rp + V(0, 1, 0), C(150, 140, 125), M.Granite)
+		rk.Shape = Enum.PartType.Block
+		rk.Size = V(rk.Size.X, rk.Size.X * 0.6, rk.Size.X * 0.8)
+		local bl = Lands.blob(f, rk.Size * 1.05, rk.CFrame, C(158, 148, 132), M.Granite)
+		bl.CanCollide = false
+	end
+	-- the hippo pool (real water, with a muddy bottom)
+	fillRect(z, -525, -1300, -415, -1240, M.Air, 8)
+	Terrain:FillBlock(CFrame.new(P(-470, -7.5, -1270)), V(110, 3, 60), M.Mud)
+	Terrain:FillBlock(CFrame.new(P(-470, -3, -1270)), V(110, 6, 60), M.Water)
+	for k = 0, 11 do
+		local a = k / 12 * math.pi * 2
+		vcyl(decor, r:NextNumber(3, 6), 0.4, P(-470 + math.cos(a) * 58, 1.5, -1270 + math.sin(a) * 33), C(110, 140, 70), M.Grass, nc) -- reeds
+	end
+	-- the baby elephant orphanage: a mud bath, a rope fence and keepers in green coats
+	local oc = P(260, 0, -700)
+	box(f, V(30, 0.3, 16), CFrame.new(oc + V(-8, 0.25 + LIFT, 4)), C(110, 80, 55), M.Mud, nc)
+	for x = -40, 40, 8 do
+		vcyl(f, 3.6, 0.5, oc + V(x, 1.8, -26), C(120, 90, 60), M.Wood)
+	end
+	box(f, V(80, 0.2, 0.2), CFrame.new(oc + V(0, 3, -26)), C(200, 180, 140), M.Fabric, nc)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.2, 0.2, 52), CFrame.new(oc + V(sx * 40, 3, 0)), C(200, 180, 140), M.Fabric, nc)
+		for zz = -26, 26, 8 do
+			vcyl(f, 3.6, 0.5, oc + V(sx * 40, 1.8, zz), C(120, 90, 60), M.Wood)
+		end
+	end
+	local os_ = sign(f, "🐘 BABY ELEPHANT ORPHANAGE", CFrame.lookAt(oc + V(0, 6, -28), oc + V(0, 6, -60)), V(18, 2, 0.3), C(60, 90, 50), C(255, 240, 200))
+	os_.CanCollide = false
+	for _, x in ipairs({ -14, 14 }) do
+		WB.npc(f, "Keeper", CFrame.lookAt(oc + V(x, 0, -10), oc + V(x * 0.5, 0, 0)), { shirt = C(60, 95, 60), pants = C(60, 70, 50) })
+	end
+	-- the animals
+	WB.kePens = {}
+	for _, pn in ipairs(Lands.KE_PENS) do
+		local ec = P(pn.c[1], 0, pn.c[2])
+		local penF = folder("AnimalPen", f)
+		penF:SetAttribute("Zone", z.id)
+		penF:SetAttribute("Center", ec + V(0, pn.y or LIFT, 0))
+		penF:SetAttribute("HX", pn.hx)
+		penF:SetAttribute("HZ", pn.hz)
+		penF:SetAttribute("Speed", pn.speed)
+		local species = {}
+		for _, e in ipairs(pn.list) do
+			local sp = e[1] == "lioness" and "lion" or e[1]
+			species[sp] = true
+			for _ = 1, e[2] do
+				local a = WB.animal(e[1], e[3] or 1)
+				a:PivotTo(CFrame.new(ec + V(r:NextNumber(-pn.hx, pn.hx), pn.y or LIFT, r:NextNumber(-pn.hz, pn.hz))) * CFrame.Angles(0, r:NextNumber(0, 6.28), 0))
+				a.Parent = penF
+			end
+		end
+		table.insert(WB.kePens, { center = ec, hx = pn.hx, hz = pn.hz, species = species })
+		task.wait()
+	end
+	-- the park gate, the road from the city and the safari office
+	local g = P(0, 0, -600)
+	box(f, V(20, 0.4, 260), CFrame.new(P(0, LIFT - 0.05, -470)), C(70, 70, 74), M.Asphalt, nc)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(6, 14, 6), CFrame.new(g + V(sx * 14, 7, 0)), C(150, 120, 90), M.Cobblestone)
+		Lands.blob(f, V(9, 4, 9), CFrame.new(g + V(sx * 14, 15, 0)), C(190, 160, 100), M.Grass, nc) -- thatch caps
+	end
+	box(f, V(34, 2.4, 3), CFrame.new(g + V(0, 13, 0)), C(110, 80, 50), M.Wood)
+	local gs = sign(f, "🦒 NAIROBI NATIONAL PARK", CFrame.new(g + V(0, 13, 1.6)) * CFrame.Angles(0, math.pi, 0), V(26, 2.2, 0.3), C(60, 45, 30), C(255, 225, 150))
+	gs.CanCollide = false
+	local gs2 = sign(f, "🦒 NAIROBI NATIONAL PARK", CFrame.new(g + V(0, 13, -1.6)), V(26, 2.2, 0.3), C(60, 45, 30), C(255, 225, 150))
+	gs2.CanCollide = false
+	-- the safari office: a round thatched hut with the jeep hire and the guided safari
+	local hut = P(-34, 0, -618)
+	vcyl(f, 8, 16, hut + V(0, 4, 0), C(200, 170, 120), M.Plaster)
+	for k = 0, 3 do
+		vcyl(f, 1.6, 20 - k * 4.8, hut + V(0, 8.6 + k * 1.5, 0), C(186, 156, 96), M.Grass, nc)
+	end
+	local jb = box(f, V(4, 3, 1.4), CFrame.new(hut + V(4, 2.5, 8.4)), C(200, 150, 60), M.Wood)
+	prompt(jb, "Safari jeep 🚙", "Drive yourself round the park — free!", "keJeep", nil)
+	WB.label(jb, "🚙 SELF-DRIVE SAFARI JEEP", 4, C(255, 230, 160), 14, 2)
+	local sb = box(f, V(4, 3, 1.4), CFrame.new(hut + V(-4, 2.5, 8.4)), C(110, 140, 60), M.Wood)
+	prompt(sb, "Guided safari 🦁", "Ride with a ranger past all the animals", "bjRide", "safari")
+	WB.label(sb, "🦁 GUIDED SAFARI", 4, C(220, 255, 180), 12, 2)
+	local ps, pt = sign(f, "📷 SAFARI PHOTO PASSPORT\nPhotograph all 11 animals!\nPress Z (controller: L3) or the 📷 button", CFrame.lookAt(hut + V(14, 4, 10), hut + V(14, 4, 30)), V(12, 5, 0.3), C(240, 230, 200), C(60, 40, 20))
+	ps.CanCollide = false
+	pt.TextScaled = true
+	-- 🦒 the giraffe feeding platform: a raised deck where you are face to face with the giraffes
+	local pc = P(-152, 0, -650)
+	box(f, V(24, 1, 20), CFrame.new(pc + V(0, 14, 0)), C(140, 100, 64), M.WoodPlanks)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			vcyl(f, 24, 1.2, pc + V(sx * 11, 12, sz * 9), C(100, 72, 46), M.Wood)
+		end
+	end
+	box(f, V(0.4, 1, 20), CFrame.new(pc + V(-12, 17, 0)), C(110, 80, 50), M.Wood)
+	box(f, V(24, 1, 0.4), CFrame.new(pc + V(0, 17, -10)), C(110, 80, 50), M.Wood)
+	box(f, V(0.4, 3, 20), CFrame.new(pc + V(-12, 15.6, 0)), C(110, 80, 50), M.WoodPlanks, { Transparency = 0.4 })
+	for k = 1, 14 do
+		box(f, V(5, 1, 2), CFrame.new(pc + V(9, k - 0.5, 10 + (15 - k) * 1.4)), C(140, 100, 64), M.WoodPlanks) -- the stairs
+	end
+	for k = 0, 3 do
+		vcyl(f, 1.6, 30 - k * 7, pc + V(0, 24.4 + k * 1.5, 0), C(186, 156, 96), M.Grass, nc) -- thatched roof
+	end
+	local fs = sign(f, "🦒 GIRAFFE FEEDING", CFrame.new(pc + V(0, 22, 10.2)) * CFrame.Angles(0, math.pi, 0), V(12, 1.6, 0.3), C(60, 45, 30), C(255, 225, 150))
+	fs.CanCollide = false
+	WB.keGiraffes = {}
+	for i, zz in ipairs({ -6, 4 }) do
+		local gp = pc + V(-25, LIFT, zz)
+		local gm = WB.animal("giraffe", 1)
+		gm:PivotTo(CFrame.lookAt(gp, gp + V(1, 0, 0.1 * i)))
+		gm.Parent = f
+		local head = (gm:GetPivot() * CFrame.new(0, 18.25, -6.8)).Position
+		local bucket = vcyl(f, 1.2, 1.2, pc + V(-11, 15.1, zz), C(200, 200, 205), M.Metal)
+		for q = 0, 2 do
+			ball(f, 0.4, pc + V(-11 + (q - 1) * 0.3, 15.75, zz), C(150, 120, 70), M.SmoothPlastic, nc)
+		end
+		prompt(bucket, "Feed the giraffe 🥬", "Hold out a food pellet", "feedGiraffe", tostring(i))
+		WB.keGiraffes[i] = { head = head, bucket = bucket.Position }
+	end
+	addPerson({ zone = z.id, cf = CFrame.lookAt(pc + V(-6, 14.5, 4), pc + V(-30, 18, 4)) })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(pc + V(-6, 14.5, -5), pc + V(-30, 18, -5)) })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(hut + V(0, 0.4, 12), hut + V(0, 0.4, 30)), wave = true })
+	-- the guided safari: round the whole track (tips by each group of animals)
+	local wp = {}
+	for _, q in ipairs(T) do
+		table.insert(wp, P(q[1], 0.1, q[2]))
+	end
+	local pts = Lands.smoothPath(wp, 2, 4)
+	WB.bjRides = WB.bjRides or {}
+	WB.bjRides.safari = {
+		zone = z.id, kind = "jeep", name = "Guided Safari", pts = pts, arrive = CFrame.lookAt(hut + V(0, 3, 16), hut + V(0, 3, 40)), xp = 50,
+		msg = "🦁 What a safari!", post = "Went on safari in Nairobi National Park 🦁🦒🦓 with the city skyline behind!",
+		tips = Lands.tipsAlong(pts, {
+			{ P(-150, 0, -700), "🏙️ Look back: the only national park in the world with a city skyline behind it!" },
+			{ P(-380, 0, -800), "🦒 Giraffes! Their tongues are dark purple — and as long as your arm" },
+			{ P(-680, 0, -1060), "🦁 Lions sleep up to 20 hours a day... shhh!" },
+			{ P(-470, 0, -1250), "🦛 Hippos can't really swim — they walk along the bottom of the pool!" },
+			{ P(-200, 0, -1160), "🐃 Cape buffalo: one of the 'Big Five' — never get too close!" },
+			{ P(330, 0, -1100), "🦏 Black rhinos — this park is one of the best places on Earth to see them" },
+			{ P(560, 0, -860), "🦤 Ostriches are the biggest birds in the world — and run at 70 km/h!" },
+			{ P(260, 0, -715), "🐘 The orphanage: keepers raise baby elephants who lost their mums" },
+			{ P(100, 0, -840), "🦓 Zebras and wildebeest graze together — zebras eat the long grass, wildebeest the short" },
+		}, "🚙 Off we go! Press Z or 📷 to take photos for your Safari Passport"),
+	}
+	WB.keSafari = { jeep = CFrame.lookAt(P(30, 0.4, -628), P(30, 0.4, -700)), office = hut, zone = z.id }
+	WB.ke = WB.ke or {}
+	WB.ke.giraffes = CFrame.lookAt(pc + V(0, 17.5, 0), pc + V(-30, 17.5, 0))
+	WB.ke.gate = CFrame.lookAt(P(0, 3, -585), P(0, 3, -620))
+	local df = decor
+	df:SetAttribute("NearCenter", o + V(0, 0, -1000))
+	df:SetAttribute("NearRadius", 1000)
+	CollectionService:AddTag(df, "NearOnly")
+end
+
+-- 🏙️ KICC: the round tower with its terracotta fins and helipad on top, beside the cone-roofed conference hall
+function Lands.keKICC(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	box(f, V(86, 0.4, 86), CFrame.new(P(-55, LIFT, -55)), C(196, 186, 170), M.Granite, nc)
+	local tc = P(-68, 0, -68)
+	local terra, fin = C(168, 92, 62), C(204, 128, 92)
+	vcyl(f, 6, 30, tc + V(0, 3, 0), C(190, 180, 165), M.Concrete)
+	vcyl(f, 104, 21, tc + V(0, 58, 0), C(40, 55, 65), M.Glass)
+	for k = 0, 27 do
+		local a = k / 28 * math.pi * 2
+		local dir = V(math.cos(a), 0, math.sin(a))
+		box(f, V(0.9, 102, 1.8), CFrame.lookAt(tc + dir * 10.9 + V(0, 58, 0), tc + dir * 20 + V(0, 58, 0)), k % 2 == 0 and terra or fin, M.Brick)
+	end
+	vcyl(f, 3, 26, tc + V(0, 111, 0), terra, M.Brick)
+	vcyl(f, 2.4, 22, tc + V(0, 113.6, 0), C(220, 216, 205), M.Concrete)
+	vcyl(f, 0.6, 26, tc + V(0, 115, 0), C(60, 60, 64), M.Asphalt) -- the helipad
+	box(f, V(1.2, 0.1, 6), CFrame.new(tc + V(-2, 115.35, 0)), C(255, 255, 255), M.SmoothPlastic, nc)
+	box(f, V(1.2, 0.1, 6), CFrame.new(tc + V(2, 115.35, 0)), C(255, 255, 255), M.SmoothPlastic, nc)
+	box(f, V(4, 0.1, 1.2), CFrame.new(tc + V(0, 115.35, 0)), C(255, 255, 255), M.SmoothPlastic, nc)
+	for k = 0, 11 do
+		local a = k / 12 * math.pi * 2
+		local l = ball(f, 0.6, tc + V(math.cos(a) * 12.6, 115.5, math.sin(a) * 12.6), C(255, 220, 120), M.Neon, nc)
+		l:SetAttribute("NightColor", C(255, 200, 90))
+	end
+	WB.bcnNight(f, tc + V(0, 2, 22), 110, 2.2, C(255, 190, 120), tc + V(0, 60, 0))
+	-- the conference hall with its cone roof, like a giant traditional hut
+	local hc = P(-30, 0, -32)
+	vcyl(f, 12, 34, hc + V(0, 6, 0), terra, M.Brick)
+	for k = 0, 6 do
+		vcyl(f, 2.2, 40 - k * 5.4, hc + V(0, 13 + k * 2, 0), k % 2 == 0 and C(150, 110, 80) or C(130, 95, 70), M.Slate)
+	end
+	vcyl(f, 3, 1, hc + V(0, 28, 0), C(180, 180, 185), M.Metal, nc)
+	for k = 0, 9 do
+		local a = k / 10 * math.pi * 2
+		box(f, V(2, 7, 0.4), CFrame.lookAt(hc + V(math.cos(a) * 17.1, 5, math.sin(a) * 17.1), hc + V(math.cos(a) * 30, 5, math.sin(a) * 30)), C(40, 55, 65), M.Glass, nc)
+	end
+	-- flagpoles with the Kenyan flag
+	for k = 0, 2 do
+		local fp = P(-24 + k * 10, 0, -84)
+		vcyl(f, 18, 0.4, fp + V(0, 9, 0), C(220, 220, 225), M.Metal)
+		local cf = CFrame.new(fp + V(3.2, 16, 0))
+		for j, col in ipairs({ C(20, 20, 20), C(255, 255, 255), C(187, 0, 0), C(255, 255, 255), C(0, 102, 51) }) do
+			local h = (j % 2 == 0) and 0.25 or 1.1
+			local y = ({ 1.35, 0.68, 0, -0.68, -1.35 })[j]
+			box(f, V(6, h, 0.1), cf * CFrame.new(0, y, 0), col, M.Fabric, nc)
+		end
+		Lands.blob(f, V(1.3, 2.4, 0.3), cf, C(187, 0, 0), M.Fabric, nc) -- the shield in the middle
+	end
+	local ks = sign(f, "🏙️ KICC · Kenyatta International Convention Centre", CFrame.lookAt(P(-55, 3, -16), P(-55, 3, 20)), V(24, 2, 0.4), C(60, 40, 30), C(255, 225, 160))
+	ks.CanCollide = false
+	for _, q in ipairs({ { -40, -94 }, { -92, -92 } }) do
+		tree(f, P(q[1], 0, q[2]), C(70, 120, 55), 14)
+	end
+	addPerson({ zone = z.id, path = { P(-44, 0.4, -92), P(-6, 0.4, -92), P(-6, 0.4, -58) }, minY = o.Y - 20 })
+	WB.ke = WB.ke or {}
+	WB.ke.kiccTop = CFrame.lookAt(tc + V(6, 118, 0), tc + V(40, 118, -40))
+end
+
+-- 🛍️ THE MAASAI MARKET: rows of stalls under red and blue checked cloth: beadwork, carvings, baskets and kikoi fabrics
+function Lands.keMarket(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	box(f, V(86, 0.4, 86), CFrame.new(P(-165, LIFT, -55)), C(160, 130, 100), M.Ground, nc)
+	local CLOTH = { C(190, 30, 40), C(30, 70, 160), C(220, 110, 30), C(120, 30, 120) }
+	local BEAD = { C(220, 30, 40), C(255, 255, 255), C(30, 120, 200), C(250, 200, 30), C(40, 160, 70), C(250, 120, 30) }
+	local n = 0
+	for _, zz in ipairs({ -86, -66, -46, -26 }) do
+		for x = -196, -134, 15.5 do
+			n += 1
+			local sc = P(x, 0, zz)
+			for _, sx in ipairs({ -1, 1 }) do
+				for _, sz in ipairs({ -1, 1 }) do
+					vcyl(f, 7, 0.3, sc + V(sx * 6, 3.5, sz * 4), C(110, 85, 60), M.Wood)
+				end
+			end
+			local cloth = CLOTH[n % #CLOTH + 1]
+			box(f, V(13, 0.2, 9), CFrame.new(sc + V(0, 7.1, 0)) * CFrame.Angles(math.rad(6), 0, 0), cloth, M.Fabric)
+			for k = -2, 2 do
+				box(f, V(13.05, 0.22, 0.6), CFrame.new(sc + V(0, 7.12 + k * 0.08, k * 1.8)) * CFrame.Angles(math.rad(6), 0, 0), cloth:Lerp(C(0, 0, 0), 0.4), M.Fabric, nc) -- the checks
+			end
+			box(f, V(10, 2.6, 4), CFrame.new(sc + V(0, 1.3, 0)), C(150, 115, 80), M.WoodPlanks)
+			local kind = n % 4
+			if kind == 0 then
+				for k = 0, 5 do
+					local ring = vcyl(f, 0.2, 1.8, sc + V(-3.8 + k * 1.5, 2.75, 0), BEAD[(k + n) % #BEAD + 1], M.SmoothPlastic, nc)
+					ring.Size = V(0.2, 1.8, 1.8)
+					vcyl(f, 0.22, 1.1, sc + V(-3.8 + k * 1.5, 2.78, 0), C(150, 115, 80), M.WoodPlanks, nc)
+				end
+			elseif kind == 1 then
+				for k = 0, 3 do
+					local cp = sc + V(-3.5 + k * 2.3, 2.6, 0)
+					local w = C(120, 80, 45)
+					Lands.blob(f, V(0.9, 0.8, 1.4), CFrame.new(cp + V(0, 1.2, 0)), w, M.Wood, nc) -- carved animals
+					box(f, V(0.25, 2.2 + (k % 2) * 1.2, 0.25), CFrame.new(cp + V(0, 2 + (k % 2) * 0.6, -0.6)), w, M.Wood, nc)
+					for _, lx in ipairs({ -0.3, 0.3 }) do
+						box(f, V(0.18, 1, 0.18), CFrame.new(cp + V(lx, 0.5, 0)), w, M.Wood, nc)
+					end
+				end
+			elseif kind == 2 then
+				for k = 0, 2 do
+					local bp = sc + V(-3 + k * 3, 3.6, 0)
+					vcyl(f, 2, 2.2, bp, C(200, 170, 110), M.Fabric, nc) -- kiondo baskets
+					vcyl(f, 0.4, 2.25, bp + V(0, 0.2, 0), BEAD[(k + n) % #BEAD + 1], M.Fabric, nc)
+				end
+			else
+				for k = 0, 3 do
+					box(f, V(2, 4.6, 0.15), CFrame.new(sc + V(-4.5 + k * 3, 4.4, -3.8)), CLOTH[(k + n) % #CLOTH + 1], M.Fabric, nc) -- hanging kikoi
+					box(f, V(2.05, 0.4, 0.17), CFrame.new(sc + V(-4.5 + k * 3, 3.6, -3.8)), C(250, 200, 30), M.Fabric, nc)
+				end
+			end
+			if n % 3 == 0 then
+				addPerson({ zone = z.id, cf = CFrame.lookAt(sc + V(0, 0.4, 3), sc + V(0, 0.4, 8)) })
+			end
+		end
+	end
+	snackStand(f, P(-200, 0, -16), P(-200, 0, -40), "kenya")
+	snackStand(f, P(-130, 0, -16), P(-130, 0, -40), "kenya")
+	local ms = sign(f, "🛍️ MAASAI MARKET", CFrame.lookAt(P(-165, 9, -14), P(-165, 9, 20)), V(18, 2.4, 0.4), C(190, 30, 40), C(255, 255, 255))
+	ms.CanCollide = false
+	for _, x in ipairs({ -176, -154 }) do
+		vcyl(f, 10, 0.6, P(x, 5, -14), C(110, 85, 60), M.Wood)
+	end
+	addPerson({ zone = z.id, path = { P(-205, 0.4, -36), P(-125, 0.4, -36), P(-125, 0.4, -56), P(-205, 0.4, -56) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { P(-125, 0.4, -76), P(-205, 0.4, -76), P(-205, 0.4, -96) }, minY = o.Y - 20 })
+	-- 🚐 matatus: Nairobi's famous painted minibuses, parked on the street
+	local MC = { { C(240, 40, 120), C(40, 220, 255) }, { C(30, 30, 40), C(255, 210, 0) }, { C(120, 40, 200), C(80, 255, 120) } }
+	for i, q in ipairs({ { -90, -26 }, { -72, -26 }, { -90, -42 } }) do
+		local cf = CFrame.lookAt(P(q[1], LIFT + 0.2, q[2]), P(q[1] + 10, LIFT + 0.2, q[2]))
+		local c1, c2 = MC[i][1], MC[i][2]
+		box(f, V(5.6, 5, 14), cf * CFrame.new(0, 3.3, 0), c1, M.SmoothPlastic, { Reflectance = 0.1 })
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(5.7, 0.5, 14.05), cf * CFrame.new(0, 2.2 + sx * 0.6, 0), c2, M.Neon, nc)
+			for _, zz in ipairs({ -4.6, 4.2 }) do
+				local w = box(f, V(0.8, 2, 2), cf * CFrame.new(sx * 2.6, 1, zz), C(25, 25, 28), M.Rubber, nc)
+				w.Shape = Enum.PartType.Cylinder
+			end
+		end
+		box(f, V(5.7, 1.6, 12), cf * CFrame.new(0, 4.6, 0.8), C(30, 40, 50), M.Glass, nc)
+		box(f, V(5.2, 2, 0.3), cf * CFrame.new(0, 4.4, -7), C(30, 40, 50), M.Glass, nc)
+		box(f, V(4, 0.8, 1.6), cf * CFrame.new(0, 6.2, 2), C(40, 40, 40), M.Metal, nc) -- roof rack
+	end
+	WB.ke = WB.ke or {}
+	WB.ke.market = CFrame.lookAt(P(-165, 3, -16), P(-165, 3, -50))
+end
+
+function Lands.buildKenya(z)
+	baseZone(z, M.Grass)
+	local o, f = z.origin, z.folder
+	cityGrid(z, {
+		style = "nairobi",
+		reserved = { R(-208, -98, -122, -12), R(-98, -98, -12, -12), R(-14, -560, 14, -342) },
+	})
+	for _, b in ipairs({ { "kePark", "NationalPark" }, { "keKICC", "KICC" }, { "keMarket", "MaasaiMarket" } }) do
+		local bf = folder(b[2], f)
+		local okB, errB = pcall(Lands[b[1]], z, bf)
+		if not okB then
+			warn("[WorldBuilder] " .. b[1] .. " failed: " .. tostring(errB))
+		end
+		task.wait()
+	end
+end
+
+-- 🚙 the self-drive safari jeep: a khaki 4x4 with a pop-up canvas roof, a spare wheel, a snorkel and a bull bar
+function WB.buildSafariJeep(cf)
+	local m = WB.buildCar({ id = "safarijeep", name = "Safari Jeep", color = C(196, 172, 118), style = "suv", speed = 50 }, cf, false)
+	local nc = { CanCollide = false }
+	local dark, canvas = C(40, 40, 38), C(214, 200, 160)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, zz in ipairs({ -2.6, 4.6 }) do
+			box(m, V(0.3, 1.4, 0.3), cf * CFrame.new(sx * 2.8, 6.3, zz), dark, M.Metal, nc)
+		end
+		box(m, V(0.5, 1.6, 0.5), cf * CFrame.new(sx * 2.4, 2.4, -7.1), dark, M.Metal, nc)
+		box(m, V(0.1, 0.6, 9), cf * CFrame.new(sx * 3.34, 2.5, 0), C(120, 80, 40), SMOOTH, nc) -- side stripe
+	end
+	box(m, V(6.2, 0.3, 8), cf * CFrame.new(0, 7.1, 1), canvas, M.Fabric, nc) -- the pop-up roof
+	local sp = box(m, V(0.9, 2.6, 2.6), cf * CFrame.new(0, 2.6, 7.1) * CFrame.Angles(0, math.pi / 2, 0), dark, M.Rubber, nc)
+	sp.Shape = Enum.PartType.Cylinder
+	box(m, V(0.4, 4, 0.4), cf * CFrame.new(3.4, 4, -3.2), dark, M.Metal, nc) -- snorkel
+	box(m, V(6.4, 0.5, 0.5), cf * CFrame.new(0, 1.8, -7.1), dark, M.Metal, nc) -- bull bar
+	return m
+end
+
 function Lands.buildChina(z)
 	baseZone(z, M.Grass)
 	local o, f = z.origin, z.folder
@@ -26344,7 +26929,7 @@ function WB.build(catalog)
 		home = buildHome, spain = buildSpain, usa = buildUSA, japan = buildJapan,
 		france = buildFrance, dubai = buildDubai, brazil = buildBrazil, space = buildMoon,
 		london = buildLondon, egypt = buildEgypt, india = buildIndia, madrid = buildMadrid,
-		saudi = buildSaudi, china = Lands.buildChina, australia = Lands.buildAustralia, singapore = Lands.buildSingapore, thailand = Lands.buildThailand,
+		saudi = buildSaudi, china = Lands.buildChina, australia = Lands.buildAustralia, singapore = Lands.buildSingapore, thailand = Lands.buildThailand, kenya = Lands.buildKenya,
 	}
 	for _, z in ipairs(WB.ZONE_LIST) do
 		local ok, err = pcall(builders[z.id], z, catalog)
@@ -26591,6 +27176,13 @@ function WB.build(catalog)
 			{ "🍜 Chinatown hawker centre", V(-275, 0, -30), "Chicken rice, laksa and kaya toast" },
 			{ "🌙 Night Zoo", V(-700, 0, -640), "Tigers, elephants and lions — by night, on a tram" },
 		},
+		kenya = {
+			{ "🦒 National Park gate", V(0, 0, -585), "Safari jeeps, guided safaris and the photo passport" },
+			{ "🥬 Giraffe feeding", V(-138, 0, -614), "Feed the giraffes from a high platform" },
+			{ "🐘 Elephant orphanage", V(260, 0, -736), "Baby elephants and their keepers" },
+			{ "🏙️ KICC tower", V(-40, 0, -8), "The round tower and its cone-roofed hall" },
+			{ "🛍️ Maasai Market", V(-165, 0, -8), "Beadwork, carvings, baskets and nyama choma" },
+		},
 		thailand = {
 			{ "👑 Grand Palace", V(470, 0, -236), "The Emerald Buddha, the golden chedi and giant guardians" },
 			{ "🙏 Wat Pho", V(414, 0, -182), "The giant golden reclining Buddha" },
@@ -26688,6 +27280,16 @@ function WB.build(catalog)
 		}) do
 			if WB.sg[e[1]] then
 				table.insert(WB.zones.singapore.taxi, { name = e[2], cf = WB.sg[e[1]], desc = e[3] })
+			end
+		end
+	end
+	if WB.ke and WB.zones.kenya and WB.zones.kenya.taxi then
+		for _, e in ipairs({
+			{ "giraffes", "🦒 On the giraffe platform", "Face to face with the giraffes" },
+			{ "kiccTop", "🚁 Top of the KICC tower", "The helipad, high above the city" },
+		}) do
+			if WB.ke[e[1]] then
+				table.insert(WB.zones.kenya.taxi, { name = e[2], cf = WB.ke[e[1]], desc = e[3] })
 			end
 		end
 	end
