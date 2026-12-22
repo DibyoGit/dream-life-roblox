@@ -771,7 +771,7 @@ local function spawnVehicle(plr, id)
 	end
 	model.Name = plr.Name .. "_Vehicle"
 	s.vehicle = model
-	notify(plr, isJet and "🛩 Your private jet is ready! Hop in. (W/S speed, A/D turn, E up, Q down — controller: R1 up, L1 down)" or "🏎 Your car is here! Hop in and drive with W A S D.", "good")
+	notify(plr, isJet and "🛩 Your private jet is ready! Hop in. W = speed up down the runway: it lifts off by itself at 140 km/h! Then E/Q up/down, A/D turn (controller: R2 go, R1 up, L1 down). Slow down low over the ground to land." or "🏎 Your car is here! Hop in and drive with W A S D.", "good")
 end
 
 ------------------------------------------------------------------
@@ -1118,7 +1118,7 @@ promptHandlers.funFlight = function(plr)
 			end
 		end)
 	end
-	notify(plr, "✈ FUN FLIGHT! W = faster, S = slower, A/D = turn, E = climb, Q = down (controller: R1 up, L1 down). Jump to get out.", "good")
+	notify(plr, "✈ FUN FLIGHT! W = speed up down the runway: it lifts off by itself at 140 km/h! Then E/Q up/down, A/D turn (controller: R2 go, R1 up, L1 down). Slow down low over the ground to land. Jump to get out.", "good")
 end
 
 -- 🤼 MEGA SLAM LIVE: sit ringside and watch the show (it plays on your own screen)
@@ -1469,6 +1469,20 @@ promptHandlers.planetTrip = function(plr, id, mode)
 	end)
 end
 
+-- 🌀 Storm Dive: a capsule ride down into Jupiter's clouds (played on the rider's own screen)
+promptHandlers.stormDive = function(plr)
+	local s = Session[plr]
+	if s.zone ~= "space" or plr:GetAttribute("Planet") ~= "jupiter" or s.traveling then
+		return
+	end
+	if s.diving and os.clock() - s.diving < 50 then
+		return
+	end
+	s.diving = os.clock()
+	ClientRE:FireClient(plr, "stormDive", {})
+	addXP(plr, 15, "Storm Dive")
+end
+
 promptHandlers.moonBuggy = function(plr)
 	local s = Session[plr]
 	local _, hum = getRoot(plr)
@@ -1571,7 +1585,7 @@ promptHandlers.hireJet = function(plr, zoneId)
 	if seat and hum.Parent and not hum.SeatPart then
 		seat:Sit(hum)
 	end
-	notify(plr, "🛩 Your hired jet! W/S speed, A/D turn, E up, Q down (controller: R1 up, L1 down). Jump to get out.", "good")
+	notify(plr, "🛩 Your hired jet! W = speed up down the runway: it lifts off by itself at 140 km/h! Then E/Q up/down, A/D turn (controller: R2 go, R1 up, L1 down). Slow down low over the ground to land. Jump to get out.", "good")
 	-- watch it: put a new jet in the spot once this one is gone
 	task.spawn(function()
 		local empty = 0
@@ -11402,6 +11416,10 @@ local function buildUSA(z)
 		trafficLines = 7,
 	})
 	boatDock(z, V(-250, 0, -344), V(0, 0, -1))
+	local okA, errA = pcall(WB.atlanticCoast, z, folder("AtlanticCoast", f))
+	if not okA then
+		warn("[WorldBuilder] Atlantic coast failed: " .. tostring(errA))
+	end
 	-- Liberty Island out in the harbour
 	local I = o + V(60, 0, -520)
 	Terrain:FillCylinder(CFrame.new(I + V(0, -14, 0)), 20, 100, M.Sand)
@@ -12604,11 +12622,16 @@ local function buildIndia(z)
 	end
 	cityGrid(z, {
 		style = "agra",
-		reserved = { R(-97, -316, 97, -14, M.Grass), R(110, -104, 200, -16), R(-242, -132, -98, 12, M.Grass) },
+		reserved = { R(-97, -350, 97, -14, M.Grass), R(110, -104, 200, -16), R(-242, -132, -98, 12, M.Grass), R(-1450, -1450, 1450, -343) },
+		water = { { -1450, -480, 1450, -352, { "z1", "z2" } } },
 	})
 	local ok, err = pcall(Lands.tajMahal, z, folder("TajMahal", f))
 	if not ok then
 		warn("[WorldBuilder] Taj Mahal failed: " .. tostring(err))
+	end
+	ok, err = pcall(Lands.yamuna, z, folder("Yamuna", f))
+	if not ok then
+		warn("[WorldBuilder] Yamuna failed: " .. tostring(err))
 	end
 end
 
@@ -13246,11 +13269,11 @@ end
 -- the red sandstone great gate, mosque and guest house, and the long garden pools lined with cypress trees
 function Lands.tajMahal(z, f)
 	local o = z.origin
-	local WHITE, SHADE, BLACK = C(251, 249, 244), C(233, 225, 211), C(30, 28, 32)
+	local WHITE, SHADE, BLACK = C(246, 243, 236), C(230, 222, 208), C(30, 28, 32)
 	local RED_INLAY, GREEN_INLAY, GOLD = C(165, 30, 38), C(28, 120, 72), C(222, 178, 64)
 	local SAND, SAND_DARK = C(176, 84, 56), C(120, 52, 36)
 	local MARBLE = M.Marble
-	local shine = { Reflectance = 0.06 }
+	local shine = { Reflectance = 0.03 }
 	local gold = { Reflectance = 0.35 }
 	local nc = { CanCollide = false }
 	local function mb(size, cf, color, extra)
@@ -13475,7 +13498,7 @@ function Lands.tajMahal(z, f)
 		for iz = -4, 3 do
 			local x, zz = (ix + 0.5) * 6, (iz + 0.5) * 6
 			if math.abs(x) + math.abs(zz) <= 36 then
-				box(f, V(5.9, 0.2, 5.9), CFrame.new(Mc + V(x, 0.1, zz)), (ix + iz) % 2 == 0 and WHITE or C(226, 218, 204), MARBLE, { CanCollide = false, Reflectance = 0.08 })
+				box(f, V(5.9, 0.2, 5.9), CFrame.new(Mc + V(x, 0.1, zz)), (ix + iz) % 2 == 0 and WHITE or C(226, 218, 204), MARBLE, { CanCollide = false, Reflectance = 0 })
 				box(f, V(1.2, 0.22, 1.2), CFrame.new(Mc + V(x, 0.11, zz)) * CFrame.Angles(0, math.rad(45), 0), (ix + iz) % 2 == 0 and C(200, 170, 110) or BLACK, MARBLE, nc)
 			end
 		end
@@ -13521,16 +13544,17 @@ function Lands.tajMahal(z, f)
 		box(f, V(0.3, 0.3, 14), CFrame.new(Mc + V(0, H - 0.75, 0)) * CFrame.Angles(0, k * math.pi / 8, 0), BLACK, MARBLE, nc)
 	end
 	vcyl(f, H - 17, 0.3, Mc + V(0, (H + 17) / 2, 0), GOLD, M.Metal, nc)
-	local lamp = Lands.blob(f, V(3, 4, 3), CFrame.new(Mc + V(0, 15, 0)), GOLD, M.Metal, { CanCollide = false, Reflectance = 0.3 })
-	Lands.blob(f, V(2.2, 2.6, 2.2), CFrame.new(Mc + V(0, 14.6, 0)), C(255, 200, 120), M.Neon, { CanCollide = false, Transparency = 0.3 })
+	-- soft, warm light inside (not too bright, so the white marble doesn't glare)
+	local lamp = Lands.blob(f, V(3, 4, 3), CFrame.new(Mc + V(0, 15, 0)), GOLD, M.Metal, { CanCollide = false, Reflectance = 0.1 })
+	Lands.blob(f, V(2.2, 2.6, 2.2), CFrame.new(Mc + V(0, 14.6, 0)), C(240, 175, 100), M.Neon, { CanCollide = false, Transparency = 0.55 })
 	local L = Instance.new("PointLight")
-	L.Color, L.Brightness, L.Range, L.Shadows = C(255, 214, 160), 1.8, 50, false
+	L.Color, L.Brightness, L.Range, L.Shadows = C(255, 205, 150), 0.7, 30, false
 	L.Parent = lamp
 	for k = 0, 3 do
 		local ang = math.pi / 4 + k * math.pi / 2
 		local lp = box(f, V(1, 1, 1), CFrame.new(Mc + V(math.sin(ang) * 18, 30, math.cos(ang) * 18)), WHITE, SMOOTH, { Transparency = 1, CanCollide = false, CanQuery = false })
 		local pl = Instance.new("PointLight")
-		pl.Color, pl.Brightness, pl.Range, pl.Shadows = C(255, 236, 210), 1, 40, false
+		pl.Color, pl.Brightness, pl.Range, pl.Shadows = C(255, 228, 195), 0.3, 26, false
 		pl.Parent = lp
 	end
 	local plaque = box(f, V(5, 3.4, 0.6), CFrame.new(Mc + V(12, 1.7, 20)) * CFrame.Angles(0, math.rad(-35), 0), SHADE, MARBLE)
@@ -13697,7 +13721,30 @@ function Lands.tajMahal(z, f)
 	end
 	for _, x in ipairs({ -90, 90 }) do
 		for zz = -55, -165, -22 do
-			tree(f, o + V(x, 0, zz), C(60, 120, 55), 14)
+			local bloom = (zz / 22) % 2 == 0
+			tree(f, o + V(x, 0, zz), bloom and C(220, 105, 160) or C(60, 120, 55), 14)
+		end
+	end
+	---------------- red sandstone walls round the whole garden (you come in through the Great Gate) ----------------
+	local WALL_H = 9
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(2, WALL_H, 318), CFrame.new(o + V(sx * 96, WALL_H / 2, -191)), SAND, M.Sandstone)
+		box(f, V(2.4, 0.6, 318), CFrame.new(o + V(sx * 96, WALL_H - 1.4, -191)), WHITE, MARBLE, nc)
+		box(f, V(63, WALL_H, 2), CFrame.new(o + V(sx * 65.5, WALL_H / 2, -32)), SAND, M.Sandstone)
+		for zz = -36, -346, -6 do
+			box(f, V(2, 1.4, 2.6), CFrame.new(o + V(sx * 96, WALL_H + 0.7, zz)), SAND, M.Sandstone)
+		end
+		for x = 38, 92, 6 do
+			box(f, V(2.6, 1.4, 2), CFrame.new(o + V(sx * x, WALL_H + 0.7, -32)), SAND, M.Sandstone)
+		end
+		-- octagonal corner tower by the gate
+		local tp = o + V(sx * 96, 0, -32)
+		vcyl(f, WALL_H + 6, 8, tp + V(0, (WALL_H + 6) / 2, 0), SAND, M.Sandstone)
+		chhatri(tp + V(0, WALL_H + 6, 0), 0.45)
+		-- a row of arched niches on the inside of the side walls
+		local wcf = CFrame.lookAt(o + V(sx * 95, 0, -191), o + V(0, 0, -191))
+		for k = -12, 12 do
+			archNiche(wcf * CFrame.new(k * 12, 1, 0), 6, 4, 6.5, SAND_DARK, M.Sandstone, WHITE, 0.3)
 		end
 	end
 	for _, sx in ipairs({ -1, 1 }) do
@@ -13762,6 +13809,244 @@ function Lands.tajMahal(z, f)
 		photo = P(0, 0, -96),
 		gate = P(0, 0, -8),
 	}
+end
+
+---------------- 🌊 THE YAMUNA: the river that flows right behind the Taj Mahal ----------------
+-- (water from z -352 to -480 across all of Agra; ghats with steps, boats, sandbars with egrets, and the
+-- Moonlight Garden on the far bank, where people go to see the Taj across the water)
+function Lands.yamuna(z, f)
+	local o = z.origin
+	local SAND, SAND_DARK, WHITE, GOLD = C(176, 84, 56), C(120, 52, 36), C(246, 243, 236), C(222, 178, 64)
+	local stone = C(196, 170, 140)
+	local nc = { CanCollide = false }
+	-- the far bank: green fields and gardens instead of grey pavement
+	fillRect(z, -1450, -1450, 1450, -480, M.Grass)
+	-- the Taj's riverside terrace and its red sandstone wall dropping into the water
+	box(f, V(194, 1.5, 40), CFrame.new(o + V(0, 0.75, -332)), SAND, M.Sandstone)
+	box(f, V(198, 12, 3), CFrame.new(o + V(0, -4.5, -353.5)), SAND, M.Sandstone)
+	box(f, V(198, 1.4, 1.2), CFrame.new(o + V(0, 2.2, -352.6)), WHITE, M.Marble)
+	for x = -96, 96, 6 do
+		box(f, V(2.4, 1.2, 1.2), CFrame.new(o + V(x, 3.5, -352.6)), SAND, M.Sandstone)
+	end
+	-- octagonal towers on both corners of the river wall
+	for _, sx in ipairs({ -1, 1 }) do
+		local tp = o + V(sx * 95, 0, -354)
+		vcyl(f, 22, 11, tp + V(0, 2, 0), SAND, M.Sandstone)
+		for y = 4, 12, 4 do
+			vcyl(f, 0.5, 11.2, tp + V(0, y, 0), WHITE, M.Marble)
+		end
+		for k = 0, 5 do
+			local a = k * math.pi / 3
+			vcyl(f, 4, 0.7, tp + V(math.sin(a) * 4.4, 15, math.cos(a) * 4.4), WHITE, M.Marble)
+		end
+		vcyl(f, 0.8, 11.5, tp + V(0, 17.4, 0), WHITE, M.Marble)
+		ball(f, 8, tp + V(0, 18.8, 0), WHITE, M.Marble, { Reflectance = 0.04 })
+		vcyl(f, 2.4, 0.4, tp + V(0, 24, 0), GOLD, M.Metal, { Reflectance = 0.3 })
+	end
+	local riv = sign(f, "यमुना  THE YAMUNA RIVER", CFrame.lookAt(o + V(-30, 5.5, -350.5), o + V(-30, 5.5, -340)), V(26, 3.4, 0.4), C(120, 30, 30), C(255, 220, 130))
+	riv.CanCollide = false
+	local info = box(f, V(5, 3.4, 0.6), CFrame.new(o + V(30, 3.4, -348)), SAND, M.Sandstone)
+	label(info, "🌊 THE YAMUNA\nThe Taj Mahal was built right on its bank, so it could be seen from the river.\nAcross the water is the Moonlight Garden.", 3.2, C(255, 235, 180), 24, 4)
+	-- riverside walk on both sides of the Taj, with railings and lamps
+	for _, sx in ipairs({ -1, 1 }) do
+		local cx = sx * 330
+		box(f, V(440, 0.3, 9), CFrame.new(o + V(cx, LIFT + 0.05, -347)), stone, M.Sandstone, nc)
+		-- (open where the ghat steps go down to the water)
+		for x = cx - 215, cx + 203, 12 do
+			if math.abs(math.abs(x) - 300) > 22 and math.abs(math.abs(x + 12) - 300) > 22 then
+				box(f, V(0.6, 3, 0.6), CFrame.new(o + V(x, 1.5, -351.2)), SAND, M.Sandstone)
+				box(f, V(12, 0.5, 0.7), CFrame.new(o + V(x + 6, 3, -351.2)), SAND, M.Sandstone)
+			end
+		end
+		for x = cx - 200, cx + 200, 50 do
+			streetLamp(f, o + V(x, 0, -344), V(0, 0, -1))
+		end
+	end
+	-- GHATS: wide stone steps down into the river, with little domed pavilions and oil lamps
+	for _, gx in ipairs({ -300, 300, -820, 820 }) do
+		for k = 0, 7 do
+			local y = -0.4 - k * 0.55
+			box(f, V(40, 1, 3), CFrame.new(o + V(gx, y, -352.5 - k * 3)), stone:Lerp(C(150, 130, 110), k / 10), M.Limestone)
+		end
+		for _, sx in ipairs({ -1, 1 }) do
+			local pp = o + V(gx + sx * 22, 0, -349)
+			for _, d in ipairs({ { -2.5, -2.5 }, { 2.5, -2.5 }, { -2.5, 2.5 }, { 2.5, 2.5 } }) do
+				vcyl(f, 7, 0.8, pp + V(d[1], 3.5, d[2]), SAND, M.Sandstone)
+			end
+			box(f, V(7, 0.8, 7), CFrame.new(pp + V(0, 7.4, 0)), SAND, M.Sandstone)
+			ball(f, 5.4, pp + V(0, 8.6, 0), WHITE, M.Marble)
+			vcyl(f, 1.6, 0.3, pp + V(0, 11.6, 0), GOLD, M.Metal)
+		end
+		for k = -4, 4 do -- diyas (little oil lamps) on the steps
+			local d = ball(f, 0.5, o + V(gx + k * 4, 0.35, -352.5), C(255, 170, 60), M.Neon, nc)
+			d.CastShadow = false
+		end
+		-- wooden rowing boats tied up at the bottom
+		for _, bx in ipairs({ -12, 10 }) do
+			local bcf = CFrame.new(o + V(gx + bx, -0.1, -381)) * CFrame.Angles(0, math.rad(bx * 3), 0)
+			box(f, V(4.2, 1.4, 13), bcf, C(110, 70, 40), M.WoodPlanks)
+			box(f, V(3.4, 0.3, 12), bcf * CFrame.new(0, 0.6, 0), C(70, 45, 28), M.Wood, nc)
+			box(f, V(4.2, 0.3, 0.8), bcf * CFrame.new(0, 0.8, -2), C(150, 100, 60), M.Wood, nc)
+			box(f, V(4.2, 0.3, 0.8), bcf * CFrame.new(0, 0.8, 3), C(150, 100, 60), M.Wood, nc)
+			box(f, V(0.6, 1.6, 2), bcf * CFrame.new(0, 0.3, -7), C(110, 70, 40), M.WoodPlanks)
+		end
+		addPerson({ zone = z.id, cf = CFrame.lookAt(o + V(gx - 6, 0.5, -352.5), o + V(gx - 6, 0.5, -420)) })
+		addPerson({ zone = z.id, cf = CFrame.lookAt(o + V(gx + 8, -0.05, -355.5), o + V(gx, -0.05, -420)), wave = true })
+	end
+	-- sandbars in the river, with white egrets standing on them
+	for _, sb in ipairs({ { -620, -436, 30 }, { 540, -428, 24 }, { 1150, -440, 34 } }) do
+		Terrain:FillCylinder(CFrame.new(o + V(sb[1], -2, sb[2])), 4.6, sb[3], M.Sand)
+		for k = 1, 3 do
+			local ep = o + V(sb[1] + rng:NextNumber(-sb[3] * 0.5, sb[3] * 0.5), 0.6, sb[2] + rng:NextNumber(-6, 6))
+			Lands.blob(f, V(0.9, 0.9, 1.8), CFrame.new(ep + V(0, 1.6, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), C(250, 250, 248), SMOOTH, nc)
+			box(f, V(0.2, 1.4, 0.2), CFrame.new(ep + V(0, 2.4, 0)), C(250, 250, 248), SMOOTH, nc)
+			box(f, V(0.15, 0.15, 0.7), CFrame.new(ep + V(0, 3.1, -0.3)), C(230, 180, 40), SMOOTH, nc)
+			box(f, V(0.12, 1.3, 0.12), CFrame.new(ep + V(0, 0.7, 0)), C(40, 40, 40), SMOOTH, nc)
+		end
+	end
+	-- THE FAR BANK: a riverside wall, the Moonlight Garden right opposite the Taj, fields and trees
+	box(f, V(260, 3, 2), CFrame.new(o + V(0, 0.5, -481)), SAND, M.Sandstone)
+	local mb = o + V(0, 0, -560)
+	fillRect(z, -120, -620, 120, -490, M.LeafyGrass)
+	box(f, V(8, 0.3, 120), CFrame.new(mb + V(0, LIFT + 0.05, 0)), SAND, M.Sandstone, nc)
+	box(f, V(200, 0.3, 8), CFrame.new(mb + V(0, LIFT + 0.05, 0)), SAND, M.Sandstone, nc)
+	vcyl(f, 1, 22, mb + V(0, 0.5, 0), WHITE, M.Marble)
+	vcyl(f, 0.3, 18, mb + V(0, 1.05, 0), C(60, 120, 140), M.Glass, { Reflectance = 0.4 })
+	local flowers = { C(230, 40, 60), C(255, 150, 20), C(255, 215, 40), C(240, 90, 170) }
+	for _, q in ipairs({ { -55, -30 }, { 55, -30 }, { -55, 30 }, { 55, 30 } }) do
+		box(f, V(70, 0.5, 40), CFrame.new(mb + V(q[1], LIFT + 0.25, q[2])), C(80, 130, 55), M.Grass, nc)
+		for k = 1, 8 do
+			Lands.blob(f, V(2.4, 1.4, 2.4), CFrame.new(mb + V(q[1] + rng:NextNumber(-30, 30), LIFT + 1, q[2] + rng:NextNumber(-16, 16))), pick(flowers), M.Fabric, nc)
+		end
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		local tp = o + V(sx * 118, 0, -486)
+		vcyl(f, 14, 9, tp + V(0, 7, 0), SAND, M.Sandstone)
+		ball(f, 7, tp + V(0, 15, 0), C(230, 225, 215), M.Marble)
+	end
+	local mbs = sign(f, "🌙 MEHTAB BAGH — the Moonlight Garden", CFrame.lookAt(o + V(0, 6, -484), o + V(0, 6, -300)), V(30, 3.4, 0.4), C(30, 60, 40), C(255, 235, 170))
+	mbs.CanCollide = false
+	for x = -1400, 1400, 70 do
+		if math.abs(x) > 130 then
+			local zz = -500 - rng:NextNumber(0, 40)
+			if rng:NextNumber() < 0.35 then
+				palm(f, o + V(x + rng:NextNumber(-15, 15), 0, zz))
+			else
+				tree(f, o + V(x + rng:NextNumber(-15, 15), 0, zz), C(60, 115, 50):Lerp(C(110, 150, 60), rng:NextNumber()), rng:NextNumber(14, 22))
+			end
+		end
+	end
+	-- yellow mustard fields and green crops further back, and a little village
+	for _ = 1, 14 do
+		local x, zz = rng:NextNumber(-1300, 1300), rng:NextNumber(-1100, -620)
+		if math.abs(x) > 150 then
+			local col = rng:NextNumber() < 0.5 and C(225, 200, 40) or C(110, 160, 60)
+			box(f, V(rng:NextNumber(90, 180), 0.6, rng:NextNumber(60, 120)), CFrame.new(o + V(x, LIFT + 0.3, zz)) * CFrame.Angles(0, rng:NextNumber(-0.2, 0.2), 0), col, M.Grass, nc)
+		end
+	end
+	for k = 1, 9 do
+		local hx, hz = -760 + (k % 3) * 22 + rng:NextNumber(-4, 4), -560 - math.floor(k / 3) * 20
+		box(f, V(10, 6, 8), CFrame.new(o + V(hx, 3, hz)), C(200, 160, 120), M.Brick)
+		wedge(f, V(11, 3, 5), CFrame.new(o + V(hx, 7.5, hz - 2)) * CFrame.Angles(0, math.pi, 0), C(150, 100, 60), M.Wood)
+		wedge(f, V(11, 3, 5), CFrame.new(o + V(hx, 7.5, hz + 2)), C(150, 100, 60), M.Wood)
+	end
+	-- boats on the river
+	seaTraffic(z, {
+		{ "river", V(-1400, 0, -418), V(1400, 0, -418), 3 },
+		{ "sail", V(1350, 0, -400), V(-1350, 0, -400), 3, { sail = C(240, 228, 205), lateen = true, len = 12, mast = 10 } },
+		{ "sail", V(-1300, 0, -440), V(1300, 0, -440), 2, { sail = C(220, 120, 60), lateen = true, len = 11, mast = 9 } },
+	})
+	-- people strolling along the river
+	addPerson({ zone = z.id, path = { o + V(-540, 0, -347), o + V(-120, 0, -347) }, minY = o.Y - 5 })
+	addPerson({ zone = z.id, path = { o + V(120, 0, -347), o + V(540, 0, -347) }, minY = o.Y - 5 })
+	addPerson({ zone = z.id, path = { o + V(-85, 1.5, -340), o + V(85, 1.5, -340) }, minY = o.Y - 5 })
+	for i, x in ipairs({ -12, 6 }) do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(o + V(x, 1.9, -349), o + V(x, 1.9, -480)), photographer = i == 2 })
+	end
+end
+
+---------------- 🌊 THE ATLANTIC OCEAN: New York's east side opens onto the ocean ----------------
+-- sandy beach with a wooden boardwalk, lifeguard towers, umbrellas and a lighthouse
+function WB.atlanticCoast(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	waterRect(z, 700, -344, 1450, 1450, { "x1" })
+	fillRect(z, 600, -344, 700, 1450, M.Sand)
+	local wood, woodDark = C(150, 115, 80), C(110, 82, 58)
+	-- the boardwalk
+	for zz = -330, 1270, 200 do
+		box(f, V(16, 1, 200), CFrame.new(o + V(626, 0.6, zz + 100)), wood, M.WoodPlanks)
+	end
+	for zz = -330, 1470, 20 do
+		box(f, V(0.6, 3, 0.6), CFrame.new(o + V(634.5, 2.6, zz)), woodDark, M.Wood)
+	end
+	for zz = -330, 1270, 200 do
+		box(f, V(0.5, 0.5, 200), CFrame.new(o + V(634.5, 3.9, zz + 100)), woodDark, M.Wood)
+	end
+	for zz = -300, 1400, 80 do
+		streetLamp(f, o + V(619, 1.1, zz), V(1, 0, 0))
+	end
+	-- beach umbrellas, towels and lifeguard towers
+	local cols = { C(230, 60, 60), C(250, 200, 40), C(40, 140, 220), C(40, 170, 110), C(240, 120, 180), C(255, 140, 30) }
+	for _ = 1, 30 do
+		local p = o + V(rng:NextNumber(648, 692), 0, rng:NextNumber(-300, 1350))
+		local col = pick(cols)
+		vcyl(f, 7, 0.3, p + V(0, 3.5, 0), C(235, 235, 235), M.Metal)
+		vcyl(f, 0.6, 8, p + V(0, 7, 0), col, M.Fabric, nc)
+		ball(f, 0.8, p + V(0, 7.4, 0), C(255, 255, 255), SMOOTH, nc)
+		box(f, V(3, 0.15, 6), CFrame.new(p + V(2.6, 0.5, 1)) * CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), 0), pick(cols), M.Fabric, nc)
+	end
+	for _, zz in ipairs({ 0, 500, 1000 }) do
+		local p = o + V(688, 0, zz)
+		for _, d in ipairs({ { -2, -2 }, { 2, -2 }, { -2, 2 }, { 2, 2 } }) do
+			box(f, V(0.6, 8, 0.6), CFrame.new(p + V(d[1], 4, d[2])), C(240, 240, 240), M.Wood)
+		end
+		box(f, V(6, 0.6, 6), CFrame.new(p + V(0, 8.3, 0)), C(240, 240, 240), M.Wood)
+		box(f, V(5, 4, 5), CFrame.new(p + V(0, 10.6, 0)), C(220, 40, 40), M.Wood)
+		box(f, V(6.4, 0.5, 6.4), CFrame.new(p + V(0, 12.8, 0)), C(240, 240, 240), M.Wood)
+		box(f, V(0.2, 5, 0.2), CFrame.new(p + V(2.8, 15.5, 2.8)), C(80, 80, 80), M.Metal)
+		box(f, V(0.1, 1.4, 2.2), CFrame.new(p + V(2.8, 17.2, 3.9)), C(230, 40, 40), M.Fabric, nc)
+		box(f, V(0.6, 9, 3), CFrame.new(p + V(-4, 4, -2)) * CFrame.Angles(0, 0, math.rad(-35)), C(240, 240, 240), M.Wood) -- ladder
+	end
+	-- a lighthouse on a rock where the harbour meets the open ocean
+	local L = o + V(770, 0, -430)
+	Terrain:FillCylinder(CFrame.new(L + V(0, -12, 0)), 28, 26, M.Rock)
+	local bands = 8
+	for i = 0, bands - 1 do
+		local d = 13 - i * 0.5
+		vcyl(f, 6, d, L + V(0, 2 + i * 6 + 3, 0), i % 2 == 0 and C(240, 240, 240) or C(200, 35, 35), M.Concrete)
+	end
+	local top = L + V(0, 2 + bands * 6, 0)
+	vcyl(f, 1, 14, top + V(0, 0.5, 0), C(40, 40, 45), M.Metal)
+	for k = 0, 11 do
+		local a = k * math.pi / 6
+		box(f, V(0.3, 2.4, 0.3), CFrame.new(top + V(math.sin(a) * 6.6, 2.2, math.cos(a) * 6.6)), C(40, 40, 45), M.Metal, nc)
+	end
+	vcyl(f, 6, 7.6, top + V(0, 4, 0), C(200, 230, 255), M.Glass, { Transparency = 0.5 })
+	local lamp = ball(f, 4, top + V(0, 4, 0), C(255, 240, 170), M.Neon, nc)
+	local pl = Instance.new("PointLight")
+	pl.Color, pl.Range, pl.Brightness = C(255, 240, 190), 50, 2
+	pl.Parent = lamp
+	ball(f, 8, top + V(0, 7.6, 0), C(40, 40, 45), M.Metal)
+	vcyl(f, 3, 0.5, top + V(0, 12.5, 0), C(40, 40, 45), M.Metal)
+	local s1 = sign(f, "🌊 THE ATLANTIC OCEAN\nNext stop that way: Europe — about 5,500 km!", CFrame.lookAt(o + V(612, 6, -200), o + V(500, 6, -200)), V(22, 6, 0.5), C(20, 50, 90), C(255, 255, 255))
+	s1.CanCollide = false
+	box(f, V(0.6, 6, 0.6), CFrame.new(o + V(612, 3, -205)), C(80, 80, 80), M.Metal)
+	box(f, V(0.6, 6, 0.6), CFrame.new(o + V(612, 3, -195)), C(80, 80, 80), M.Metal)
+	-- ships out on the open ocean
+	seaTraffic(z, {
+		{ "cargo", V(1220, 0, 1350), V(1220, 0, -1300), 6 },
+		{ "sail", V(860, 0, 900), V(980, 0, -150), 4 },
+		{ "sail", V(1000, 0, -100), V(880, 0, 1100), 3 },
+		{ "cruise", V(1330, 0, -1300), V(1330, 0, 1350), 5 },
+	})
+	-- beach people
+	addPerson({ zone = z.id, path = { o + V(624, 1.1, -320), o + V(624, 1.1, 1250) }, minY = o.Y - 5 })
+	addPerson({ zone = z.id, path = { o + V(628, 1.1, 1250), o + V(628, 1.1, -320) }, minY = o.Y - 5 })
+	addPerson({ zone = z.id, path = { o + V(672, 0, 100), o + V(672, 0, 700), o + V(690, 0, 700), o + V(690, 0, 100) }, minY = o.Y - 5 })
+	for i = 1, 5 do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(o + V(694, 0.4, -100 + i * 120), o + V(900, 0.4, -100 + i * 120)), wave = i % 2 == 0 })
+	end
 end
 
 -- colourful saris for some of the visitors in Agra
@@ -14200,7 +14485,7 @@ local function buildMars(z, f, M0)
 		pad:SetAttribute("Boost", 110)
 	end
 	planetKiosk(f, M0 + V(-14, 2.5, 62), "Fly back to the Moon 🌙", "Rocket", "moon", C(190, 200, 255))
-	planetKiosk(f, M0 + V(14, 2.5, 62), "Fly to Jupiter 🪐", "Orbit station", "jupiter", C(255, 200, 140))
+	planetKiosk(f, M0 + V(14, 2.5, 62), "Fly to Jupiter 🪐", "Cloud station", "jupiter", C(255, 200, 140))
 	shipKiosk(f, M0 + V(0, 0, 66))
 	local guide = WB.npc(f, "Astronaut Kai", CFrame.new(M0 + V(-26, 0, 50)) * CFrame.Angles(0, math.rad(180), 0), {
 		shirt = Color3.new(1, 1, 1), pants = Color3.new(1, 1, 1), skin = Color3.new(1, 1, 1),
@@ -14211,81 +14496,226 @@ end
 
 -- Jupiter, the giant: banded clouds and the Great Red Spot, seen from a station in orbit
 local function buildJupiter(z, f, J)
+	-- You are not looking at Jupiter from far away any more: the station FLOATS just above its cloud tops.
+	-- The clouds below are built on a giant curved sphere so they bend away to a misty horizon in every direction.
+	local jr = Random.new(5150)
 	local nc = { CanCollide = false, CanQuery = false, CastShadow = false }
-	local JP, R = J + V(0, 120, -1350), 560
-	local bands = { C(236, 222, 196), C(208, 172, 132), C(232, 214, 184), C(170, 118, 80), C(225, 195, 155), C(196, 140, 96), C(240, 230, 210), C(185, 130, 88) }
-	local n = 56
-	for i = 0, n - 1 do
-		local h = 2 * R / n
-		local yc = -R + (i + 0.5) * h
-		local dia = 2 * math.sqrt(math.max(R * R - yc * yc, 1))
-		local lat = math.abs(yc) / R
-		local col = lat > 0.85 and C(150, 140, 130) or bands[(math.floor(i / 3) % #bands) + 1]
-		vcyl(f, h + 0.4, dia, JP + V(0, yc, 0), col, SMOOTH, nc)
+	local H, RV = 260, 20000 -- the cloud tops are 260 studs below the deck; the (game) planet is 20,000 studs round
+	local PC = J - V(0, RV + H, 0)
+	f:SetAttribute("SphereCenter", PC)
+	f:SetAttribute("SphereR", RV)
+	-- a CFrame lying on the cloud tops at (x, zz) from the station, lifted by `lift`, long side along the bands (X)
+	local function onDeck(x, zz, lift)
+		local up = V(x, RV, zz).Unit
+		local pos = PC + up * (RV + (lift or 0))
+		local fwd = (V(1, 0, 0) - up * up.X).Unit
+		return CFrame.lookAt(pos, pos + fwd, up)
 	end
-	-- the Great Red Spot (a storm bigger than the whole Earth!)
-	local toSt = (J - JP) * V(1, 0, 1)
-	toSt = toSt.Unit
-	local la = math.rad(-22)
-	local sp = JP + V(0, R * math.sin(la), 0) + toSt * R * math.cos(la) * 0.995
-	local spot = box(f, V(130, 66, 24), CFrame.lookAt(sp, sp + (sp - JP)), C(196, 96, 62), SMOOTH, nc)
-	local m = Instance.new("SpecialMesh")
-	m.MeshType = Enum.MeshType.Sphere
-	m.Parent = spot
-	-- some of its moons
-	ball(f, 44, JP + V(900, 260, 500), C(225, 200, 90), SMOOTH, nc) -- Io, the volcano moon
-	ball(f, 38, JP + V(-950, -80, 650), C(220, 210, 190), SMOOTH, nc) -- Europa, the ice moon
-	ball(f, 60, JP + V(-500, 420, 900), C(150, 135, 120), SMOOTH, nc) -- Ganymede, the biggest moon
-	-- THE STATION: round deck with glass walls, telescope, benches and info
+	local function oval(parent, size, cf, color, mat, extra)
+		local p = box(parent, size, cf, color, mat or SMOOTH, extra or nc)
+		local m = Instance.new("SpecialMesh")
+		m.MeshType = Enum.MeshType.Sphere
+		m.Parent = p
+		return p
+	end
+	-- THE CLOUD BANDS: pale "zones" and rusty-brown "belts", running east-west like the real planet
+	local clouds = folder("Clouds", f)
+	local zoneCols = { C(236, 224, 200), C(228, 212, 182), C(242, 232, 214), C(222, 200, 166) }
+	local beltCols = { C(176, 116, 74), C(160, 100, 64), C(190, 132, 88), C(146, 92, 60), C(200, 146, 100) }
+	local rows = {}
+	local zz, i = -4700, 0
+	while zz < 4700 do
+		local w = jr:NextNumber(150, 360)
+		local belt = (i % 2 == 1)
+		local col = belt and beltCols[jr:NextInteger(1, #beltCols)] or zoneCols[jr:NextInteger(1, #zoneCols)]
+		if math.abs(zz + w / 2) > 3600 then
+			col = col:Lerp(C(150, 140, 132), 0.45) -- greyer towards the poles
+		end
+		table.insert(rows, { z = zz + w / 2, w = w, col = col })
+		for _, x in ipairs({ -3072, -1024, 1024, 3072 }) do
+			box(clouds, V(w + 6, 60, 2048), onDeck(x, zz + w / 2, -30), col, SMOOTH, nc)
+		end
+		zz = zz + w
+		i = i + 1
+	end
+	-- wavy edges between the bands: the winds there blow at hundreds of km/h the opposite way
+	for r = 2, #rows do
+		local a, b = rows[r - 1], rows[r]
+		local edge = a.z + a.w / 2
+		if math.abs(edge) < 2600 then
+			for x = -3000, 3000, jr:NextNumber(320, 460) do
+				local from = jr:NextNumber() < 0.5 and a or b
+				oval(clouds, V(jr:NextNumber(60, 140), 8, jr:NextNumber(180, 380)), onDeck(x + jr:NextNumber(-80, 80), edge + jr:NextNumber(-30, 30), 1), from.col:Lerp(C(255, 255, 255), 0.06))
+			end
+		end
+	end
+	-- white oval storms and dark blue-grey "hot spots" (holes where you see deeper down)
+	for _ = 1, 26 do
+		local x, y = jr:NextNumber(-3000, 3000), jr:NextNumber(-2600, 2600)
+		if math.abs(x) > 300 or math.abs(y) > 300 then
+			if jr:NextNumber() < 0.6 then
+				local s = jr:NextNumber(60, 160)
+				oval(clouds, V(s, 10, s * 1.7), onDeck(x, y, 2), C(246, 242, 232))
+				oval(clouds, V(s * 0.6, 12, s), onDeck(x, y, 3), C(226, 214, 196))
+			else
+				oval(clouds, V(jr:NextNumber(70, 140), 9, jr:NextNumber(200, 420)), onDeck(x, y, 1.5), C(84, 92, 110))
+			end
+		end
+	end
+	-- puffy cloud heaps right below and around the station
+	for _ = 1, 150 do
+		local ang, dist = jr:NextNumber(0, math.pi * 2), jr:NextNumber(120, 1500)
+		local x, y = math.cos(ang) * dist, math.sin(ang) * dist
+		local s = jr:NextNumber(40, 120)
+		local base = C(238, 226, 204):Lerp(C(196, 150, 108), jr:NextNumber(0, 0.6))
+		oval(clouds, V(s, jr:NextNumber(14, 40), s * jr:NextNumber(1, 1.8)), onDeck(x, y, jr:NextNumber(0, 10)), base)
+	end
+	-- STORM CELLS: towering thunderheads where the lightning flashes come from
+	local cells = folder("StormCells", f)
+	for _, sc in ipairs({ { -520, -760 }, { 760, -420 }, { -1100, 380 }, { 420, 980 }, { 1350, -1250 }, { -1500, -1500 } }) do
+		local x, y = sc[1], sc[2]
+		local s = jr:NextNumber(110, 170)
+		for k = 0, 4 do
+			local d = s * (1 - k * 0.15)
+			local cf = onDeck(x + jr:NextNumber(-20, 20), y + jr:NextNumber(-20, 20), k * d * 0.42)
+			ball(cells, d, cf.Position, C(240, 232, 216):Lerp(C(150, 130, 112), k * 0.05 + jr:NextNumber(0, 0.15)), SMOOTH, nc)
+		end
+		-- flat anvil top
+		oval(cells, V(s * 2.2, 14, s * 2.8), onDeck(x, y, s * 1.9), C(236, 228, 214))
+		box(cells, V(2, 2, 2), onDeck(x, y, s * 0.7), C(255, 255, 255), SMOOTH, { Name = "Cell", Transparency = 1, CanCollide = false, CanQuery = false })
+	end
+	-- THE GREAT RED SPOT: a storm wider than the whole Earth that has been spinning for hundreds of years
+	local gx, gz = 260, -1700
+	local grs = folder("RedSpot", f)
+	oval(grs, V(1080, 4, 2000), onDeck(gx, gz, 1), C(240, 226, 204)) -- the pale "hollow" around it
+	oval(grs, V(900, 6, 1720), onDeck(gx, gz, 3), C(214, 138, 98))
+	oval(grs, V(760, 9, 1460), onDeck(gx, gz, 5), C(192, 84, 54))
+	oval(grs, V(540, 12, 1040), onDeck(gx, gz, 7), C(172, 62, 42))
+	oval(grs, V(300, 15, 560), onDeck(gx, gz, 9), C(206, 120, 80))
+	oval(grs, V(120, 18, 220), onDeck(gx, gz, 11), C(150, 52, 38))
+	box(grs, V(2, 2, 2), onDeck(gx, gz, 40), C(255, 255, 255), SMOOTH, { Name = "Cell", Transparency = 1, CanCollide = false, CanQuery = false })
+	-- swirl streaks (your computer spins them slowly round the storm)
+	local swirl = folder("Swirl", grs)
+	for k = 1, 54 do
+		local ring = (k % 3) + 1
+		local A = ({ 930, 690, 450 })[ring] / 2 -- half-length along the bands (X)
+		local B = ({ 500, 370, 240 })[ring] / 2
+		local t0 = jr:NextNumber(0, math.pi * 2)
+		local cf = onDeck(gx + A * math.cos(t0), gz + B * math.sin(t0), 12 + ring)
+		local col = ({ C(232, 170, 128), C(160, 56, 40), C(236, 214, 190) })[ring]
+		local st = box(swirl, V(5, 3, jr:NextNumber(70, 150)), cf, col, SMOOTH, nc)
+		st:SetAttribute("A", A)
+		st:SetAttribute("B", B)
+		st:SetAttribute("T0", t0)
+		st:SetAttribute("Spd", ({ 0.05, 0.08, 0.12 })[ring])
+		st:SetAttribute("Lift", 12 + ring)
+		st:SetAttribute("CX", gx)
+		st:SetAttribute("CZ", gz)
+	end
+	-- some of its 90+ moons, hanging in the dark sky
+	ball(f, 120, J + V(-760, 820, -980), C(226, 196, 86), SMOOTH, nc) -- Io, covered in volcanoes
+	ball(f, 26, J + V(-730, 840, -920), C(210, 120, 50), SMOOTH, nc) -- a volcano patch on Io
+	ball(f, 90, J + V(900, 600, -1150), C(228, 220, 204), SMOOTH, nc) -- Europa, an ice moon with an ocean under it
+	ball(f, 150, J + V(380, 1150, 900), C(150, 138, 124), SMOOTH, nc) -- Ganymede, the biggest moon in the solar system
+	-- JUPITER'S AURORAS: huge glowing curtains far away towards the north pole
+	local aur = folder("Aurora", f)
+	for k = -7, 7 do
+		local x = k * 150 + jr:NextNumber(-40, 40)
+		local p = onDeck(x, 2100 + math.abs(k) * 40, 250).Position
+		box(aur, V(160, jr:NextNumber(380, 620), 2), CFrame.lookAt(p, J), (k % 2 == 0) and C(150, 90, 255) or C(90, 220, 255), M.Neon, { Transparency = 0.62, CanCollide = false, CanQuery = false, CastShadow = false })
+	end
+	-- THE STATION: round deck with glass walls, held up by roaring thrusters
 	local metal, white = C(170, 175, 182), C(235, 236, 240)
 	vcyl(f, 4, 130, J + V(0, -2, 0), C(90, 95, 102), M.DiamondPlate)
 	vcyl(f, 1, 120, J + V(0, 0.4, 0), C(60, 64, 70), M.Metal, nc)
-	for i = 0, 35 do
-		local a = math.rad(i * 10)
+	for k = 0, 35 do
+		local a = math.rad(k * 10)
 		local p = J + V(math.cos(a) * 64, 7, math.sin(a) * 64)
 		box(f, V(0.6, 14, 11.6), CFrame.lookAt(p, J + V(0, 7, 0)) * CFrame.Angles(0, math.rad(90), 0), C(170, 210, 240), M.Glass, { Transparency = 0.75 })
 		box(f, V(0.8, 0.6, 11.6), CFrame.lookAt(p + V(0, 7, 0), J + V(0, 14, 0)) * CFrame.Angles(0, math.rad(90), 0), metal, M.Metal)
 	end
-	-- underside, solar wings and antenna so it looks like a real space station from outside
+	-- red warning lights on the rim (they flash during a radiation storm)
+	for k = 0, 5 do
+		local a = math.rad(k * 60 + 30)
+		ball(f, 2.2, J + V(math.cos(a) * 64, 15, math.sin(a) * 64), C(90, 20, 20), SMOOTH, { Name = "AlarmLight", CanCollide = false })
+	end
 	vcyl(f, 20, 40, J + V(0, -14, 0), metal, M.Metal)
 	for _, sx in ipairs({ -1, 1 }) do
 		box(f, V(90, 1, 26), CFrame.new(J + V(sx * 115, -10, 0)), C(25, 40, 90), M.Glass)
 		box(f, V(52, 2, 2), CFrame.new(J + V(sx * 80, -10, 0)), metal, M.Metal)
 	end
-	-- the big telescope pointed at Jupiter
+	for k = 0, 3 do
+		local a = math.rad(k * 90 + 45)
+		local p = J + V(math.cos(a) * 42, -12, math.sin(a) * 42)
+		vcyl(f, 12, 10, p, C(80, 84, 92), M.Metal)
+		local fl = box(f, V(7, 16, 7), CFrame.new(p + V(0, -10, 0)), C(120, 190, 255), M.Neon, { Name = "Flame", CanCollide = false, CanQuery = false, CastShadow = false, Transparency = 0.3 })
+		local m = Instance.new("SpecialMesh")
+		m.MeshType = Enum.MeshType.Sphere
+		m.Parent = fl
+	end
+	-- the big telescope pointed at the Great Red Spot
 	local tp = J + V(0, 0, -40)
 	vcyl(f, 6, 3, tp + V(0, 3, 0), metal, M.Metal)
-	local tube = box(f, V(16, 4, 4), CFrame.lookAt(tp + V(0, 8, 0), JP) * CFrame.Angles(0, math.rad(90), 0), white, M.Metal)
+	local tube = box(f, V(16, 4, 4), CFrame.lookAt(tp + V(0, 8, 0), onDeck(gx, gz, 0).Position) * CFrame.Angles(0, math.rad(90), 0), white, M.Metal)
 	tube.Shape = Enum.PartType.Cylinder
 	for k = -2, 2 do
 		local bp = J + V(k * 12, 0, -20)
 		box(f, V(8, 1, 3), CFrame.new(bp + V(0, 2, 0)), C(60, 90, 140), M.Fabric)
 		box(f, V(8, 3, 0.6), CFrame.new(bp + V(0, 3.5, 1.5)), C(60, 90, 140), M.Fabric)
 	end
-	local info, t = sign(f, "🪐 JUPITER — the biggest planet\n• 11 Earths would fit across it\n• The Great Red Spot is a storm bigger than Earth\n• A day on Jupiter lasts only about 10 hours\n• It has 95 known moons!", CFrame.new(J + V(30, 6, -10)) * CFrame.Angles(0, math.rad(200), 0), V(22, 10, 0.5), C(20, 22, 35), C(255, 225, 170))
+	local info, t = sign(f, "🪐 JUPITER — the biggest planet\n• There is NO ground: just thicker and thicker gas, forever down\n• 11 Earths fit across it; gravity is 2.5× Earth's — you feel heavy!\n• Winds blow faster than 500 km/h and its lightning is giant\n• The Great Red Spot is a storm bigger than Earth\n• A day lasts only about 10 hours, and it has 90+ moons", CFrame.new(J + V(30, 6, -10)) * CFrame.Angles(0, math.rad(200), 0), V(24, 12, 0.5), C(20, 22, 35), C(255, 225, 170))
 	t.TextXAlignment = Enum.TextXAlignment.Left
 	info.CanCollide = false
+	-- THE STORM DIVE: a capsule on a crane arm outside the glass
+	local dv = J + V(-40, 0, -40)
+	local con = box(f, V(5, 4, 3), CFrame.lookAt(dv + V(0, 2, 0), J + V(0, 2, 0)), C(50, 30, 30), M.Metal)
+	box(f, V(4.4, 1, 0.3), con.CFrame * CFrame.new(0, 1.6, -1.6), C(255, 90, 40), M.Neon)
+	label(con, "🌀 STORM DIVE\nRide a capsule down into Jupiter's storms… if you dare!", 5.5, C(255, 170, 120), 18, 4)
+	prompt(con, "Storm Dive 🌀", "Dive into the clouds", "stormDive", nil, 0.6)
+	local cap = Instance.new("Model")
+	cap.Name = "DiveCapsule"
+	local cp = J + V(-60, -6, -60)
+	local body = vcyl(cap, 10, 9, cp, C(235, 120, 40), M.Metal)
+	ball(cap, 9, cp + V(0, 5, 0), C(235, 120, 40), M.Metal)
+	ball(cap, 6, cp + V(0, -5, 0), C(60, 60, 66), M.Metal)
+	box(cap, V(4, 3, 0.4), CFrame.lookAt(cp + V(0, 1.5, 0), J + V(0, 1.5, 0)) * CFrame.new(0, 0, -4.4), C(30, 50, 70), M.Glass, { Transparency = 0.3 })
+	ball(cap, 1.2, cp + V(0, 10, 0), C(255, 40, 40), M.Neon, { Name = "CapLight" })
+	cap.PrimaryPart = body
+	cap.Parent = f
+	box(f, V(1.2, 1.2, 36), CFrame.lookAt(J + V(-46, 15, -46), cp + V(0, 15, 0)) * CFrame.new(0, 0, -10), metal, M.Metal, nc)
+	box(f, V(0.4, 10, 0.4), CFrame.new(cp + V(0, 14, 0)), C(40, 40, 44), M.Metal, nc)
+	f:SetAttribute("CapsulePos", cp)
+	-- LOST PROBE WH-9: a made-up broken space probe drifting outside. It went silent years ago…
+	local pr = J + V(-250, -40, -170)
+	local pm = Instance.new("Model")
+	pm.Name = "LostProbe"
+	box(pm, V(8, 8, 8), CFrame.new(pr) * CFrame.Angles(0.4, 0.7, 0.2), C(180, 170, 150), M.Foil)
+	box(pm, V(26, 0.5, 8), CFrame.new(pr + V(14, 2, 0)) * CFrame.Angles(0.3, 0.7, 0.5), C(25, 40, 90), M.Glass)
+	box(pm, V(12, 0.5, 8), CFrame.new(pr + V(-12, -3, 2)) * CFrame.Angles(-0.6, 0.7, -0.3), C(25, 40, 90), M.Glass) -- snapped panel
+	ball(pm, 7, pr + V(0, 6, 0), C(200, 200, 205), M.Metal)
+	ball(pm, 1.4, pr + V(0, 4.5, 4.2), C(255, 30, 30), M.Neon, { Name = "ProbeLight" })
+	pm.Parent = f
 	planetKiosk(f, J + V(-14, 2.5, 30), "Fly back to the Moon 🌙", "Rocket", "moon", C(190, 200, 255))
 	planetKiosk(f, J + V(14, 2.5, 30), "Fly to Mars 🔴", "Mars Base", "mars", C(255, 150, 110))
 	shipKiosk(f, J + V(0, 0, 34))
 	local guide = WB.npc(f, "Astronaut Mira", CFrame.new(J + V(-24, 0, 14)) * CFrame.Angles(0, math.rad(180), 0), {
 		shirt = Color3.new(1, 1, 1), pants = Color3.new(1, 1, 1), skin = Color3.new(1, 1, 1),
 	})
-	label(guide.PrimaryPart, "🪐 JUPITER ORBIT STATION\nNobody can land on Jupiter — it's a ball of gas!\nEnjoy the view from up here.", 6.5, C(255, 220, 170), 24, 4.5)
-	WB.planets.jupiter = { spawn = CFrame.lookAt(J + V(0, 5, 22), J + V(0, 5, -30)), center = J, name = "Jupiter Orbit Station", emoji = "🪐" }
+	label(guide.PrimaryPart, "🪐 JUPITER CLOUD STATION\nThere's no ground down there — only storms, forever.\nTry the Storm Dive… if you dare!", 6.5, C(255, 220, 170), 24, 4.5)
+	WB.planets.jupiter = { spawn = CFrame.lookAt(J + V(0, 5, 22), J + V(0, 5, -30)), center = J, name = "Jupiter Cloud Station", emoji = "🪐" }
 end
 
 local function buildPlanets(z)
 	local o = z.origin
 	local f = folder("Planets", z.folder)
 	WB.planets.moon = { spawn = z.spawn, center = o, name = "the Moon", emoji = "🌙" }
-	buildMars(z, folder("Mars", f), o + V(5200, 0, 0))
-	buildJupiter(z, folder("Jupiter", f), o + V(-5200, 200, 0))
-	workspace:SetAttribute("MarsCenter", o + V(5200, 0, 0))
-	workspace:SetAttribute("JupiterCenter", o + V(-5200, 200, 0))
+	buildMars(z, folder("Mars", f), o + V(9000, 0, 0))
+	buildJupiter(z, folder("Jupiter", f), o + V(-9000, 200, 0))
+	workspace:SetAttribute("MarsCenter", o + V(9000, 0, 0))
+	workspace:SetAttribute("JupiterCenter", o + V(-9000, 200, 0))
 	-- rockets to the planets, next to the Earth rocket on the Moon
 	planetKiosk(f, o + V(-14, 2.5, 66), "Fly to Mars 🔴", "Mars Base", "mars", C(255, 150, 110))
-	planetKiosk(f, o + V(14, 2.5, 66), "Fly to Jupiter 🪐", "Orbit station", "jupiter", C(255, 200, 140))
+	planetKiosk(f, o + V(14, 2.5, 66), "Fly to Jupiter 🪐", "Cloud station", "jupiter", C(255, 200, 140))
 	shipKiosk(f, o + V(0, 0, 70))
 end
 
@@ -16314,7 +16744,7 @@ function WB.build(catalog)
 			{ "🏰 Royal Palace", V(235, 0, -150), "Huge white palace with royal guards" },
 			{ "🏛️ City Gate", V(-230, 0, -17), "Granite gate on a flower roundabout" },
 		},
-		usa = { { "🗽 Harbour & Statue view", V(0, 0, -313), "Look out over the water to the statue" } },
+		usa = { { "🗽 Harbour & Statue view", V(0, 0, -313), "Look out over the water to the statue" }, { "🏖️ Atlantic beach & lighthouse", V(626, 2, 120), "Boardwalk, sandy beach and the open Atlantic Ocean" } },
 		japan = { { "⛩️ Temple", V(0, 0, -120), "Red gates and the old temple" } },
 		france = {
 			{ "🗼 Iron Tower (ground)", V(0, 0, -150), "Walk under the giant iron tower" },
@@ -16327,6 +16757,7 @@ function WB.build(catalog)
 		india = {
 			{ "🕌 Taj Mahal (Great Gate)", V(0, 0, -8), "Walk through the red gate to the garden and the Taj" },
 			{ "📸 Taj photo spot", V(0, 0, -96), "The fountain in the middle of the garden — best view!" },
+			{ "🌊 Yamuna riverbank", V(0, 2, -338), "Behind the Taj: the river, ghats and boats" },
 		},
 		china = {
 			{ "🧱 The Great Wall", V(0, 0, -604), "Climb the stairs at the gate and walk the wall over the mountains" },
@@ -18151,27 +18582,99 @@ local function cull()
 		stash.Name = "HiddenPlaces"
 		stash.Parent = RS
 	end
-	local inSpace = zone == "space"
+	-- first bring back the city you just arrived in (so the Moon / planet bits below can find their parent)
 	for f in pairs(hidden) do
-		if f.Parent == stash and f.Name == zone then
-			f.Parent = f:GetAttribute("HomeParent") == "workspace" and workspace or world
+		local home = f:GetAttribute("HomeParent")
+		if f.Parent == stash and f.Name == zone and (home == "world" or home == "workspace") then
+			f.Parent = home == "workspace" and workspace or world
 			hidden[f] = nil
 		end
 	end
-	local function hide(f)
-		if f and f.Parent and f.Parent ~= stash then
-			f:SetAttribute("HomeParent", f.Parent == workspace and "workspace" or "world")
-			f.Parent = stash
-			hidden[f] = true
-		end
-	end
+	local inSpace = zone == "space"
+	local planet = inSpace and (player:GetAttribute("Planet") or "moon") or nil
+	-- everything that should be out of sight right now
+	local want = {}
 	for _, f in ipairs(world:GetChildren()) do
 		if f:IsA("Folder") and ZONE_IDS[f.Name] and f.Name ~= zone then
-			hide(f)
+			want[f] = true
 		end
 	end
 	if inSpace then
-		hide(workspace:FindFirstChild("Traffic"))
+		want[workspace:FindFirstChild("Traffic") or false] = true
+		-- the Moon, Mars and Jupiter all live in the "space" folder: only show the one you are on
+		local sp = world:FindFirstChild("space")
+		if sp then
+			local planets = sp:FindFirstChild("Planets")
+			for _, c in ipairs(sp:GetChildren()) do
+				if c ~= planets and planet ~= "moon" then
+					want[c] = true -- the Moon base, its craters and its big Earth in the sky
+				end
+			end
+			if planets then
+				for _, c in ipairs(planets:GetChildren()) do
+					if c:IsA("Folder") and (c.Name == "Mars" or c.Name == "Jupiter") then
+						if string.lower(c.Name) ~= planet then
+							want[c] = true
+						end
+					elseif planet ~= "moon" then
+						want[c] = true -- the Moon's rocket kiosks
+					end
+				end
+			end
+			-- also the stashed moon/planet bits (they sit in the stash while hidden)
+			for f in pairs(hidden) do
+				if f:GetAttribute("HomeParent") == "space" or f:GetAttribute("HomeParent") == "planets" then
+					local name = f.Name
+					if name == "Mars" or name == "Jupiter" then
+						if string.lower(name) ~= planet then
+							want[f] = true
+						end
+					elseif planet ~= "moon" then
+						want[f] = true
+					end
+				end
+			end
+		end
+		if planet ~= "moon" then
+			want[world:FindFirstChild("People") or false] = true
+		end
+	end
+	want[false] = nil
+	-- bring back what should be seen again
+	for f in pairs(hidden) do
+		if not want[f] then
+			local home = f:GetAttribute("HomeParent")
+			local parent = nil
+			if home == "workspace" then
+				parent = workspace
+			elseif home == "space" then
+				parent = world:FindFirstChild("space")
+			elseif home == "planets" then
+				local sp = world:FindFirstChild("space")
+				parent = sp and sp:FindFirstChild("Planets")
+			else
+				parent = world
+			end
+			if parent then
+				f.Parent = parent
+				hidden[f] = nil
+			end
+		end
+	end
+	for f in pairs(want) do
+		if f.Parent and f.Parent ~= stash then
+			local home = "world"
+			if f.Parent == workspace then
+				home = "workspace"
+			elseif f.Parent.Name == "space" and f.Parent.Parent == world then
+				home = "space"
+			elseif f.Parent.Name == "Planets" then
+				home = "planets"
+			end
+			f:SetAttribute("HomeParent", home)
+			f.Parent = stash
+			hidden[f] = true
+		end
 	end
 end
 
@@ -19000,6 +19503,9 @@ function CL.init(screenGui, skipSeaFn)
 	player:GetAttributeChangedSignal("Zone"):Connect(function()
 		task.defer(cull)
 	end)
+	player:GetAttributeChangedSignal("Planet"):Connect(function()
+		task.defer(cull)
+	end)
 	task.spawn(function()
 		workspace:WaitForChild("World", 120)
 		while true do
@@ -19087,6 +19593,7 @@ local CityLife = require(script.Parent:WaitForChild("CityLife"))
 local MapView = require(script.Parent:WaitForChild("MapView"))
 local Scenery = require(script.Parent:WaitForChild("Scenery"))
 local Wrestling = require(script.Parent:WaitForChild("Wrestling"))
+local JupiterFX = require(script.Parent:WaitForChild("JupiterFX"))
 Scenery.init()
 
 local state = { cash = 0, followers = 0, subs = 0, cars = {}, autographs = {}, channel = "", zone = "home", totalViews = 0, videos = 0 }
@@ -19495,7 +20002,7 @@ renderers.space = function()
 	local dests = {
 		{ "moon", "🌙 The Moon", "Moon base, buggy, craters and moon rocks", Color3.fromRGB(110, 110, 140) },
 		{ "mars", "🔴 Mars", "Red dunes, a giant volcano and Mars Base", Color3.fromRGB(190, 80, 45) },
-		{ "jupiter", "🪐 Jupiter", "Orbit station over the giant gas planet", Color3.fromRGB(200, 140, 80) },
+		{ "jupiter", "🪐 Jupiter", "Floating station above the giant storms", Color3.fromRGB(200, 140, 80) },
 		{ "earth", "🌍 Back to Earth", "Land in Sunny City", Color3.fromRGB(40, 120, 200) },
 	}
 	for _, dst in ipairs(dests) do
@@ -20321,6 +20828,13 @@ holdable(upBtn, function(v) holdUp = v end)
 holdable(downBtn, function(v) holdDown = v end)
 
 local speed = 0
+-- ✈️ jets: roll down the runway, lift off by themselves at take-off speed, bank into turns, land when low and slow
+local jet = nil -- { model, air, rest, climb }
+local jetParams = RaycastParams.new()
+jetParams.FilterType = Enum.RaycastFilterType.Exclude
+jetParams.IgnoreWater = false
+jetParams.RespectCanCollide = true
+local jetHint = new("TextLabel", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -88), Size = UDim2.fromOffset(560, 34), BackgroundColor3 = Color3.fromRGB(20, 20, 30), BackgroundTransparency = 0.25, Text = "", Font = FONT, TextSize = 18, TextColor3 = Color3.fromRGB(255, 230, 150), Visible = false, Parent = gui }, { corner(10) })
 -- speedboats: stay on the water surface, bounce off land, piers and the big ships
 local waterParams = RaycastParams.new()
 waterParams.FilterType = Enum.RaycastFilterType.Include
@@ -20455,6 +20969,8 @@ RunService.Heartbeat:Connect(function(dt)
 	if not (seat and seat:IsA("VehicleSeat") and seat:GetAttribute("MaxSpeed")) then
 		speed = 0
 		driveUI.Visible = false
+		jetHint.Visible = false
+		jet = nil
 		boatAir = nil
 		if lastBoat then
 			stopBoatEffects(lastBoat)
@@ -20474,7 +20990,14 @@ RunService.Heartbeat:Connect(function(dt)
 	local maxS = seat:GetAttribute("MaxSpeed")
 	local throttle, steer = seat.ThrottleFloat, seat.SteerFloat
 	local target = throttle >= 0 and throttle * maxS or throttle * maxS * 0.4
-	speed += (target - speed) * math.min(1, dt * (throttle == 0 and 1.2 or 0.9))
+	if flying then
+		-- a jet speeds up steadily: it needs a long run down the runway before it can fly
+		local rate = target > speed and ((jet and jet.air) and 30 or 16) or 26
+		speed += math.clamp(target - speed, -rate * dt, rate * dt)
+	else
+		speed += (target - speed) * math.min(1, dt * (throttle == 0 and 1.2 or 0.9))
+	end
+	local tilt = Vector3.zero
 	local look = root.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	flat = flat.Magnitude > 0.01 and flat.Unit or Vector3.new(0, 0, -1)
@@ -20550,12 +21073,63 @@ RunService.Heartbeat:Connect(function(dt)
 		elseif UIS:IsKeyDown(Enum.KeyCode.Q) or holdDown or padDown(Enum.KeyCode.ButtonL1) then
 			vert = -1
 		end
-		lv.VectorVelocity = flat * speed + Vector3.new(0, vert * 45, 0)
+		local model = seat.Parent
+		jetParams.FilterDescendantsInstances = { char, model }
+		local hit = workspace:Raycast(root.Position, Vector3.new(0, -800, 0), jetParams)
+		local dist = hit and (root.Position.Y - hit.Position.Y) or 999
+		if not jet or jet.model ~= model then
+			jet = { model = model, climb = 0 }
+			if dist < 25 then
+				jet.rest, jet.air = dist, false -- parked on the ground
+			else
+				jet.rest, jet.air = 4, true -- already up in the air
+				speed = math.max(speed, maxS * 0.6)
+			end
+		end
+		local alt = dist - jet.rest
+		local VR = maxS * 0.55 -- take-off speed
+		local vy = 0
+		if not jet.air then
+			vy = math.clamp(-alt * 6, -30, 30) -- wheels on the ground
+			upBtn.Visible, downBtn.Visible = false, false
+			if speed >= VR and throttle > 0 then
+				jet.air, jet.climb = true, 3
+				jetHint.Text = "🛫 LIFT OFF! You're flying!"
+			elseif speed < 5 then
+				jetHint.Text = "Hold W (or R2) to race down the runway — it lifts off by itself at " .. math.floor(VR * 1.6) .. " km/h"
+			else
+				jetHint.Text = "Faster! " .. math.floor(math.abs(speed) * 1.6) .. " / " .. math.floor(VR * 1.6) .. " km/h to take off 🛫"
+			end
+		else
+			if jet.climb > 0 then
+				jet.climb -= dt
+				vy = math.max(24, vert * 40) -- climbing away after take-off
+			elseif speed < VR * 0.7 then
+				vy = -16 -- too slow to fly: the jet sinks down
+				jetHint.Text = "⚠️ Too slow — the jet is sinking! Press W to speed up"
+			else
+				vy = vert * 40
+				jetHint.Text = "✈️ E / R1 climb · Q / L1 dive · A / D turn · slow down low over the ground to land"
+			end
+			if alt < 1.5 and vy <= 0 and jet.climb <= 0 then
+				jet.air = false
+				jetHint.Text = "🛬 Touchdown! Press S to brake"
+			end
+		end
+		jetHint.Visible = true
+		lv.VectorVelocity = flat * speed + Vector3.new(0, vy, 0)
+		-- lean the plane: nose up when climbing, wings tilted into turns
+		local pitchT = jet.air and math.rad(16) * math.clamp(vy / 40, -0.6, 0.8) or 0
+		local bankT = jet.air and steer * math.rad(28) or 0
+		local cf = root.CFrame
+		local curPitch = math.asin(math.clamp(cf.LookVector.Y, -1, 1))
+		local curBank = math.asin(math.clamp(-cf.RightVector.Y, -1, 1))
+		tilt = cf.RightVector * (pitchT - curPitch) * 3 + cf.LookVector * (bankT - curBank) * 3
 	else
 		lv.PlaneVelocity = Vector2.new(flat.X * speed, flat.Z * speed)
 	end
 	local turnFactor = math.clamp(speed / 15, -1, 1)
-	av.AngularVelocity = Vector3.new(0, -steer * (flying and 1.1 or 1.8) * turnFactor, 0)
+	av.AngularVelocity = Vector3.new(0, -steer * (flying and 1.1 or 1.8) * turnFactor, 0) + tilt
 	speedL.Text = math.floor(math.abs(speed) * 1.6) .. " km/h"
 end)
 
@@ -20623,7 +21197,9 @@ local WATER = {
 	-- reflectance kept low: very shiny water looks like polished stone, especially on lower graphics settings
 	home = { RGB(20, 120, 160), 0.6, 0.18, 9, 0.3 }, spain = { RGB(18, 110, 165), 0.6, 0.2, 9, 0.3 },
 	brazil = { RGB(22, 130, 150), 0.6, 0.2, 9, 0.3 }, dubai = { RGB(30, 150, 160), 0.65, 0.15, 8, 0.25 },
-	usa = { RGB(30, 90, 115), 0.5, 0.18, 9, 0.3 }, london = { RGB(60, 82, 74), 0.35, 0.1, 6, 0.3 },
+	usa = { RGB(22, 76, 108), 0.4, 0.32, 12, 0.3 }, -- the open Atlantic: deep navy with bigger waves
+	india = { RGB(78, 112, 100), 0.3, 0.06, 4, 0.35 }, -- the calm green-grey Yamuna mirrors the Taj
+	london = { RGB(60, 82, 74), 0.35, 0.1, 6, 0.3 },
 	egypt = { RGB(40, 105, 110), 0.45, 0.1, 6, 0.3 },
 	-- the Yellow River: thick yellow-brown mud water; Sydney harbour: deep blue
 	china = { RGB(170, 134, 66), 0.05, 0.12, 6, 0.25 }, australia = { RGB(15, 115, 165), 0.6, 0.2, 9, 0.3 },
@@ -20668,9 +21244,23 @@ local function applyZone()
 			cc.TintColor, cc.Saturation = Color3.fromRGB(255, 232, 215), 0.1
 		end
 		if clouds then clouds.Enabled = false end
+	elseif z == "space" and player:GetAttribute("Planet") == "jupiter" then
+		-- Jupiter: dim, far-away sun low on the horizon, thick amber haze over endless storm clouds;
+		-- 2.5x Earth's gravity, so you feel heavy and can't jump very high
+		workspace.Gravity = 300
+		Lighting.ClockTime = 6.15
+		Lighting.OutdoorAmbient = Color3.fromRGB(120, 88, 66)
+		Lighting.Brightness = 1.1
+		if atmo then
+			atmo.Density, atmo.Haze, atmo.Color, atmo.Decay = 0.3, 1.8, Color3.fromRGB(190, 125, 75), Color3.fromRGB(90, 45, 25)
+		end
+		if cc then
+			cc.TintColor, cc.Saturation = Color3.fromRGB(255, 226, 196), 0.12
+		end
+		if clouds then clouds.Enabled = false end
 	elseif z == "space" then
-		-- the Moon and the Jupiter Orbit Station: black sky full of stars
-		workspace.Gravity = player:GetAttribute("Planet") == "jupiter" and 60 or 35
+		-- the Moon: black sky full of stars
+		workspace.Gravity = 35
 		Lighting.ClockTime = 0
 		Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 160)
 		Lighting.Brightness = 3
@@ -21628,6 +22218,9 @@ ToClient.OnClientEvent:Connect(function(kind, a, b, c)
 	elseif kind == "wrestleShow" then
 		closePhone()
 		task.spawn(Wrestling.play, a)
+	elseif kind == "stormDive" then
+		closePhone()
+		task.spawn(JupiterFX.dive)
 	elseif kind == "pilotJob" then
 		pilotJob(a)
 	elseif kind == "trainJob" then
@@ -21722,6 +22315,7 @@ WaterSports.init(gui, Action)
 Camels.init(gui, Action)
 DubaiGames.init(gui, Action)
 CityLife.init(gui, inAmazon)
+JupiterFX.init(gui)
 MapView.init(gui, Action, function()
 	return catalog
 end)
@@ -22531,7 +23125,583 @@ function Football.play(parentGui, onDone)
 end
 
 return Football
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">MapView</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000013"><Properties><string name="Name">JupiterFX</string><ProtectedString name="Source"><![CDATA[-- 🪐 JUPITER: lightning in the clouds, thunder, the spinning Great Red Spot, glowing auroras,
+-- spooky things happening on the floating station, and the STORM DIVE capsule ride.
+-- Everything here runs only on your own screen.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+local SoundService = game:GetService("SoundService")
+local UIS = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local V, C = Vector3.new, Color3.fromRGB
+
+local JFX = {}
+local gui = nil
+local diving = false
+local pulsing = false
+
+local THUNDER = "rbxasset://sounds/collide.wav"
+local BOOM = "rbxasset://sounds/action_jump_land.mp3"
+local WIND = "rbxasset://sounds/action_falling.mp3"
+local PING = "rbxasset://sounds/electronicpingshort.wav"
+
+local function onJupiter()
+	return player:GetAttribute("Zone") == "space" and player:GetAttribute("Planet") == "jupiter"
+end
+
+local function jfolder()
+	local w = workspace:FindFirstChild("World")
+	local sp = w and w:FindFirstChild("space")
+	local pl = sp and sp:FindFirstChild("Planets")
+	return pl and pl:FindFirstChild("Jupiter")
+end
+
+local function sfx(id, vol, speed, looped)
+	local s = Instance.new("Sound")
+	s.SoundId = id
+	s.Volume = vol
+	s.PlaybackSpeed = speed or 1
+	s.Looped = looped or false
+	s.Parent = SoundService
+	s:Play()
+	if not looped then
+		task.delay(12, function()
+			s:Destroy()
+		end)
+	end
+	return s
+end
+
+local function toast(text, color, secs)
+	if not gui then
+		return
+	end
+	local l = Instance.new("TextLabel")
+	l.Size = UDim2.new(0, 560, 0, 64)
+	l.Position = UDim2.new(0.5, -280, 0, 118)
+	l.BackgroundColor3 = C(20, 12, 8)
+	l.BackgroundTransparency = 0.2
+	l.TextColor3 = color or C(255, 210, 160)
+	l.Font = Enum.Font.FredokaOne
+	l.TextSize = 21
+	l.TextWrapped = true
+	l.Text = text
+	l.ZIndex = 20
+	local cr = Instance.new("UICorner")
+	cr.CornerRadius = UDim.new(0, 12)
+	cr.Parent = l
+	l.Parent = gui
+	task.delay(secs or 6, function()
+		TweenService:Create(l, TweenInfo.new(0.6), { TextTransparency = 1, BackgroundTransparency = 1 }):Play()
+		task.wait(0.7)
+		l:Destroy()
+	end)
+end
+
+-- the parts we animate, found once per Jupiter folder
+local cache = nil
+local function parts()
+	local f = jfolder()
+	if not f then
+		return nil
+	end
+	if cache and cache.folder == f then
+		return cache
+	end
+	local c = { folder = f, swirl = {}, flames = {}, aurora = {}, alarms = {}, cells = {}, blink = {} }
+	c.pc = f:GetAttribute("SphereCenter")
+	c.rv = f:GetAttribute("SphereR")
+	for _, d in ipairs(f:GetDescendants()) do
+		if d:IsA("BasePart") then
+			if d.Parent.Name == "Swirl" then
+				table.insert(c.swirl, d)
+			elseif d.Name == "Flame" then
+				table.insert(c.flames, d)
+			elseif d.Parent.Name == "Aurora" then
+				table.insert(c.aurora, d)
+			elseif d.Name == "AlarmLight" then
+				table.insert(c.alarms, d)
+			elseif d.Name == "Cell" then
+				table.insert(c.cells, d)
+			elseif d.Name == "ProbeLight" or d.Name == "CapLight" then
+				table.insert(c.blink, d)
+			end
+		end
+	end
+	cache = c
+	return c
+end
+
+-- the same curved cloud-top maths the server used to build the clouds
+local function onDeck(c, x, zz, lift)
+	local up = V(x, c.rv, zz).Unit
+	return c.pc + up * (c.rv + lift), up
+end
+
+------------------------------------------------------------------
+-- ⚡ LIGHTNING
+------------------------------------------------------------------
+local function fx(size, pos, color, mat, transp, shape)
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Size = size
+	p.CFrame = typeof(pos) == "CFrame" and pos or CFrame.new(pos)
+	p.Color = color
+	p.Material = mat or Enum.Material.Neon
+	p.Transparency = transp or 0
+	if shape then
+		p.Shape = shape
+	end
+	p.Parent = workspace
+	return p
+end
+
+local function strikeAt(pos, size)
+	local glow = fx(V(size, size * 0.6, size), pos, C(200, 215, 255), Enum.Material.Neon, 0.25)
+	local m = Instance.new("SpecialMesh")
+	m.MeshType = Enum.MeshType.Sphere
+	m.Parent = glow
+	-- a jagged bolt
+	local bolt = {}
+	local a = pos + V(0, size * 0.4, 0)
+	for _ = 1, 6 do
+		local b = a + V(math.random(-30, 30), -math.random(25, 55), math.random(-30, 30)) * (size / 160)
+		local len = (b - a).Magnitude
+		table.insert(bolt, fx(V(2.2, 2.2, len), CFrame.lookAt((a + b) / 2, b), C(235, 240, 255)))
+		a = b
+	end
+	task.spawn(function()
+		for _, t in ipairs({ 0.75, 0.2, 0.9, 0.45 }) do
+			task.wait(0.06)
+			glow.Transparency = t
+		end
+		for _, b in ipairs(bolt) do
+			b:Destroy()
+		end
+		task.wait(0.12)
+		glow:Destroy()
+	end)
+	local cam = workspace.CurrentCamera
+	local d = (cam.CFrame.Position - pos).Magnitude
+	if d < 900 and not pulsing then
+		pulsing = true
+		local base = Lighting.ExposureCompensation
+		Lighting.ExposureCompensation = base + 0.9 * (1 - d / 900)
+		task.delay(0.09, function()
+			Lighting.ExposureCompensation = base
+			pulsing = false
+		end)
+	end
+	-- the rumble arrives later the further away the flash was (sound is slower than light!)
+	task.delay(math.min(d / 1100, 3.5), function()
+		local vol = math.clamp(1.3 - d / 2200, 0.25, 1.2)
+		sfx(THUNDER, vol, 0.2 + math.random() * 0.08)
+		sfx(BOOM, vol * 0.8, 0.28 + math.random() * 0.06)
+	end)
+end
+
+local function randomStrike()
+	local c = parts()
+	if not c or #c.cells == 0 then
+		return
+	end
+	local cell = c.cells[math.random(1, #c.cells)]
+	strikeAt(cell.Position + V(math.random(-90, 90), math.random(-70, 10), math.random(-90, 90)), math.random(110, 220))
+end
+
+------------------------------------------------------------------
+-- 😨 SPOOKY STATION EVENTS
+------------------------------------------------------------------
+local function shake(secs, power)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not hum then
+		return
+	end
+	local t0 = os.clock()
+	while os.clock() - t0 < secs do
+		local k = power * (1 - (os.clock() - t0) / secs)
+		hum.CameraOffset = V(math.random(-10, 10), math.random(-10, 10), math.random(-10, 10)) / 10 * k
+		task.wait(0.03)
+	end
+	hum.CameraOffset = V()
+end
+
+local EVENTS = {
+	function(c)
+		toast("☢️ RADIATION STORM! Jupiter's radiation belts are the strongest of any planet. Stay inside the dome!", C(255, 120, 110), 7)
+		for _ = 1, 8 do
+			for _, a in ipairs(c.alarms) do
+				a.Material, a.Color = Enum.Material.Neon, C(255, 30, 30)
+			end
+			sfx(PING, 0.5, 0.45)
+			task.wait(0.4)
+			for _, a in ipairs(c.alarms) do
+				a.Material, a.Color = Enum.Material.SmoothPlastic, C(90, 20, 20)
+			end
+			task.wait(0.35)
+		end
+	end,
+	function()
+		toast("📻 kzzzt… a ghostly whistling on the radio… It's real: Jupiter's lightning makes radio 'whistlers'!", C(170, 220, 255), 7)
+		local s = sfx(PING, 0.35, 2.4, true)
+		TweenService:Create(s, TweenInfo.new(3.5, Enum.EasingStyle.Sine), { PlaybackSpeed = 0.35 }):Play()
+		task.wait(3.6)
+		s:Destroy()
+	end,
+	function()
+		toast("😨 The whole station shudders in a 600 km/h gust…", C(255, 200, 150), 5)
+		sfx(BOOM, 1, 0.3)
+		sfx(THUNDER, 0.6, 0.16)
+		shake(1.8, 1.2)
+	end,
+	function()
+		toast("📡 …beep… …beep… LOST PROBE WH-9 just sent a signal after years of silence. Then nothing.", C(255, 150, 150), 8)
+		for _ = 1, 3 do
+			sfx(PING, 0.4, 0.8)
+			task.wait(0.9)
+		end
+	end,
+}
+
+------------------------------------------------------------------
+-- 🌀 THE STORM DIVE
+------------------------------------------------------------------
+function JFX.dive()
+	local c = parts()
+	local char = player.Character
+	local hrp = char and char:FindFirstChild("HumanoidRootPart")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if diving or not (c and hrp and hum and c.pc) or not onJupiter() then
+		return
+	end
+	diving = true
+	local f = c.folder
+	local orig = f:FindFirstChild("DiveCapsule")
+	local top = f:GetAttribute("CapsulePos") or (hrp.Position + V(0, -6, -20))
+	local deckY = c.pc.Y + c.rv
+	local bottom = deckY - 700
+	local cap = orig and orig:Clone() or nil
+	local capParts = {}
+	if cap then
+		for _, d in ipairs(cap:GetDescendants()) do
+			if d:IsA("BasePart") then
+				table.insert(capParts, { d, d.CFrame })
+				d.CanCollide, d.CanQuery = false, false
+			end
+		end
+		cap.Parent = workspace
+		for _, d in ipairs(orig:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.LocalTransparencyModifier = 1
+			end
+		end
+	end
+	local function placeCap(pos)
+		local off = CFrame.new(pos - top)
+		for _, e in ipairs(capParts) do
+			e[1].CFrame = off * e[2]
+		end
+	end
+	-- save the look so we can put it back afterwards
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+	local saved = {
+		bright = Lighting.Brightness,
+		amb = Lighting.OutdoorAmbient,
+		dens = atmo and atmo.Density, col = atmo and atmo.Color, dec = atmo and atmo.Decay, haze = atmo and atmo.Haze,
+		tint = cc and cc.TintColor,
+	}
+	hrp.Anchored = true
+	local cam = workspace.CurrentCamera
+	cam.CameraType = Enum.CameraType.Scriptable
+	-- the dashboard
+	local hud = Instance.new("Frame")
+	hud.Size = UDim2.new(0, 330, 0, 150)
+	hud.Position = UDim2.new(0, 20, 0.5, -75)
+	hud.BackgroundColor3 = C(15, 10, 8)
+	hud.BackgroundTransparency = 0.25
+	hud.ZIndex = 30
+	local cr = Instance.new("UICorner")
+	cr.CornerRadius = UDim.new(0, 12)
+	cr.Parent = hud
+	local readout = Instance.new("TextLabel")
+	readout.Size = UDim2.new(1, -20, 1, -16)
+	readout.Position = UDim2.new(0, 10, 0, 8)
+	readout.BackgroundTransparency = 1
+	readout.Font = Enum.Font.Code
+	readout.TextSize = 20
+	readout.TextXAlignment = Enum.TextXAlignment.Left
+	readout.TextYAlignment = Enum.TextYAlignment.Top
+	readout.TextColor3 = C(255, 200, 120)
+	readout.ZIndex = 31
+	readout.Parent = hud
+	local skipHint = Instance.new("TextLabel")
+	skipHint.Size = UDim2.new(0, 330, 0, 24)
+	skipHint.Position = UDim2.new(0, 20, 0.5, 80)
+	skipHint.BackgroundTransparency = 1
+	skipHint.Font = Enum.Font.GothamBold
+	skipHint.TextSize = 15
+	skipHint.TextColor3 = C(220, 200, 180)
+	skipHint.Text = "Press B / Backspace to abort and fly back up"
+	skipHint.ZIndex = 31
+	hud.Parent = gui
+	skipHint.Parent = gui
+	local glass = Instance.new("Frame")
+	glass.Size = UDim2.fromScale(1, 1)
+	glass.BackgroundColor3 = C(255, 140, 60)
+	glass.BackgroundTransparency = 0.93
+	glass.BorderSizePixel = 0
+	glass.ZIndex = 1
+	glass.Parent = gui
+	-- mist rushing past the window
+	local mist = {}
+	for _ = 1, 16 do
+		local p = fx(V(1, 1, 1), top, C(230, 215, 190), Enum.Material.SmoothPlastic, 1, Enum.PartType.Ball)
+		p.Size = Vector3.one * math.random(50, 110)
+		table.insert(mist, { p = p, off = V(math.random(-180, 180), math.random(-220, 220), math.random(-180, 180)) })
+	end
+	local abort = false
+	local conn = UIS.InputBegan:Connect(function(input, gp)
+		if input.KeyCode == Enum.KeyCode.Backspace or input.KeyCode == Enum.KeyCode.ButtonB or (input.KeyCode == Enum.KeyCode.B and not gp) then
+			abort = true
+		end
+	end)
+	local wind = sfx(WIND, 0.2, 0.5, true)
+	sfx(PING, 0.5, 1)
+	toast("🌀 STORM DIVE: capsule released… dropping into Jupiter!", C(255, 190, 120), 4)
+	local said = {}
+	local function say(key, text, col)
+		if not said[key] then
+			said[key] = true
+			toast(text, col, 5)
+		end
+	end
+	local T_DROP, T_DIVE, T_UP = 4, 26, 6
+	local t, phase, upFrom, upT = 0, "drop", nil, 0
+	local yaw, nextFlash = math.rad(225), 1
+	local y = top.Y
+	while true do
+		local dt = RunService.RenderStepped:Wait()
+		t = t + dt
+		if not onJupiter() or not hrp.Parent then
+			break
+		end
+		local depth = 0 -- 0 at the cloud tops, 1 at the deepest point
+		if phase == "drop" then
+			local k = math.min(t / T_DROP, 1)
+			y = top.Y - 40 * k * k
+			if t >= T_DROP then
+				phase = "dive"
+			end
+		elseif phase == "dive" then
+			local k = math.min((t - T_DROP) / T_DIVE, 1)
+			y = (top.Y - 40) + (bottom - (top.Y - 40)) * (k ^ 1.4)
+			if k > 0.13 then say("a", "☁️ Into the top clouds: ammonia ice, −145 °C ❄️", C(200, 230, 255)) end
+			if k > 0.38 then say("b", "⚡ Water clouds: lightning all around you!", C(220, 220, 255)) end
+			if k > 0.6 then say("c", "⚠️ PRESSURE RISING — the air down here is as thick as soup", C(255, 190, 110)) end
+			if k > 0.8 then say("d", "🚨 HULL CREAKING! The gas keeps getting thicker… there's no bottom!", C(255, 110, 100)) end
+			if k >= 1 or abort then
+				say("e", "🚨 EMERGENCY ASCENT! Rockets firing!", C(255, 90, 90))
+				sfx(BOOM, 1, 0.5)
+				phase, upFrom, upT = "up", y, 0
+			end
+		else
+			upT = upT + dt
+			local k = math.min(upT / T_UP, 1)
+			local e = 1 - (1 - k) ^ 3
+			y = upFrom + (top.Y - upFrom) * e
+			if k >= 1 then
+				break
+			end
+		end
+		local pos = V(top.X, y, top.Z)
+		placeCap(pos)
+		depth = math.clamp((deckY + 40 - y) / (deckY + 40 - bottom), 0, 1)
+		-- readout: real-ish numbers for Jupiter's atmosphere
+		local bar = 0.3 * (300 ^ depth)
+		local temp = -145 + 420 * depth
+		local km = math.floor(depth * 250)
+		local hull = math.floor(100 - 72 * depth)
+		readout.Text = string.format("DEPTH   %d km\nPRESSURE %.1f bar\nTEMP    %d °C\nHULL    %d %%\nSPEED   %s", km, bar, temp, hull, phase == "up" and "▲ ASCENT" or "▼ FALLING")
+		readout.TextColor3 = hull < 45 and ((t % 0.5 < 0.25) and C(255, 70, 60) or C(255, 200, 120)) or C(255, 200, 120)
+		-- darker, thicker and redder the deeper you go
+		if atmo then
+			atmo.Density = math.min((saved.dens or 0.3) + depth * 0.55, 0.9)
+			atmo.Color = (saved.col or C(190, 125, 75)):Lerp(C(70, 36, 20), depth)
+			atmo.Decay = (saved.dec or C(90, 45, 25)):Lerp(C(30, 10, 6), depth)
+		end
+		Lighting.Brightness = saved.bright + (0.25 - saved.bright) * depth
+		Lighting.OutdoorAmbient = saved.amb:Lerp(C(60, 30, 20), depth)
+		if cc then
+			cc.TintColor = saved.tint:Lerp(C(255, 170, 120), depth)
+		end
+		wind.Volume = 0.2 + depth * 0.7
+		wind.PlaybackSpeed = 0.5 + depth * 0.35 + (phase == "up" and 0.3 or 0)
+		-- mist puffs only inside the clouds
+		local inCloud = y < deckY + 30
+		local mcol = C(236, 222, 196):Lerp(C(110, 62, 38), depth)
+		for _, m in ipairs(mist) do
+			local mp = pos + m.off
+			if mp.Y > pos.Y + 230 then
+				m.off = V(math.random(-180, 180), -220, math.random(-180, 180))
+			elseif mp.Y < pos.Y - 230 then
+				m.off = V(math.random(-180, 180), 220, math.random(-180, 180))
+			end
+			m.p.Position = pos + m.off
+			m.p.Color = mcol
+			m.p.Transparency = inCloud and 0.55 or 1
+		end
+		-- lightning, more of it the deeper you are
+		nextFlash = nextFlash - dt
+		if nextFlash <= 0 then
+			nextFlash = (2.2 - depth * 1.7) * (0.5 + math.random())
+			local dir = V(math.random() - 0.5, (math.random() - 0.6) * 0.6, math.random() - 0.5).Unit
+			strikeAt(pos + dir * math.random(90, 260), math.random(90, 180))
+		end
+		-- the camera: watch the capsule fall, then look out of its window
+		yaw = yaw + dt * (0.18 + depth * 0.25)
+		local look = V(math.cos(yaw), phase == "up" and 0.35 or -0.45, math.sin(yaw)).Unit
+		local amp = (0.004 + depth * 0.03) * (phase == "up" and 1.6 or 1)
+		local jig = CFrame.Angles((math.random() - 0.5) * amp, (math.random() - 0.5) * amp, (math.random() - 0.5) * amp)
+		if phase == "drop" then
+			cam.CFrame = CFrame.lookAt(pos + V(34, 26, 34), pos)
+		else
+			local eye = pos + V(0, 1.5, 0) + V(look.X, 0, look.Z).Unit * 6
+			cam.CFrame = CFrame.lookAt(eye, eye + look) * jig
+		end
+	end
+	-- back on the station
+	conn:Disconnect()
+	wind:Destroy()
+	for _, m in ipairs(mist) do
+		m.p:Destroy()
+	end
+	if cap then
+		cap:Destroy()
+	end
+	if orig then
+		for _, d in ipairs(orig:GetDescendants()) do
+			if d:IsA("BasePart") then
+				d.LocalTransparencyModifier = 0
+			end
+		end
+	end
+	if atmo and saved.dens then
+		atmo.Density, atmo.Color, atmo.Decay, atmo.Haze = saved.dens, saved.col, saved.dec, saved.haze
+	end
+	Lighting.Brightness, Lighting.OutdoorAmbient = saved.bright, saved.amb
+	if cc and saved.tint then
+		cc.TintColor = saved.tint
+	end
+	hud:Destroy()
+	skipHint:Destroy()
+	glass:Destroy()
+	if hrp.Parent then
+		hrp.Anchored = false
+	end
+	cam.CameraType = Enum.CameraType.Custom
+	cam.CameraSubject = hum
+	diving = false
+	if onJupiter() then
+		toast("😮‍💨 Safe! True story: in 1995 a real probe dived into Jupiter and lasted about an hour before the heat and pressure crushed it.", C(200, 240, 200), 9)
+	end
+end
+
+------------------------------------------------------------------
+-- ambience while you're at Jupiter
+------------------------------------------------------------------
+function JFX.init(screenGui)
+	gui = screenGui
+	local windLoop = nil
+	local function arrive()
+		if onJupiter() then
+			if not windLoop then
+				windLoop = sfx(WIND, 0.12, 0.3, true)
+			end
+			task.delay(2.5, function()
+				if onJupiter() then
+					toast("🪐 You're floating above Jupiter's clouds. There's no ground below… only storms, all the way down. (You feel heavy: gravity is 2.5× Earth's!)", C(255, 215, 170), 9)
+					sfx(THUNDER, 0.9, 0.18)
+				end
+			end)
+		elseif windLoop then
+			windLoop:Destroy()
+			windLoop = nil
+		end
+	end
+	player:GetAttributeChangedSignal("Planet"):Connect(arrive)
+	player:GetAttributeChangedSignal("Zone"):Connect(arrive)
+	task.defer(arrive)
+	-- moving things: the Red Spot spins, thrusters flicker, auroras ripple, lost probe blinks
+	local acc = 0
+	RunService.Heartbeat:Connect(function(dt)
+		acc = acc + dt
+		if acc < 1 / 30 or not onJupiter() then
+			return
+		end
+		acc = 0
+		local c = parts()
+		if not (c and c.pc) then
+			return
+		end
+		local t = os.clock()
+		for _, st in ipairs(c.swirl) do
+			local th = st:GetAttribute("T0") + st:GetAttribute("Spd") * t
+			local A, B = st:GetAttribute("A"), st:GetAttribute("B")
+			local cx, cz, lift = st:GetAttribute("CX"), st:GetAttribute("CZ"), st:GetAttribute("Lift")
+			local p1, up = onDeck(c, cx + A * math.cos(th), cz + B * math.sin(th), lift)
+			local p2 = onDeck(c, cx + A * math.cos(th + 0.02), cz + B * math.sin(th + 0.02), lift)
+			st.CFrame = CFrame.lookAt(p1, p2, up)
+		end
+		for _, fl in ipairs(c.flames) do
+			fl.Size = V(7, 13 + math.random() * 6, 7)
+			fl.Transparency = 0.15 + math.random() * 0.25
+		end
+		for i, a in ipairs(c.aurora) do
+			a.Transparency = 0.62 + 0.22 * math.sin(t * 0.6 + i * 0.9)
+		end
+		for _, b in ipairs(c.blink) do
+			b.Transparency = ((t + b.Position.X % 1) % 2.4 < 0.3) and 0 or 0.9
+		end
+	end)
+	-- lightning flickers in the storm clouds
+	task.spawn(function()
+		while true do
+			task.wait(1.5 + math.random() * 4)
+			if onJupiter() and not diving then
+				pcall(randomStrike)
+			end
+		end
+	end)
+	-- now and then something spooky happens… plus the crackle of the radiation counter
+	task.spawn(function()
+		while true do
+			task.wait(45 + math.random() * 50)
+			local c = parts()
+			if onJupiter() and not diving and c then
+				pcall(EVENTS[math.random(1, #EVENTS)], c)
+			end
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(6 + math.random() * 10)
+			if onJupiter() and not diving then
+				for _ = 1, math.random(3, 9) do
+					sfx(THUNDER, 0.06, 3.5 + math.random())
+					task.wait(0.05 + math.random() * 0.25)
+				end
+			end
+		end
+	end)
+end
+
+return JFX
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000014"><Properties><string name="Name">MapView</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- MapView (ModuleScript): 🗺️ the MAP
 --   • a round minimap in the corner: the city around you, seen from above, with you (arrow) and other players
 --   • tap / click the circle (or press G, or R3 on a controller) for the BIG MAP: a 3D miniature of the whole city —
@@ -23241,7 +24411,7 @@ function MV.init(screenGui, actionRemote, catalogGetter)
 end
 
 return MV
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000014"><Properties><string name="Name">MatchSim</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000015"><Properties><string name="Name">MatchSim</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- MatchSim (ModuleScript)
 -- Plays a live football match in each stadium on YOUR computer: 22 players, a referee and the ball.
 -- Passing, dribbling, tackles, shots, keeper saves, goals, throw-ins and a live scoreboard.
@@ -23870,7 +25040,7 @@ function Match.init()
 end
 
 return Match
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000015"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000016"><Properties><string name="Name">Music</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Music (ModuleScript)
 -- Background music per city.
 -- Main way: put Roblox audio IDs in music.txt (project folder) and run build.py — it survives every update.
@@ -24107,6 +25277,10 @@ function Music.init(gui)
 		if zone == "usa" and typeof(arena) == "Vector3" and hrp and (hrp.Position - arena).Magnitude < 95 and #tracksFor("arena") > 0 then
 			return "arena"
 		end
+		-- floating above Jupiter's storms: eerie music ("jupiter" songs)
+		if zone == "space" and player:GetAttribute("Planet") == "jupiter" and #tracksFor("jupiter") > 0 then
+			return "jupiter"
+		end
 		local jungle = workspace:GetAttribute("AmazonCenter")
 		if zone == "brazil" and typeof(jungle) == "Vector3" and hrp and (hrp.Position - jungle).Magnitude < 800 then
 			return "amazon"
@@ -24145,7 +25319,7 @@ function Music.init(gui)
 end
 
 return Music
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000016"><Properties><string name="Name">Progression</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000017"><Properties><string name="Name">Progression</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Progression (ModuleScript)
 -- Level / XP bar, level-up popup, daily reward calendar and the street race HUD.
 
@@ -24567,7 +25741,7 @@ function Prog.openDaily()
 end
 
 return Prog
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000017"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000018"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Scenery (ModuleScript)
 -- Living seas: ships sail slowly back and forth far out at sea (with a foghorn now and then),
 -- and foam lines roll up the beaches. Everything runs only on your own screen, only in your city.
@@ -24684,7 +25858,7 @@ function Scenery.init()
 end
 
 return Scenery
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000018"><Properties><string name="Name">WaterSports</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000019"><Properties><string name="Name">WaterSports</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- WaterSports (ModuleScript)
 -- Dubai water sports 🪂🌊
 --   • PARASAILING: a speedboat tows you up to 50 m above the sea, out past the Palm island and back.
@@ -25740,7 +26914,7 @@ function WS.init(screenGui, actionRemote)
 end
 
 return WS
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000019"><Properties><string name="Name">Wrestling</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000020"><Properties><string name="Name">Wrestling</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Wrestling (ModuleScript)
 -- MEGA SLAM LIVE in New York's arena, played on your own screen from a ringside seat:
 -- lights out + fog + lightning for THE PHANTOM, fireworks for BLAZE THUNDER, then a match with
@@ -26502,7 +27676,7 @@ end
 
 return W
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX00000020"><Properties><string name="Name">MusicList</string><ProtectedString name="Source"><![CDATA[-- generated by build.py from music.txt (edit music.txt, not this)
+<Item class="ModuleScript" referent="RBX00000021"><Properties><string name="Name">MusicList</string><ProtectedString name="Source"><![CDATA[-- generated by build.py from music.txt (edit music.txt, not this)
 return {
 	["home"] = { 122579935042258, 9042463088, 131462771348426 },
 	["spain"] = { 77384076678067, 1841111692 },
@@ -26517,6 +27691,7 @@ return {
 	["india"] = { 112249111902364, 85734759590221, 136425859035358 },
 	["saudi"] = { 74842283811067, 124738886434827, 81310689511635, 79632113511847, 72201909773983 },
 	["space"] = { 86025684552513, 126674861912878 },
+	["jupiter"] = { 9047153745, 1835780881 },
 	["stadium"] = { 77634552525817, 1837807484 },
 	["amazon"] = { 9047153745, 9047153121, 1835780881, 101629788815700, 1838870599 },
 	["arena"] = { 77634552525817, 1837807484 },

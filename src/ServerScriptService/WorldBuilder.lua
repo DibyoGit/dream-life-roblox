@@ -7409,6 +7409,10 @@ local function buildUSA(z)
 		trafficLines = 7,
 	})
 	boatDock(z, V(-250, 0, -344), V(0, 0, -1))
+	local okA, errA = pcall(WB.atlanticCoast, z, folder("AtlanticCoast", f))
+	if not okA then
+		warn("[WorldBuilder] Atlantic coast failed: " .. tostring(errA))
+	end
 	-- Liberty Island out in the harbour
 	local I = o + V(60, 0, -520)
 	Terrain:FillCylinder(CFrame.new(I + V(0, -14, 0)), 20, 100, M.Sand)
@@ -8611,11 +8615,16 @@ local function buildIndia(z)
 	end
 	cityGrid(z, {
 		style = "agra",
-		reserved = { R(-97, -316, 97, -14, M.Grass), R(110, -104, 200, -16), R(-242, -132, -98, 12, M.Grass) },
+		reserved = { R(-97, -350, 97, -14, M.Grass), R(110, -104, 200, -16), R(-242, -132, -98, 12, M.Grass), R(-1450, -1450, 1450, -343) },
+		water = { { -1450, -480, 1450, -352, { "z1", "z2" } } },
 	})
 	local ok, err = pcall(Lands.tajMahal, z, folder("TajMahal", f))
 	if not ok then
 		warn("[WorldBuilder] Taj Mahal failed: " .. tostring(err))
+	end
+	ok, err = pcall(Lands.yamuna, z, folder("Yamuna", f))
+	if not ok then
+		warn("[WorldBuilder] Yamuna failed: " .. tostring(err))
 	end
 end
 
@@ -9253,11 +9262,11 @@ end
 -- the red sandstone great gate, mosque and guest house, and the long garden pools lined with cypress trees
 function Lands.tajMahal(z, f)
 	local o = z.origin
-	local WHITE, SHADE, BLACK = C(251, 249, 244), C(233, 225, 211), C(30, 28, 32)
+	local WHITE, SHADE, BLACK = C(246, 243, 236), C(230, 222, 208), C(30, 28, 32)
 	local RED_INLAY, GREEN_INLAY, GOLD = C(165, 30, 38), C(28, 120, 72), C(222, 178, 64)
 	local SAND, SAND_DARK = C(176, 84, 56), C(120, 52, 36)
 	local MARBLE = M.Marble
-	local shine = { Reflectance = 0.06 }
+	local shine = { Reflectance = 0.03 }
 	local gold = { Reflectance = 0.35 }
 	local nc = { CanCollide = false }
 	local function mb(size, cf, color, extra)
@@ -9482,7 +9491,7 @@ function Lands.tajMahal(z, f)
 		for iz = -4, 3 do
 			local x, zz = (ix + 0.5) * 6, (iz + 0.5) * 6
 			if math.abs(x) + math.abs(zz) <= 36 then
-				box(f, V(5.9, 0.2, 5.9), CFrame.new(Mc + V(x, 0.1, zz)), (ix + iz) % 2 == 0 and WHITE or C(226, 218, 204), MARBLE, { CanCollide = false, Reflectance = 0.08 })
+				box(f, V(5.9, 0.2, 5.9), CFrame.new(Mc + V(x, 0.1, zz)), (ix + iz) % 2 == 0 and WHITE or C(226, 218, 204), MARBLE, { CanCollide = false, Reflectance = 0 })
 				box(f, V(1.2, 0.22, 1.2), CFrame.new(Mc + V(x, 0.11, zz)) * CFrame.Angles(0, math.rad(45), 0), (ix + iz) % 2 == 0 and C(200, 170, 110) or BLACK, MARBLE, nc)
 			end
 		end
@@ -9528,16 +9537,17 @@ function Lands.tajMahal(z, f)
 		box(f, V(0.3, 0.3, 14), CFrame.new(Mc + V(0, H - 0.75, 0)) * CFrame.Angles(0, k * math.pi / 8, 0), BLACK, MARBLE, nc)
 	end
 	vcyl(f, H - 17, 0.3, Mc + V(0, (H + 17) / 2, 0), GOLD, M.Metal, nc)
-	local lamp = Lands.blob(f, V(3, 4, 3), CFrame.new(Mc + V(0, 15, 0)), GOLD, M.Metal, { CanCollide = false, Reflectance = 0.3 })
-	Lands.blob(f, V(2.2, 2.6, 2.2), CFrame.new(Mc + V(0, 14.6, 0)), C(255, 200, 120), M.Neon, { CanCollide = false, Transparency = 0.3 })
+	-- soft, warm light inside (not too bright, so the white marble doesn't glare)
+	local lamp = Lands.blob(f, V(3, 4, 3), CFrame.new(Mc + V(0, 15, 0)), GOLD, M.Metal, { CanCollide = false, Reflectance = 0.1 })
+	Lands.blob(f, V(2.2, 2.6, 2.2), CFrame.new(Mc + V(0, 14.6, 0)), C(240, 175, 100), M.Neon, { CanCollide = false, Transparency = 0.55 })
 	local L = Instance.new("PointLight")
-	L.Color, L.Brightness, L.Range, L.Shadows = C(255, 214, 160), 1.8, 50, false
+	L.Color, L.Brightness, L.Range, L.Shadows = C(255, 205, 150), 0.7, 30, false
 	L.Parent = lamp
 	for k = 0, 3 do
 		local ang = math.pi / 4 + k * math.pi / 2
 		local lp = box(f, V(1, 1, 1), CFrame.new(Mc + V(math.sin(ang) * 18, 30, math.cos(ang) * 18)), WHITE, SMOOTH, { Transparency = 1, CanCollide = false, CanQuery = false })
 		local pl = Instance.new("PointLight")
-		pl.Color, pl.Brightness, pl.Range, pl.Shadows = C(255, 236, 210), 1, 40, false
+		pl.Color, pl.Brightness, pl.Range, pl.Shadows = C(255, 228, 195), 0.3, 26, false
 		pl.Parent = lp
 	end
 	local plaque = box(f, V(5, 3.4, 0.6), CFrame.new(Mc + V(12, 1.7, 20)) * CFrame.Angles(0, math.rad(-35), 0), SHADE, MARBLE)
@@ -9704,7 +9714,30 @@ function Lands.tajMahal(z, f)
 	end
 	for _, x in ipairs({ -90, 90 }) do
 		for zz = -55, -165, -22 do
-			tree(f, o + V(x, 0, zz), C(60, 120, 55), 14)
+			local bloom = (zz / 22) % 2 == 0
+			tree(f, o + V(x, 0, zz), bloom and C(220, 105, 160) or C(60, 120, 55), 14)
+		end
+	end
+	---------------- red sandstone walls round the whole garden (you come in through the Great Gate) ----------------
+	local WALL_H = 9
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(2, WALL_H, 318), CFrame.new(o + V(sx * 96, WALL_H / 2, -191)), SAND, M.Sandstone)
+		box(f, V(2.4, 0.6, 318), CFrame.new(o + V(sx * 96, WALL_H - 1.4, -191)), WHITE, MARBLE, nc)
+		box(f, V(63, WALL_H, 2), CFrame.new(o + V(sx * 65.5, WALL_H / 2, -32)), SAND, M.Sandstone)
+		for zz = -36, -346, -6 do
+			box(f, V(2, 1.4, 2.6), CFrame.new(o + V(sx * 96, WALL_H + 0.7, zz)), SAND, M.Sandstone)
+		end
+		for x = 38, 92, 6 do
+			box(f, V(2.6, 1.4, 2), CFrame.new(o + V(sx * x, WALL_H + 0.7, -32)), SAND, M.Sandstone)
+		end
+		-- octagonal corner tower by the gate
+		local tp = o + V(sx * 96, 0, -32)
+		vcyl(f, WALL_H + 6, 8, tp + V(0, (WALL_H + 6) / 2, 0), SAND, M.Sandstone)
+		chhatri(tp + V(0, WALL_H + 6, 0), 0.45)
+		-- a row of arched niches on the inside of the side walls
+		local wcf = CFrame.lookAt(o + V(sx * 95, 0, -191), o + V(0, 0, -191))
+		for k = -12, 12 do
+			archNiche(wcf * CFrame.new(k * 12, 1, 0), 6, 4, 6.5, SAND_DARK, M.Sandstone, WHITE, 0.3)
 		end
 	end
 	for _, sx in ipairs({ -1, 1 }) do
@@ -9769,6 +9802,244 @@ function Lands.tajMahal(z, f)
 		photo = P(0, 0, -96),
 		gate = P(0, 0, -8),
 	}
+end
+
+---------------- 🌊 THE YAMUNA: the river that flows right behind the Taj Mahal ----------------
+-- (water from z -352 to -480 across all of Agra; ghats with steps, boats, sandbars with egrets, and the
+-- Moonlight Garden on the far bank, where people go to see the Taj across the water)
+function Lands.yamuna(z, f)
+	local o = z.origin
+	local SAND, SAND_DARK, WHITE, GOLD = C(176, 84, 56), C(120, 52, 36), C(246, 243, 236), C(222, 178, 64)
+	local stone = C(196, 170, 140)
+	local nc = { CanCollide = false }
+	-- the far bank: green fields and gardens instead of grey pavement
+	fillRect(z, -1450, -1450, 1450, -480, M.Grass)
+	-- the Taj's riverside terrace and its red sandstone wall dropping into the water
+	box(f, V(194, 1.5, 40), CFrame.new(o + V(0, 0.75, -332)), SAND, M.Sandstone)
+	box(f, V(198, 12, 3), CFrame.new(o + V(0, -4.5, -353.5)), SAND, M.Sandstone)
+	box(f, V(198, 1.4, 1.2), CFrame.new(o + V(0, 2.2, -352.6)), WHITE, M.Marble)
+	for x = -96, 96, 6 do
+		box(f, V(2.4, 1.2, 1.2), CFrame.new(o + V(x, 3.5, -352.6)), SAND, M.Sandstone)
+	end
+	-- octagonal towers on both corners of the river wall
+	for _, sx in ipairs({ -1, 1 }) do
+		local tp = o + V(sx * 95, 0, -354)
+		vcyl(f, 22, 11, tp + V(0, 2, 0), SAND, M.Sandstone)
+		for y = 4, 12, 4 do
+			vcyl(f, 0.5, 11.2, tp + V(0, y, 0), WHITE, M.Marble)
+		end
+		for k = 0, 5 do
+			local a = k * math.pi / 3
+			vcyl(f, 4, 0.7, tp + V(math.sin(a) * 4.4, 15, math.cos(a) * 4.4), WHITE, M.Marble)
+		end
+		vcyl(f, 0.8, 11.5, tp + V(0, 17.4, 0), WHITE, M.Marble)
+		ball(f, 8, tp + V(0, 18.8, 0), WHITE, M.Marble, { Reflectance = 0.04 })
+		vcyl(f, 2.4, 0.4, tp + V(0, 24, 0), GOLD, M.Metal, { Reflectance = 0.3 })
+	end
+	local riv = sign(f, "यमुना  THE YAMUNA RIVER", CFrame.lookAt(o + V(-30, 5.5, -350.5), o + V(-30, 5.5, -340)), V(26, 3.4, 0.4), C(120, 30, 30), C(255, 220, 130))
+	riv.CanCollide = false
+	local info = box(f, V(5, 3.4, 0.6), CFrame.new(o + V(30, 3.4, -348)), SAND, M.Sandstone)
+	label(info, "🌊 THE YAMUNA\nThe Taj Mahal was built right on its bank, so it could be seen from the river.\nAcross the water is the Moonlight Garden.", 3.2, C(255, 235, 180), 24, 4)
+	-- riverside walk on both sides of the Taj, with railings and lamps
+	for _, sx in ipairs({ -1, 1 }) do
+		local cx = sx * 330
+		box(f, V(440, 0.3, 9), CFrame.new(o + V(cx, LIFT + 0.05, -347)), stone, M.Sandstone, nc)
+		-- (open where the ghat steps go down to the water)
+		for x = cx - 215, cx + 203, 12 do
+			if math.abs(math.abs(x) - 300) > 22 and math.abs(math.abs(x + 12) - 300) > 22 then
+				box(f, V(0.6, 3, 0.6), CFrame.new(o + V(x, 1.5, -351.2)), SAND, M.Sandstone)
+				box(f, V(12, 0.5, 0.7), CFrame.new(o + V(x + 6, 3, -351.2)), SAND, M.Sandstone)
+			end
+		end
+		for x = cx - 200, cx + 200, 50 do
+			streetLamp(f, o + V(x, 0, -344), V(0, 0, -1))
+		end
+	end
+	-- GHATS: wide stone steps down into the river, with little domed pavilions and oil lamps
+	for _, gx in ipairs({ -300, 300, -820, 820 }) do
+		for k = 0, 7 do
+			local y = -0.4 - k * 0.55
+			box(f, V(40, 1, 3), CFrame.new(o + V(gx, y, -352.5 - k * 3)), stone:Lerp(C(150, 130, 110), k / 10), M.Limestone)
+		end
+		for _, sx in ipairs({ -1, 1 }) do
+			local pp = o + V(gx + sx * 22, 0, -349)
+			for _, d in ipairs({ { -2.5, -2.5 }, { 2.5, -2.5 }, { -2.5, 2.5 }, { 2.5, 2.5 } }) do
+				vcyl(f, 7, 0.8, pp + V(d[1], 3.5, d[2]), SAND, M.Sandstone)
+			end
+			box(f, V(7, 0.8, 7), CFrame.new(pp + V(0, 7.4, 0)), SAND, M.Sandstone)
+			ball(f, 5.4, pp + V(0, 8.6, 0), WHITE, M.Marble)
+			vcyl(f, 1.6, 0.3, pp + V(0, 11.6, 0), GOLD, M.Metal)
+		end
+		for k = -4, 4 do -- diyas (little oil lamps) on the steps
+			local d = ball(f, 0.5, o + V(gx + k * 4, 0.35, -352.5), C(255, 170, 60), M.Neon, nc)
+			d.CastShadow = false
+		end
+		-- wooden rowing boats tied up at the bottom
+		for _, bx in ipairs({ -12, 10 }) do
+			local bcf = CFrame.new(o + V(gx + bx, -0.1, -381)) * CFrame.Angles(0, math.rad(bx * 3), 0)
+			box(f, V(4.2, 1.4, 13), bcf, C(110, 70, 40), M.WoodPlanks)
+			box(f, V(3.4, 0.3, 12), bcf * CFrame.new(0, 0.6, 0), C(70, 45, 28), M.Wood, nc)
+			box(f, V(4.2, 0.3, 0.8), bcf * CFrame.new(0, 0.8, -2), C(150, 100, 60), M.Wood, nc)
+			box(f, V(4.2, 0.3, 0.8), bcf * CFrame.new(0, 0.8, 3), C(150, 100, 60), M.Wood, nc)
+			box(f, V(0.6, 1.6, 2), bcf * CFrame.new(0, 0.3, -7), C(110, 70, 40), M.WoodPlanks)
+		end
+		addPerson({ zone = z.id, cf = CFrame.lookAt(o + V(gx - 6, 0.5, -352.5), o + V(gx - 6, 0.5, -420)) })
+		addPerson({ zone = z.id, cf = CFrame.lookAt(o + V(gx + 8, -0.05, -355.5), o + V(gx, -0.05, -420)), wave = true })
+	end
+	-- sandbars in the river, with white egrets standing on them
+	for _, sb in ipairs({ { -620, -436, 30 }, { 540, -428, 24 }, { 1150, -440, 34 } }) do
+		Terrain:FillCylinder(CFrame.new(o + V(sb[1], -2, sb[2])), 4.6, sb[3], M.Sand)
+		for k = 1, 3 do
+			local ep = o + V(sb[1] + rng:NextNumber(-sb[3] * 0.5, sb[3] * 0.5), 0.6, sb[2] + rng:NextNumber(-6, 6))
+			Lands.blob(f, V(0.9, 0.9, 1.8), CFrame.new(ep + V(0, 1.6, 0)) * CFrame.Angles(0, rng:NextNumber(0, 6), 0), C(250, 250, 248), SMOOTH, nc)
+			box(f, V(0.2, 1.4, 0.2), CFrame.new(ep + V(0, 2.4, 0)), C(250, 250, 248), SMOOTH, nc)
+			box(f, V(0.15, 0.15, 0.7), CFrame.new(ep + V(0, 3.1, -0.3)), C(230, 180, 40), SMOOTH, nc)
+			box(f, V(0.12, 1.3, 0.12), CFrame.new(ep + V(0, 0.7, 0)), C(40, 40, 40), SMOOTH, nc)
+		end
+	end
+	-- THE FAR BANK: a riverside wall, the Moonlight Garden right opposite the Taj, fields and trees
+	box(f, V(260, 3, 2), CFrame.new(o + V(0, 0.5, -481)), SAND, M.Sandstone)
+	local mb = o + V(0, 0, -560)
+	fillRect(z, -120, -620, 120, -490, M.LeafyGrass)
+	box(f, V(8, 0.3, 120), CFrame.new(mb + V(0, LIFT + 0.05, 0)), SAND, M.Sandstone, nc)
+	box(f, V(200, 0.3, 8), CFrame.new(mb + V(0, LIFT + 0.05, 0)), SAND, M.Sandstone, nc)
+	vcyl(f, 1, 22, mb + V(0, 0.5, 0), WHITE, M.Marble)
+	vcyl(f, 0.3, 18, mb + V(0, 1.05, 0), C(60, 120, 140), M.Glass, { Reflectance = 0.4 })
+	local flowers = { C(230, 40, 60), C(255, 150, 20), C(255, 215, 40), C(240, 90, 170) }
+	for _, q in ipairs({ { -55, -30 }, { 55, -30 }, { -55, 30 }, { 55, 30 } }) do
+		box(f, V(70, 0.5, 40), CFrame.new(mb + V(q[1], LIFT + 0.25, q[2])), C(80, 130, 55), M.Grass, nc)
+		for k = 1, 8 do
+			Lands.blob(f, V(2.4, 1.4, 2.4), CFrame.new(mb + V(q[1] + rng:NextNumber(-30, 30), LIFT + 1, q[2] + rng:NextNumber(-16, 16))), pick(flowers), M.Fabric, nc)
+		end
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		local tp = o + V(sx * 118, 0, -486)
+		vcyl(f, 14, 9, tp + V(0, 7, 0), SAND, M.Sandstone)
+		ball(f, 7, tp + V(0, 15, 0), C(230, 225, 215), M.Marble)
+	end
+	local mbs = sign(f, "🌙 MEHTAB BAGH — the Moonlight Garden", CFrame.lookAt(o + V(0, 6, -484), o + V(0, 6, -300)), V(30, 3.4, 0.4), C(30, 60, 40), C(255, 235, 170))
+	mbs.CanCollide = false
+	for x = -1400, 1400, 70 do
+		if math.abs(x) > 130 then
+			local zz = -500 - rng:NextNumber(0, 40)
+			if rng:NextNumber() < 0.35 then
+				palm(f, o + V(x + rng:NextNumber(-15, 15), 0, zz))
+			else
+				tree(f, o + V(x + rng:NextNumber(-15, 15), 0, zz), C(60, 115, 50):Lerp(C(110, 150, 60), rng:NextNumber()), rng:NextNumber(14, 22))
+			end
+		end
+	end
+	-- yellow mustard fields and green crops further back, and a little village
+	for _ = 1, 14 do
+		local x, zz = rng:NextNumber(-1300, 1300), rng:NextNumber(-1100, -620)
+		if math.abs(x) > 150 then
+			local col = rng:NextNumber() < 0.5 and C(225, 200, 40) or C(110, 160, 60)
+			box(f, V(rng:NextNumber(90, 180), 0.6, rng:NextNumber(60, 120)), CFrame.new(o + V(x, LIFT + 0.3, zz)) * CFrame.Angles(0, rng:NextNumber(-0.2, 0.2), 0), col, M.Grass, nc)
+		end
+	end
+	for k = 1, 9 do
+		local hx, hz = -760 + (k % 3) * 22 + rng:NextNumber(-4, 4), -560 - math.floor(k / 3) * 20
+		box(f, V(10, 6, 8), CFrame.new(o + V(hx, 3, hz)), C(200, 160, 120), M.Brick)
+		wedge(f, V(11, 3, 5), CFrame.new(o + V(hx, 7.5, hz - 2)) * CFrame.Angles(0, math.pi, 0), C(150, 100, 60), M.Wood)
+		wedge(f, V(11, 3, 5), CFrame.new(o + V(hx, 7.5, hz + 2)), C(150, 100, 60), M.Wood)
+	end
+	-- boats on the river
+	seaTraffic(z, {
+		{ "river", V(-1400, 0, -418), V(1400, 0, -418), 3 },
+		{ "sail", V(1350, 0, -400), V(-1350, 0, -400), 3, { sail = C(240, 228, 205), lateen = true, len = 12, mast = 10 } },
+		{ "sail", V(-1300, 0, -440), V(1300, 0, -440), 2, { sail = C(220, 120, 60), lateen = true, len = 11, mast = 9 } },
+	})
+	-- people strolling along the river
+	addPerson({ zone = z.id, path = { o + V(-540, 0, -347), o + V(-120, 0, -347) }, minY = o.Y - 5 })
+	addPerson({ zone = z.id, path = { o + V(120, 0, -347), o + V(540, 0, -347) }, minY = o.Y - 5 })
+	addPerson({ zone = z.id, path = { o + V(-85, 1.5, -340), o + V(85, 1.5, -340) }, minY = o.Y - 5 })
+	for i, x in ipairs({ -12, 6 }) do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(o + V(x, 1.9, -349), o + V(x, 1.9, -480)), photographer = i == 2 })
+	end
+end
+
+---------------- 🌊 THE ATLANTIC OCEAN: New York's east side opens onto the ocean ----------------
+-- sandy beach with a wooden boardwalk, lifeguard towers, umbrellas and a lighthouse
+function WB.atlanticCoast(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	waterRect(z, 700, -344, 1450, 1450, { "x1" })
+	fillRect(z, 600, -344, 700, 1450, M.Sand)
+	local wood, woodDark = C(150, 115, 80), C(110, 82, 58)
+	-- the boardwalk
+	for zz = -330, 1270, 200 do
+		box(f, V(16, 1, 200), CFrame.new(o + V(626, 0.6, zz + 100)), wood, M.WoodPlanks)
+	end
+	for zz = -330, 1470, 20 do
+		box(f, V(0.6, 3, 0.6), CFrame.new(o + V(634.5, 2.6, zz)), woodDark, M.Wood)
+	end
+	for zz = -330, 1270, 200 do
+		box(f, V(0.5, 0.5, 200), CFrame.new(o + V(634.5, 3.9, zz + 100)), woodDark, M.Wood)
+	end
+	for zz = -300, 1400, 80 do
+		streetLamp(f, o + V(619, 1.1, zz), V(1, 0, 0))
+	end
+	-- beach umbrellas, towels and lifeguard towers
+	local cols = { C(230, 60, 60), C(250, 200, 40), C(40, 140, 220), C(40, 170, 110), C(240, 120, 180), C(255, 140, 30) }
+	for _ = 1, 30 do
+		local p = o + V(rng:NextNumber(648, 692), 0, rng:NextNumber(-300, 1350))
+		local col = pick(cols)
+		vcyl(f, 7, 0.3, p + V(0, 3.5, 0), C(235, 235, 235), M.Metal)
+		vcyl(f, 0.6, 8, p + V(0, 7, 0), col, M.Fabric, nc)
+		ball(f, 0.8, p + V(0, 7.4, 0), C(255, 255, 255), SMOOTH, nc)
+		box(f, V(3, 0.15, 6), CFrame.new(p + V(2.6, 0.5, 1)) * CFrame.Angles(0, rng:NextNumber(-0.4, 0.4), 0), pick(cols), M.Fabric, nc)
+	end
+	for _, zz in ipairs({ 0, 500, 1000 }) do
+		local p = o + V(688, 0, zz)
+		for _, d in ipairs({ { -2, -2 }, { 2, -2 }, { -2, 2 }, { 2, 2 } }) do
+			box(f, V(0.6, 8, 0.6), CFrame.new(p + V(d[1], 4, d[2])), C(240, 240, 240), M.Wood)
+		end
+		box(f, V(6, 0.6, 6), CFrame.new(p + V(0, 8.3, 0)), C(240, 240, 240), M.Wood)
+		box(f, V(5, 4, 5), CFrame.new(p + V(0, 10.6, 0)), C(220, 40, 40), M.Wood)
+		box(f, V(6.4, 0.5, 6.4), CFrame.new(p + V(0, 12.8, 0)), C(240, 240, 240), M.Wood)
+		box(f, V(0.2, 5, 0.2), CFrame.new(p + V(2.8, 15.5, 2.8)), C(80, 80, 80), M.Metal)
+		box(f, V(0.1, 1.4, 2.2), CFrame.new(p + V(2.8, 17.2, 3.9)), C(230, 40, 40), M.Fabric, nc)
+		box(f, V(0.6, 9, 3), CFrame.new(p + V(-4, 4, -2)) * CFrame.Angles(0, 0, math.rad(-35)), C(240, 240, 240), M.Wood) -- ladder
+	end
+	-- a lighthouse on a rock where the harbour meets the open ocean
+	local L = o + V(770, 0, -430)
+	Terrain:FillCylinder(CFrame.new(L + V(0, -12, 0)), 28, 26, M.Rock)
+	local bands = 8
+	for i = 0, bands - 1 do
+		local d = 13 - i * 0.5
+		vcyl(f, 6, d, L + V(0, 2 + i * 6 + 3, 0), i % 2 == 0 and C(240, 240, 240) or C(200, 35, 35), M.Concrete)
+	end
+	local top = L + V(0, 2 + bands * 6, 0)
+	vcyl(f, 1, 14, top + V(0, 0.5, 0), C(40, 40, 45), M.Metal)
+	for k = 0, 11 do
+		local a = k * math.pi / 6
+		box(f, V(0.3, 2.4, 0.3), CFrame.new(top + V(math.sin(a) * 6.6, 2.2, math.cos(a) * 6.6)), C(40, 40, 45), M.Metal, nc)
+	end
+	vcyl(f, 6, 7.6, top + V(0, 4, 0), C(200, 230, 255), M.Glass, { Transparency = 0.5 })
+	local lamp = ball(f, 4, top + V(0, 4, 0), C(255, 240, 170), M.Neon, nc)
+	local pl = Instance.new("PointLight")
+	pl.Color, pl.Range, pl.Brightness = C(255, 240, 190), 50, 2
+	pl.Parent = lamp
+	ball(f, 8, top + V(0, 7.6, 0), C(40, 40, 45), M.Metal)
+	vcyl(f, 3, 0.5, top + V(0, 12.5, 0), C(40, 40, 45), M.Metal)
+	local s1 = sign(f, "🌊 THE ATLANTIC OCEAN\nNext stop that way: Europe — about 5,500 km!", CFrame.lookAt(o + V(612, 6, -200), o + V(500, 6, -200)), V(22, 6, 0.5), C(20, 50, 90), C(255, 255, 255))
+	s1.CanCollide = false
+	box(f, V(0.6, 6, 0.6), CFrame.new(o + V(612, 3, -205)), C(80, 80, 80), M.Metal)
+	box(f, V(0.6, 6, 0.6), CFrame.new(o + V(612, 3, -195)), C(80, 80, 80), M.Metal)
+	-- ships out on the open ocean
+	seaTraffic(z, {
+		{ "cargo", V(1220, 0, 1350), V(1220, 0, -1300), 6 },
+		{ "sail", V(860, 0, 900), V(980, 0, -150), 4 },
+		{ "sail", V(1000, 0, -100), V(880, 0, 1100), 3 },
+		{ "cruise", V(1330, 0, -1300), V(1330, 0, 1350), 5 },
+	})
+	-- beach people
+	addPerson({ zone = z.id, path = { o + V(624, 1.1, -320), o + V(624, 1.1, 1250) }, minY = o.Y - 5 })
+	addPerson({ zone = z.id, path = { o + V(628, 1.1, 1250), o + V(628, 1.1, -320) }, minY = o.Y - 5 })
+	addPerson({ zone = z.id, path = { o + V(672, 0, 100), o + V(672, 0, 700), o + V(690, 0, 700), o + V(690, 0, 100) }, minY = o.Y - 5 })
+	for i = 1, 5 do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(o + V(694, 0.4, -100 + i * 120), o + V(900, 0.4, -100 + i * 120)), wave = i % 2 == 0 })
+	end
 end
 
 -- colourful saris for some of the visitors in Agra
@@ -10207,7 +10478,7 @@ local function buildMars(z, f, M0)
 		pad:SetAttribute("Boost", 110)
 	end
 	planetKiosk(f, M0 + V(-14, 2.5, 62), "Fly back to the Moon 🌙", "Rocket", "moon", C(190, 200, 255))
-	planetKiosk(f, M0 + V(14, 2.5, 62), "Fly to Jupiter 🪐", "Orbit station", "jupiter", C(255, 200, 140))
+	planetKiosk(f, M0 + V(14, 2.5, 62), "Fly to Jupiter 🪐", "Cloud station", "jupiter", C(255, 200, 140))
 	shipKiosk(f, M0 + V(0, 0, 66))
 	local guide = WB.npc(f, "Astronaut Kai", CFrame.new(M0 + V(-26, 0, 50)) * CFrame.Angles(0, math.rad(180), 0), {
 		shirt = Color3.new(1, 1, 1), pants = Color3.new(1, 1, 1), skin = Color3.new(1, 1, 1),
@@ -10218,81 +10489,226 @@ end
 
 -- Jupiter, the giant: banded clouds and the Great Red Spot, seen from a station in orbit
 local function buildJupiter(z, f, J)
+	-- You are not looking at Jupiter from far away any more: the station FLOATS just above its cloud tops.
+	-- The clouds below are built on a giant curved sphere so they bend away to a misty horizon in every direction.
+	local jr = Random.new(5150)
 	local nc = { CanCollide = false, CanQuery = false, CastShadow = false }
-	local JP, R = J + V(0, 120, -1350), 560
-	local bands = { C(236, 222, 196), C(208, 172, 132), C(232, 214, 184), C(170, 118, 80), C(225, 195, 155), C(196, 140, 96), C(240, 230, 210), C(185, 130, 88) }
-	local n = 56
-	for i = 0, n - 1 do
-		local h = 2 * R / n
-		local yc = -R + (i + 0.5) * h
-		local dia = 2 * math.sqrt(math.max(R * R - yc * yc, 1))
-		local lat = math.abs(yc) / R
-		local col = lat > 0.85 and C(150, 140, 130) or bands[(math.floor(i / 3) % #bands) + 1]
-		vcyl(f, h + 0.4, dia, JP + V(0, yc, 0), col, SMOOTH, nc)
+	local H, RV = 260, 20000 -- the cloud tops are 260 studs below the deck; the (game) planet is 20,000 studs round
+	local PC = J - V(0, RV + H, 0)
+	f:SetAttribute("SphereCenter", PC)
+	f:SetAttribute("SphereR", RV)
+	-- a CFrame lying on the cloud tops at (x, zz) from the station, lifted by `lift`, long side along the bands (X)
+	local function onDeck(x, zz, lift)
+		local up = V(x, RV, zz).Unit
+		local pos = PC + up * (RV + (lift or 0))
+		local fwd = (V(1, 0, 0) - up * up.X).Unit
+		return CFrame.lookAt(pos, pos + fwd, up)
 	end
-	-- the Great Red Spot (a storm bigger than the whole Earth!)
-	local toSt = (J - JP) * V(1, 0, 1)
-	toSt = toSt.Unit
-	local la = math.rad(-22)
-	local sp = JP + V(0, R * math.sin(la), 0) + toSt * R * math.cos(la) * 0.995
-	local spot = box(f, V(130, 66, 24), CFrame.lookAt(sp, sp + (sp - JP)), C(196, 96, 62), SMOOTH, nc)
-	local m = Instance.new("SpecialMesh")
-	m.MeshType = Enum.MeshType.Sphere
-	m.Parent = spot
-	-- some of its moons
-	ball(f, 44, JP + V(900, 260, 500), C(225, 200, 90), SMOOTH, nc) -- Io, the volcano moon
-	ball(f, 38, JP + V(-950, -80, 650), C(220, 210, 190), SMOOTH, nc) -- Europa, the ice moon
-	ball(f, 60, JP + V(-500, 420, 900), C(150, 135, 120), SMOOTH, nc) -- Ganymede, the biggest moon
-	-- THE STATION: round deck with glass walls, telescope, benches and info
+	local function oval(parent, size, cf, color, mat, extra)
+		local p = box(parent, size, cf, color, mat or SMOOTH, extra or nc)
+		local m = Instance.new("SpecialMesh")
+		m.MeshType = Enum.MeshType.Sphere
+		m.Parent = p
+		return p
+	end
+	-- THE CLOUD BANDS: pale "zones" and rusty-brown "belts", running east-west like the real planet
+	local clouds = folder("Clouds", f)
+	local zoneCols = { C(236, 224, 200), C(228, 212, 182), C(242, 232, 214), C(222, 200, 166) }
+	local beltCols = { C(176, 116, 74), C(160, 100, 64), C(190, 132, 88), C(146, 92, 60), C(200, 146, 100) }
+	local rows = {}
+	local zz, i = -4700, 0
+	while zz < 4700 do
+		local w = jr:NextNumber(150, 360)
+		local belt = (i % 2 == 1)
+		local col = belt and beltCols[jr:NextInteger(1, #beltCols)] or zoneCols[jr:NextInteger(1, #zoneCols)]
+		if math.abs(zz + w / 2) > 3600 then
+			col = col:Lerp(C(150, 140, 132), 0.45) -- greyer towards the poles
+		end
+		table.insert(rows, { z = zz + w / 2, w = w, col = col })
+		for _, x in ipairs({ -3072, -1024, 1024, 3072 }) do
+			box(clouds, V(w + 6, 60, 2048), onDeck(x, zz + w / 2, -30), col, SMOOTH, nc)
+		end
+		zz = zz + w
+		i = i + 1
+	end
+	-- wavy edges between the bands: the winds there blow at hundreds of km/h the opposite way
+	for r = 2, #rows do
+		local a, b = rows[r - 1], rows[r]
+		local edge = a.z + a.w / 2
+		if math.abs(edge) < 2600 then
+			for x = -3000, 3000, jr:NextNumber(320, 460) do
+				local from = jr:NextNumber() < 0.5 and a or b
+				oval(clouds, V(jr:NextNumber(60, 140), 8, jr:NextNumber(180, 380)), onDeck(x + jr:NextNumber(-80, 80), edge + jr:NextNumber(-30, 30), 1), from.col:Lerp(C(255, 255, 255), 0.06))
+			end
+		end
+	end
+	-- white oval storms and dark blue-grey "hot spots" (holes where you see deeper down)
+	for _ = 1, 26 do
+		local x, y = jr:NextNumber(-3000, 3000), jr:NextNumber(-2600, 2600)
+		if math.abs(x) > 300 or math.abs(y) > 300 then
+			if jr:NextNumber() < 0.6 then
+				local s = jr:NextNumber(60, 160)
+				oval(clouds, V(s, 10, s * 1.7), onDeck(x, y, 2), C(246, 242, 232))
+				oval(clouds, V(s * 0.6, 12, s), onDeck(x, y, 3), C(226, 214, 196))
+			else
+				oval(clouds, V(jr:NextNumber(70, 140), 9, jr:NextNumber(200, 420)), onDeck(x, y, 1.5), C(84, 92, 110))
+			end
+		end
+	end
+	-- puffy cloud heaps right below and around the station
+	for _ = 1, 150 do
+		local ang, dist = jr:NextNumber(0, math.pi * 2), jr:NextNumber(120, 1500)
+		local x, y = math.cos(ang) * dist, math.sin(ang) * dist
+		local s = jr:NextNumber(40, 120)
+		local base = C(238, 226, 204):Lerp(C(196, 150, 108), jr:NextNumber(0, 0.6))
+		oval(clouds, V(s, jr:NextNumber(14, 40), s * jr:NextNumber(1, 1.8)), onDeck(x, y, jr:NextNumber(0, 10)), base)
+	end
+	-- STORM CELLS: towering thunderheads where the lightning flashes come from
+	local cells = folder("StormCells", f)
+	for _, sc in ipairs({ { -520, -760 }, { 760, -420 }, { -1100, 380 }, { 420, 980 }, { 1350, -1250 }, { -1500, -1500 } }) do
+		local x, y = sc[1], sc[2]
+		local s = jr:NextNumber(110, 170)
+		for k = 0, 4 do
+			local d = s * (1 - k * 0.15)
+			local cf = onDeck(x + jr:NextNumber(-20, 20), y + jr:NextNumber(-20, 20), k * d * 0.42)
+			ball(cells, d, cf.Position, C(240, 232, 216):Lerp(C(150, 130, 112), k * 0.05 + jr:NextNumber(0, 0.15)), SMOOTH, nc)
+		end
+		-- flat anvil top
+		oval(cells, V(s * 2.2, 14, s * 2.8), onDeck(x, y, s * 1.9), C(236, 228, 214))
+		box(cells, V(2, 2, 2), onDeck(x, y, s * 0.7), C(255, 255, 255), SMOOTH, { Name = "Cell", Transparency = 1, CanCollide = false, CanQuery = false })
+	end
+	-- THE GREAT RED SPOT: a storm wider than the whole Earth that has been spinning for hundreds of years
+	local gx, gz = 260, -1700
+	local grs = folder("RedSpot", f)
+	oval(grs, V(1080, 4, 2000), onDeck(gx, gz, 1), C(240, 226, 204)) -- the pale "hollow" around it
+	oval(grs, V(900, 6, 1720), onDeck(gx, gz, 3), C(214, 138, 98))
+	oval(grs, V(760, 9, 1460), onDeck(gx, gz, 5), C(192, 84, 54))
+	oval(grs, V(540, 12, 1040), onDeck(gx, gz, 7), C(172, 62, 42))
+	oval(grs, V(300, 15, 560), onDeck(gx, gz, 9), C(206, 120, 80))
+	oval(grs, V(120, 18, 220), onDeck(gx, gz, 11), C(150, 52, 38))
+	box(grs, V(2, 2, 2), onDeck(gx, gz, 40), C(255, 255, 255), SMOOTH, { Name = "Cell", Transparency = 1, CanCollide = false, CanQuery = false })
+	-- swirl streaks (your computer spins them slowly round the storm)
+	local swirl = folder("Swirl", grs)
+	for k = 1, 54 do
+		local ring = (k % 3) + 1
+		local A = ({ 930, 690, 450 })[ring] / 2 -- half-length along the bands (X)
+		local B = ({ 500, 370, 240 })[ring] / 2
+		local t0 = jr:NextNumber(0, math.pi * 2)
+		local cf = onDeck(gx + A * math.cos(t0), gz + B * math.sin(t0), 12 + ring)
+		local col = ({ C(232, 170, 128), C(160, 56, 40), C(236, 214, 190) })[ring]
+		local st = box(swirl, V(5, 3, jr:NextNumber(70, 150)), cf, col, SMOOTH, nc)
+		st:SetAttribute("A", A)
+		st:SetAttribute("B", B)
+		st:SetAttribute("T0", t0)
+		st:SetAttribute("Spd", ({ 0.05, 0.08, 0.12 })[ring])
+		st:SetAttribute("Lift", 12 + ring)
+		st:SetAttribute("CX", gx)
+		st:SetAttribute("CZ", gz)
+	end
+	-- some of its 90+ moons, hanging in the dark sky
+	ball(f, 120, J + V(-760, 820, -980), C(226, 196, 86), SMOOTH, nc) -- Io, covered in volcanoes
+	ball(f, 26, J + V(-730, 840, -920), C(210, 120, 50), SMOOTH, nc) -- a volcano patch on Io
+	ball(f, 90, J + V(900, 600, -1150), C(228, 220, 204), SMOOTH, nc) -- Europa, an ice moon with an ocean under it
+	ball(f, 150, J + V(380, 1150, 900), C(150, 138, 124), SMOOTH, nc) -- Ganymede, the biggest moon in the solar system
+	-- JUPITER'S AURORAS: huge glowing curtains far away towards the north pole
+	local aur = folder("Aurora", f)
+	for k = -7, 7 do
+		local x = k * 150 + jr:NextNumber(-40, 40)
+		local p = onDeck(x, 2100 + math.abs(k) * 40, 250).Position
+		box(aur, V(160, jr:NextNumber(380, 620), 2), CFrame.lookAt(p, J), (k % 2 == 0) and C(150, 90, 255) or C(90, 220, 255), M.Neon, { Transparency = 0.62, CanCollide = false, CanQuery = false, CastShadow = false })
+	end
+	-- THE STATION: round deck with glass walls, held up by roaring thrusters
 	local metal, white = C(170, 175, 182), C(235, 236, 240)
 	vcyl(f, 4, 130, J + V(0, -2, 0), C(90, 95, 102), M.DiamondPlate)
 	vcyl(f, 1, 120, J + V(0, 0.4, 0), C(60, 64, 70), M.Metal, nc)
-	for i = 0, 35 do
-		local a = math.rad(i * 10)
+	for k = 0, 35 do
+		local a = math.rad(k * 10)
 		local p = J + V(math.cos(a) * 64, 7, math.sin(a) * 64)
 		box(f, V(0.6, 14, 11.6), CFrame.lookAt(p, J + V(0, 7, 0)) * CFrame.Angles(0, math.rad(90), 0), C(170, 210, 240), M.Glass, { Transparency = 0.75 })
 		box(f, V(0.8, 0.6, 11.6), CFrame.lookAt(p + V(0, 7, 0), J + V(0, 14, 0)) * CFrame.Angles(0, math.rad(90), 0), metal, M.Metal)
 	end
-	-- underside, solar wings and antenna so it looks like a real space station from outside
+	-- red warning lights on the rim (they flash during a radiation storm)
+	for k = 0, 5 do
+		local a = math.rad(k * 60 + 30)
+		ball(f, 2.2, J + V(math.cos(a) * 64, 15, math.sin(a) * 64), C(90, 20, 20), SMOOTH, { Name = "AlarmLight", CanCollide = false })
+	end
 	vcyl(f, 20, 40, J + V(0, -14, 0), metal, M.Metal)
 	for _, sx in ipairs({ -1, 1 }) do
 		box(f, V(90, 1, 26), CFrame.new(J + V(sx * 115, -10, 0)), C(25, 40, 90), M.Glass)
 		box(f, V(52, 2, 2), CFrame.new(J + V(sx * 80, -10, 0)), metal, M.Metal)
 	end
-	-- the big telescope pointed at Jupiter
+	for k = 0, 3 do
+		local a = math.rad(k * 90 + 45)
+		local p = J + V(math.cos(a) * 42, -12, math.sin(a) * 42)
+		vcyl(f, 12, 10, p, C(80, 84, 92), M.Metal)
+		local fl = box(f, V(7, 16, 7), CFrame.new(p + V(0, -10, 0)), C(120, 190, 255), M.Neon, { Name = "Flame", CanCollide = false, CanQuery = false, CastShadow = false, Transparency = 0.3 })
+		local m = Instance.new("SpecialMesh")
+		m.MeshType = Enum.MeshType.Sphere
+		m.Parent = fl
+	end
+	-- the big telescope pointed at the Great Red Spot
 	local tp = J + V(0, 0, -40)
 	vcyl(f, 6, 3, tp + V(0, 3, 0), metal, M.Metal)
-	local tube = box(f, V(16, 4, 4), CFrame.lookAt(tp + V(0, 8, 0), JP) * CFrame.Angles(0, math.rad(90), 0), white, M.Metal)
+	local tube = box(f, V(16, 4, 4), CFrame.lookAt(tp + V(0, 8, 0), onDeck(gx, gz, 0).Position) * CFrame.Angles(0, math.rad(90), 0), white, M.Metal)
 	tube.Shape = Enum.PartType.Cylinder
 	for k = -2, 2 do
 		local bp = J + V(k * 12, 0, -20)
 		box(f, V(8, 1, 3), CFrame.new(bp + V(0, 2, 0)), C(60, 90, 140), M.Fabric)
 		box(f, V(8, 3, 0.6), CFrame.new(bp + V(0, 3.5, 1.5)), C(60, 90, 140), M.Fabric)
 	end
-	local info, t = sign(f, "🪐 JUPITER — the biggest planet\n• 11 Earths would fit across it\n• The Great Red Spot is a storm bigger than Earth\n• A day on Jupiter lasts only about 10 hours\n• It has 95 known moons!", CFrame.new(J + V(30, 6, -10)) * CFrame.Angles(0, math.rad(200), 0), V(22, 10, 0.5), C(20, 22, 35), C(255, 225, 170))
+	local info, t = sign(f, "🪐 JUPITER — the biggest planet\n• There is NO ground: just thicker and thicker gas, forever down\n• 11 Earths fit across it; gravity is 2.5× Earth's — you feel heavy!\n• Winds blow faster than 500 km/h and its lightning is giant\n• The Great Red Spot is a storm bigger than Earth\n• A day lasts only about 10 hours, and it has 90+ moons", CFrame.new(J + V(30, 6, -10)) * CFrame.Angles(0, math.rad(200), 0), V(24, 12, 0.5), C(20, 22, 35), C(255, 225, 170))
 	t.TextXAlignment = Enum.TextXAlignment.Left
 	info.CanCollide = false
+	-- THE STORM DIVE: a capsule on a crane arm outside the glass
+	local dv = J + V(-40, 0, -40)
+	local con = box(f, V(5, 4, 3), CFrame.lookAt(dv + V(0, 2, 0), J + V(0, 2, 0)), C(50, 30, 30), M.Metal)
+	box(f, V(4.4, 1, 0.3), con.CFrame * CFrame.new(0, 1.6, -1.6), C(255, 90, 40), M.Neon)
+	label(con, "🌀 STORM DIVE\nRide a capsule down into Jupiter's storms… if you dare!", 5.5, C(255, 170, 120), 18, 4)
+	prompt(con, "Storm Dive 🌀", "Dive into the clouds", "stormDive", nil, 0.6)
+	local cap = Instance.new("Model")
+	cap.Name = "DiveCapsule"
+	local cp = J + V(-60, -6, -60)
+	local body = vcyl(cap, 10, 9, cp, C(235, 120, 40), M.Metal)
+	ball(cap, 9, cp + V(0, 5, 0), C(235, 120, 40), M.Metal)
+	ball(cap, 6, cp + V(0, -5, 0), C(60, 60, 66), M.Metal)
+	box(cap, V(4, 3, 0.4), CFrame.lookAt(cp + V(0, 1.5, 0), J + V(0, 1.5, 0)) * CFrame.new(0, 0, -4.4), C(30, 50, 70), M.Glass, { Transparency = 0.3 })
+	ball(cap, 1.2, cp + V(0, 10, 0), C(255, 40, 40), M.Neon, { Name = "CapLight" })
+	cap.PrimaryPart = body
+	cap.Parent = f
+	box(f, V(1.2, 1.2, 36), CFrame.lookAt(J + V(-46, 15, -46), cp + V(0, 15, 0)) * CFrame.new(0, 0, -10), metal, M.Metal, nc)
+	box(f, V(0.4, 10, 0.4), CFrame.new(cp + V(0, 14, 0)), C(40, 40, 44), M.Metal, nc)
+	f:SetAttribute("CapsulePos", cp)
+	-- LOST PROBE WH-9: a made-up broken space probe drifting outside. It went silent years ago…
+	local pr = J + V(-250, -40, -170)
+	local pm = Instance.new("Model")
+	pm.Name = "LostProbe"
+	box(pm, V(8, 8, 8), CFrame.new(pr) * CFrame.Angles(0.4, 0.7, 0.2), C(180, 170, 150), M.Foil)
+	box(pm, V(26, 0.5, 8), CFrame.new(pr + V(14, 2, 0)) * CFrame.Angles(0.3, 0.7, 0.5), C(25, 40, 90), M.Glass)
+	box(pm, V(12, 0.5, 8), CFrame.new(pr + V(-12, -3, 2)) * CFrame.Angles(-0.6, 0.7, -0.3), C(25, 40, 90), M.Glass) -- snapped panel
+	ball(pm, 7, pr + V(0, 6, 0), C(200, 200, 205), M.Metal)
+	ball(pm, 1.4, pr + V(0, 4.5, 4.2), C(255, 30, 30), M.Neon, { Name = "ProbeLight" })
+	pm.Parent = f
 	planetKiosk(f, J + V(-14, 2.5, 30), "Fly back to the Moon 🌙", "Rocket", "moon", C(190, 200, 255))
 	planetKiosk(f, J + V(14, 2.5, 30), "Fly to Mars 🔴", "Mars Base", "mars", C(255, 150, 110))
 	shipKiosk(f, J + V(0, 0, 34))
 	local guide = WB.npc(f, "Astronaut Mira", CFrame.new(J + V(-24, 0, 14)) * CFrame.Angles(0, math.rad(180), 0), {
 		shirt = Color3.new(1, 1, 1), pants = Color3.new(1, 1, 1), skin = Color3.new(1, 1, 1),
 	})
-	label(guide.PrimaryPart, "🪐 JUPITER ORBIT STATION\nNobody can land on Jupiter — it's a ball of gas!\nEnjoy the view from up here.", 6.5, C(255, 220, 170), 24, 4.5)
-	WB.planets.jupiter = { spawn = CFrame.lookAt(J + V(0, 5, 22), J + V(0, 5, -30)), center = J, name = "Jupiter Orbit Station", emoji = "🪐" }
+	label(guide.PrimaryPart, "🪐 JUPITER CLOUD STATION\nThere's no ground down there — only storms, forever.\nTry the Storm Dive… if you dare!", 6.5, C(255, 220, 170), 24, 4.5)
+	WB.planets.jupiter = { spawn = CFrame.lookAt(J + V(0, 5, 22), J + V(0, 5, -30)), center = J, name = "Jupiter Cloud Station", emoji = "🪐" }
 end
 
 local function buildPlanets(z)
 	local o = z.origin
 	local f = folder("Planets", z.folder)
 	WB.planets.moon = { spawn = z.spawn, center = o, name = "the Moon", emoji = "🌙" }
-	buildMars(z, folder("Mars", f), o + V(5200, 0, 0))
-	buildJupiter(z, folder("Jupiter", f), o + V(-5200, 200, 0))
-	workspace:SetAttribute("MarsCenter", o + V(5200, 0, 0))
-	workspace:SetAttribute("JupiterCenter", o + V(-5200, 200, 0))
+	buildMars(z, folder("Mars", f), o + V(9000, 0, 0))
+	buildJupiter(z, folder("Jupiter", f), o + V(-9000, 200, 0))
+	workspace:SetAttribute("MarsCenter", o + V(9000, 0, 0))
+	workspace:SetAttribute("JupiterCenter", o + V(-9000, 200, 0))
 	-- rockets to the planets, next to the Earth rocket on the Moon
 	planetKiosk(f, o + V(-14, 2.5, 66), "Fly to Mars 🔴", "Mars Base", "mars", C(255, 150, 110))
-	planetKiosk(f, o + V(14, 2.5, 66), "Fly to Jupiter 🪐", "Orbit station", "jupiter", C(255, 200, 140))
+	planetKiosk(f, o + V(14, 2.5, 66), "Fly to Jupiter 🪐", "Cloud station", "jupiter", C(255, 200, 140))
 	shipKiosk(f, o + V(0, 0, 70))
 end
 
@@ -12321,7 +12737,7 @@ function WB.build(catalog)
 			{ "🏰 Royal Palace", V(235, 0, -150), "Huge white palace with royal guards" },
 			{ "🏛️ City Gate", V(-230, 0, -17), "Granite gate on a flower roundabout" },
 		},
-		usa = { { "🗽 Harbour & Statue view", V(0, 0, -313), "Look out over the water to the statue" } },
+		usa = { { "🗽 Harbour & Statue view", V(0, 0, -313), "Look out over the water to the statue" }, { "🏖️ Atlantic beach & lighthouse", V(626, 2, 120), "Boardwalk, sandy beach and the open Atlantic Ocean" } },
 		japan = { { "⛩️ Temple", V(0, 0, -120), "Red gates and the old temple" } },
 		france = {
 			{ "🗼 Iron Tower (ground)", V(0, 0, -150), "Walk under the giant iron tower" },
@@ -12334,6 +12750,7 @@ function WB.build(catalog)
 		india = {
 			{ "🕌 Taj Mahal (Great Gate)", V(0, 0, -8), "Walk through the red gate to the garden and the Taj" },
 			{ "📸 Taj photo spot", V(0, 0, -96), "The fountain in the middle of the garden — best view!" },
+			{ "🌊 Yamuna riverbank", V(0, 2, -338), "Behind the Taj: the river, ghats and boats" },
 		},
 		china = {
 			{ "🧱 The Great Wall", V(0, 0, -604), "Climb the stairs at the gate and walk the wall over the mountains" },

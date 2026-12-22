@@ -235,6 +235,10 @@ function Music.init(gui)
 		if zone == "usa" and typeof(arena) == "Vector3" and hrp and (hrp.Position - arena).Magnitude < 95 and #tracksFor("arena") > 0 then
 			return "arena"
 		end
+		-- floating above Jupiter's storms: eerie music ("jupiter" songs)
+		if zone == "space" and player:GetAttribute("Planet") == "jupiter" and #tracksFor("jupiter") > 0 then
+			return "jupiter"
+		end
 		local jungle = workspace:GetAttribute("AmazonCenter")
 		if zone == "brazil" and typeof(jungle) == "Vector3" and hrp and (hrp.Position - jungle).Magnitude < 800 then
 			return "amazon"

@@ -134,27 +134,99 @@ local function cull()
 		stash.Name = "HiddenPlaces"
 		stash.Parent = RS
 	end
-	local inSpace = zone == "space"
+	-- first bring back the city you just arrived in (so the Moon / planet bits below can find their parent)
 	for f in pairs(hidden) do
-		if f.Parent == stash and f.Name == zone then
-			f.Parent = f:GetAttribute("HomeParent") == "workspace" and workspace or world
+		local home = f:GetAttribute("HomeParent")
+		if f.Parent == stash and f.Name == zone and (home == "world" or home == "workspace") then
+			f.Parent = home == "workspace" and workspace or world
 			hidden[f] = nil
 		end
 	end
-	local function hide(f)
-		if f and f.Parent and f.Parent ~= stash then
-			f:SetAttribute("HomeParent", f.Parent == workspace and "workspace" or "world")
-			f.Parent = stash
-			hidden[f] = true
-		end
-	end
+	local inSpace = zone == "space"
+	local planet = inSpace and (player:GetAttribute("Planet") or "moon") or nil
+	-- everything that should be out of sight right now
+	local want = {}
 	for _, f in ipairs(world:GetChildren()) do
 		if f:IsA("Folder") and ZONE_IDS[f.Name] and f.Name ~= zone then
-			hide(f)
+			want[f] = true
 		end
 	end
 	if inSpace then
-		hide(workspace:FindFirstChild("Traffic"))
+		want[workspace:FindFirstChild("Traffic") or false] = true
+		-- the Moon, Mars and Jupiter all live in the "space" folder: only show the one you are on
+		local sp = world:FindFirstChild("space")
+		if sp then
+			local planets = sp:FindFirstChild("Planets")
+			for _, c in ipairs(sp:GetChildren()) do
+				if c ~= planets and planet ~= "moon" then
+					want[c] = true -- the Moon base, its craters and its big Earth in the sky
+				end
+			end
+			if planets then
+				for _, c in ipairs(planets:GetChildren()) do
+					if c:IsA("Folder") and (c.Name == "Mars" or c.Name == "Jupiter") then
+						if string.lower(c.Name) ~= planet then
+							want[c] = true
+						end
+					elseif planet ~= "moon" then
+						want[c] = true -- the Moon's rocket kiosks
+					end
+				end
+			end
+			-- also the stashed moon/planet bits (they sit in the stash while hidden)
+			for f in pairs(hidden) do
+				if f:GetAttribute("HomeParent") == "space" or f:GetAttribute("HomeParent") == "planets" then
+					local name = f.Name
+					if name == "Mars" or name == "Jupiter" then
+						if string.lower(name) ~= planet then
+							want[f] = true
+						end
+					elseif planet ~= "moon" then
+						want[f] = true
+					end
+				end
+			end
+		end
+		if planet ~= "moon" then
+			want[world:FindFirstChild("People") or false] = true
+		end
+	end
+	want[false] = nil
+	-- bring back what should be seen again
+	for f in pairs(hidden) do
+		if not want[f] then
+			local home = f:GetAttribute("HomeParent")
+			local parent = nil
+			if home == "workspace" then
+				parent = workspace
+			elseif home == "space" then
+				parent = world:FindFirstChild("space")
+			elseif home == "planets" then
+				local sp = world:FindFirstChild("space")
+				parent = sp and sp:FindFirstChild("Planets")
+			else
+				parent = world
+			end
+			if parent then
+				f.Parent = parent
+				hidden[f] = nil
+			end
+		end
+	end
+	for f in pairs(want) do
+		if f.Parent and f.Parent ~= stash then
+			local home = "world"
+			if f.Parent == workspace then
+				home = "workspace"
+			elseif f.Parent.Name == "space" and f.Parent.Parent == world then
+				home = "space"
+			elseif f.Parent.Name == "Planets" then
+				home = "planets"
+			end
+			f:SetAttribute("HomeParent", home)
+			f.Parent = stash
+			hidden[f] = true
+		end
 	end
 end
 
@@ -981,6 +1053,9 @@ function CL.init(screenGui, skipSeaFn)
 	seaFolder.Name = "SeaLife"
 	seaFolder.Parent = workspace
 	player:GetAttributeChangedSignal("Zone"):Connect(function()
+		task.defer(cull)
+	end)
+	player:GetAttributeChangedSignal("Planet"):Connect(function()
 		task.defer(cull)
 	end)
 	task.spawn(function()

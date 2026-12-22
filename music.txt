@@ -16,6 +16,7 @@ egypt = 109579195200347, 82512953564075                     # Ancient Egypt, Anc
 india = 112249111902364, 85734759590221, 136425859035358    # Disco Dance Hungama, Bollywood Ji Ha, Golden Horizons
 saudi = 74842283811067, 124738886434827, 81310689511635, 79632113511847, 72201909773983   # Arabian oud & Gulf rhythms (Riyadh)
 space = 86025684552513, 126674861912878                     # Space Ambient Music, Endless Dream
+jupiter = 9047153745, 1835780881                            # at Jupiter: eerie, spooky ambience (same eerie tracks as the Amazon)
 stadium = 77634552525817, 1837807484                        # Stadium Rock Anthem, Riding High (inside the stadiums)
 amazon = 9047153745, 9047153121, 1835780881, 101629788815700, 1838870599   # eerie / adventure jungle music (Amazon boat tour)
 

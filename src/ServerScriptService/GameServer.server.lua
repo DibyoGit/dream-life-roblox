@@ -765,7 +765,7 @@ local function spawnVehicle(plr, id)
 	end
 	model.Name = plr.Name .. "_Vehicle"
 	s.vehicle = model
-	notify(plr, isJet and "🛩 Your private jet is ready! Hop in. (W/S speed, A/D turn, E up, Q down — controller: R1 up, L1 down)" or "🏎 Your car is here! Hop in and drive with W A S D.", "good")
+	notify(plr, isJet and "🛩 Your private jet is ready! Hop in. W = speed up down the runway: it lifts off by itself at 140 km/h! Then E/Q up/down, A/D turn (controller: R2 go, R1 up, L1 down). Slow down low over the ground to land." or "🏎 Your car is here! Hop in and drive with W A S D.", "good")
 end
 
 ------------------------------------------------------------------
@@ -1112,7 +1112,7 @@ promptHandlers.funFlight = function(plr)
 			end
 		end)
 	end
-	notify(plr, "✈ FUN FLIGHT! W = faster, S = slower, A/D = turn, E = climb, Q = down (controller: R1 up, L1 down). Jump to get out.", "good")
+	notify(plr, "✈ FUN FLIGHT! W = speed up down the runway: it lifts off by itself at 140 km/h! Then E/Q up/down, A/D turn (controller: R2 go, R1 up, L1 down). Slow down low over the ground to land. Jump to get out.", "good")
 end
 
 -- 🤼 MEGA SLAM LIVE: sit ringside and watch the show (it plays on your own screen)
@@ -1463,6 +1463,20 @@ promptHandlers.planetTrip = function(plr, id, mode)
 	end)
 end
 
+-- 🌀 Storm Dive: a capsule ride down into Jupiter's clouds (played on the rider's own screen)
+promptHandlers.stormDive = function(plr)
+	local s = Session[plr]
+	if s.zone ~= "space" or plr:GetAttribute("Planet") ~= "jupiter" or s.traveling then
+		return
+	end
+	if s.diving and os.clock() - s.diving < 50 then
+		return
+	end
+	s.diving = os.clock()
+	ClientRE:FireClient(plr, "stormDive", {})
+	addXP(plr, 15, "Storm Dive")
+end
+
 promptHandlers.moonBuggy = function(plr)
 	local s = Session[plr]
 	local _, hum = getRoot(plr)
@@ -1565,7 +1579,7 @@ promptHandlers.hireJet = function(plr, zoneId)
 	if seat and hum.Parent and not hum.SeatPart then
 		seat:Sit(hum)
 	end
-	notify(plr, "🛩 Your hired jet! W/S speed, A/D turn, E up, Q down (controller: R1 up, L1 down). Jump to get out.", "good")
+	notify(plr, "🛩 Your hired jet! W = speed up down the runway: it lifts off by itself at 140 km/h! Then E/Q up/down, A/D turn (controller: R2 go, R1 up, L1 down). Slow down low over the ground to land. Jump to get out.", "good")
 	-- watch it: put a new jet in the spot once this one is gone
 	task.spawn(function()
 		local empty = 0

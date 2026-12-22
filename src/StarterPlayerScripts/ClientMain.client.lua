@@ -43,6 +43,7 @@ local CityLife = require(script.Parent:WaitForChild("CityLife"))
 local MapView = require(script.Parent:WaitForChild("MapView"))
 local Scenery = require(script.Parent:WaitForChild("Scenery"))
 local Wrestling = require(script.Parent:WaitForChild("Wrestling"))
+local JupiterFX = require(script.Parent:WaitForChild("JupiterFX"))
 Scenery.init()
 
 local state = { cash = 0, followers = 0, subs = 0, cars = {}, autographs = {}, channel = "", zone = "home", totalViews = 0, videos = 0 }
@@ -451,7 +452,7 @@ renderers.space = function()
 	local dests = {
 		{ "moon", "🌙 The Moon", "Moon base, buggy, craters and moon rocks", Color3.fromRGB(110, 110, 140) },
 		{ "mars", "🔴 Mars", "Red dunes, a giant volcano and Mars Base", Color3.fromRGB(190, 80, 45) },
-		{ "jupiter", "🪐 Jupiter", "Orbit station over the giant gas planet", Color3.fromRGB(200, 140, 80) },
+		{ "jupiter", "🪐 Jupiter", "Floating station above the giant storms", Color3.fromRGB(200, 140, 80) },
 		{ "earth", "🌍 Back to Earth", "Land in Sunny City", Color3.fromRGB(40, 120, 200) },
 	}
 	for _, dst in ipairs(dests) do
@@ -1277,6 +1278,13 @@ holdable(upBtn, function(v) holdUp = v end)
 holdable(downBtn, function(v) holdDown = v end)
 
 local speed = 0
+-- ✈️ jets: roll down the runway, lift off by themselves at take-off speed, bank into turns, land when low and slow
+local jet = nil -- { model, air, rest, climb }
+local jetParams = RaycastParams.new()
+jetParams.FilterType = Enum.RaycastFilterType.Exclude
+jetParams.IgnoreWater = false
+jetParams.RespectCanCollide = true
+local jetHint = new("TextLabel", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -88), Size = UDim2.fromOffset(560, 34), BackgroundColor3 = Color3.fromRGB(20, 20, 30), BackgroundTransparency = 0.25, Text = "", Font = FONT, TextSize = 18, TextColor3 = Color3.fromRGB(255, 230, 150), Visible = false, Parent = gui }, { corner(10) })
 -- speedboats: stay on the water surface, bounce off land, piers and the big ships
 local waterParams = RaycastParams.new()
 waterParams.FilterType = Enum.RaycastFilterType.Include
@@ -1411,6 +1419,8 @@ RunService.Heartbeat:Connect(function(dt)
 	if not (seat and seat:IsA("VehicleSeat") and seat:GetAttribute("MaxSpeed")) then
 		speed = 0
 		driveUI.Visible = false
+		jetHint.Visible = false
+		jet = nil
 		boatAir = nil
 		if lastBoat then
 			stopBoatEffects(lastBoat)
@@ -1430,7 +1440,14 @@ RunService.Heartbeat:Connect(function(dt)
 	local maxS = seat:GetAttribute("MaxSpeed")
 	local throttle, steer = seat.ThrottleFloat, seat.SteerFloat
 	local target = throttle >= 0 and throttle * maxS or throttle * maxS * 0.4
-	speed += (target - speed) * math.min(1, dt * (throttle == 0 and 1.2 or 0.9))
+	if flying then
+		-- a jet speeds up steadily: it needs a long run down the runway before it can fly
+		local rate = target > speed and ((jet and jet.air) and 30 or 16) or 26
+		speed += math.clamp(target - speed, -rate * dt, rate * dt)
+	else
+		speed += (target - speed) * math.min(1, dt * (throttle == 0 and 1.2 or 0.9))
+	end
+	local tilt = Vector3.zero
 	local look = root.CFrame.LookVector
 	local flat = Vector3.new(look.X, 0, look.Z)
 	flat = flat.Magnitude > 0.01 and flat.Unit or Vector3.new(0, 0, -1)
@@ -1506,12 +1523,63 @@ RunService.Heartbeat:Connect(function(dt)
 		elseif UIS:IsKeyDown(Enum.KeyCode.Q) or holdDown or padDown(Enum.KeyCode.ButtonL1) then
 			vert = -1
 		end
-		lv.VectorVelocity = flat * speed + Vector3.new(0, vert * 45, 0)
+		local model = seat.Parent
+		jetParams.FilterDescendantsInstances = { char, model }
+		local hit = workspace:Raycast(root.Position, Vector3.new(0, -800, 0), jetParams)
+		local dist = hit and (root.Position.Y - hit.Position.Y) or 999
+		if not jet or jet.model ~= model then
+			jet = { model = model, climb = 0 }
+			if dist < 25 then
+				jet.rest, jet.air = dist, false -- parked on the ground
+			else
+				jet.rest, jet.air = 4, true -- already up in the air
+				speed = math.max(speed, maxS * 0.6)
+			end
+		end
+		local alt = dist - jet.rest
+		local VR = maxS * 0.55 -- take-off speed
+		local vy = 0
+		if not jet.air then
+			vy = math.clamp(-alt * 6, -30, 30) -- wheels on the ground
+			upBtn.Visible, downBtn.Visible = false, false
+			if speed >= VR and throttle > 0 then
+				jet.air, jet.climb = true, 3
+				jetHint.Text = "🛫 LIFT OFF! You're flying!"
+			elseif speed < 5 then
+				jetHint.Text = "Hold W (or R2) to race down the runway — it lifts off by itself at " .. math.floor(VR * 1.6) .. " km/h"
+			else
+				jetHint.Text = "Faster! " .. math.floor(math.abs(speed) * 1.6) .. " / " .. math.floor(VR * 1.6) .. " km/h to take off 🛫"
+			end
+		else
+			if jet.climb > 0 then
+				jet.climb -= dt
+				vy = math.max(24, vert * 40) -- climbing away after take-off
+			elseif speed < VR * 0.7 then
+				vy = -16 -- too slow to fly: the jet sinks down
+				jetHint.Text = "⚠️ Too slow — the jet is sinking! Press W to speed up"
+			else
+				vy = vert * 40
+				jetHint.Text = "✈️ E / R1 climb · Q / L1 dive · A / D turn · slow down low over the ground to land"
+			end
+			if alt < 1.5 and vy <= 0 and jet.climb <= 0 then
+				jet.air = false
+				jetHint.Text = "🛬 Touchdown! Press S to brake"
+			end
+		end
+		jetHint.Visible = true
+		lv.VectorVelocity = flat * speed + Vector3.new(0, vy, 0)
+		-- lean the plane: nose up when climbing, wings tilted into turns
+		local pitchT = jet.air and math.rad(16) * math.clamp(vy / 40, -0.6, 0.8) or 0
+		local bankT = jet.air and steer * math.rad(28) or 0
+		local cf = root.CFrame
+		local curPitch = math.asin(math.clamp(cf.LookVector.Y, -1, 1))
+		local curBank = math.asin(math.clamp(-cf.RightVector.Y, -1, 1))
+		tilt = cf.RightVector * (pitchT - curPitch) * 3 + cf.LookVector * (bankT - curBank) * 3
 	else
 		lv.PlaneVelocity = Vector2.new(flat.X * speed, flat.Z * speed)
 	end
 	local turnFactor = math.clamp(speed / 15, -1, 1)
-	av.AngularVelocity = Vector3.new(0, -steer * (flying and 1.1 or 1.8) * turnFactor, 0)
+	av.AngularVelocity = Vector3.new(0, -steer * (flying and 1.1 or 1.8) * turnFactor, 0) + tilt
 	speedL.Text = math.floor(math.abs(speed) * 1.6) .. " km/h"
 end)
 
@@ -1579,7 +1647,9 @@ local WATER = {
 	-- reflectance kept low: very shiny water looks like polished stone, especially on lower graphics settings
 	home = { RGB(20, 120, 160), 0.6, 0.18, 9, 0.3 }, spain = { RGB(18, 110, 165), 0.6, 0.2, 9, 0.3 },
 	brazil = { RGB(22, 130, 150), 0.6, 0.2, 9, 0.3 }, dubai = { RGB(30, 150, 160), 0.65, 0.15, 8, 0.25 },
-	usa = { RGB(30, 90, 115), 0.5, 0.18, 9, 0.3 }, london = { RGB(60, 82, 74), 0.35, 0.1, 6, 0.3 },
+	usa = { RGB(22, 76, 108), 0.4, 0.32, 12, 0.3 }, -- the open Atlantic: deep navy with bigger waves
+	india = { RGB(78, 112, 100), 0.3, 0.06, 4, 0.35 }, -- the calm green-grey Yamuna mirrors the Taj
+	london = { RGB(60, 82, 74), 0.35, 0.1, 6, 0.3 },
 	egypt = { RGB(40, 105, 110), 0.45, 0.1, 6, 0.3 },
 	-- the Yellow River: thick yellow-brown mud water; Sydney harbour: deep blue
 	china = { RGB(170, 134, 66), 0.05, 0.12, 6, 0.25 }, australia = { RGB(15, 115, 165), 0.6, 0.2, 9, 0.3 },
@@ -1624,9 +1694,23 @@ local function applyZone()
 			cc.TintColor, cc.Saturation = Color3.fromRGB(255, 232, 215), 0.1
 		end
 		if clouds then clouds.Enabled = false end
+	elseif z == "space" and player:GetAttribute("Planet") == "jupiter" then
+		-- Jupiter: dim, far-away sun low on the horizon, thick amber haze over endless storm clouds;
+		-- 2.5x Earth's gravity, so you feel heavy and can't jump very high
+		workspace.Gravity = 300
+		Lighting.ClockTime = 6.15
+		Lighting.OutdoorAmbient = Color3.fromRGB(120, 88, 66)
+		Lighting.Brightness = 1.1
+		if atmo then
+			atmo.Density, atmo.Haze, atmo.Color, atmo.Decay = 0.3, 1.8, Color3.fromRGB(190, 125, 75), Color3.fromRGB(90, 45, 25)
+		end
+		if cc then
+			cc.TintColor, cc.Saturation = Color3.fromRGB(255, 226, 196), 0.12
+		end
+		if clouds then clouds.Enabled = false end
 	elseif z == "space" then
-		-- the Moon and the Jupiter Orbit Station: black sky full of stars
-		workspace.Gravity = player:GetAttribute("Planet") == "jupiter" and 60 or 35
+		-- the Moon: black sky full of stars
+		workspace.Gravity = 35
 		Lighting.ClockTime = 0
 		Lighting.OutdoorAmbient = Color3.fromRGB(150, 150, 160)
 		Lighting.Brightness = 3
@@ -2584,6 +2668,9 @@ ToClient.OnClientEvent:Connect(function(kind, a, b, c)
 	elseif kind == "wrestleShow" then
 		closePhone()
 		task.spawn(Wrestling.play, a)
+	elseif kind == "stormDive" then
+		closePhone()
+		task.spawn(JupiterFX.dive)
 	elseif kind == "pilotJob" then
 		pilotJob(a)
 	elseif kind == "trainJob" then
@@ -2678,6 +2765,7 @@ WaterSports.init(gui, Action)
 Camels.init(gui, Action)
 DubaiGames.init(gui, Action)
 CityLife.init(gui, inAmazon)
+JupiterFX.init(gui)
 MapView.init(gui, Action, function()
 	return catalog
 end)
