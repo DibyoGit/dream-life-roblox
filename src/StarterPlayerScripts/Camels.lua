@@ -33,13 +33,30 @@ local function motorsOf(m)
 	return mo
 end
 
+-- ⚡ the ridden camels are remembered (not searched for every frame)
+local ridden = {}
+for _, m in ipairs(CollectionService:GetTagged("RidingCamel")) do
+	ridden[m] = true
+end
+CollectionService:GetInstanceAddedSignal("RidingCamel"):Connect(function(m)
+	ridden[m] = true
+end)
+local LEGS = { { "FL", 0 }, { "HL", 0 }, { "FR", math.pi }, { "HR", math.pi } }
 RunService.Stepped:Connect(function(_, dt)
-	if dt <= 0 then
+	if dt <= 0 or next(ridden) == nil then
 		return
 	end
-	for _, m in ipairs(CollectionService:GetTagged("RidingCamel")) do
+	local cam = workspace.CurrentCamera
+	local camPos = cam and cam.CFrame.Position
+	for m in pairs(ridden) do
 		local root = m.PrimaryPart
-		if root and m:IsDescendantOf(workspace) then
+		if root and m:IsDescendantOf(workspace) and camPos and (root.Position - camPos).Magnitude > 400 then
+			-- too far away to see the legs: just keep track of where it is
+			local g = gait[m]
+			if g then
+				g.last = root.Position
+			end
+		elseif root and m:IsDescendantOf(workspace) then
 			local g = gait[m]
 			if not g then
 				g = { last = root.Position, speed = 0, phase = 0, idle = math.random() * 10, mo = motorsOf(m) }
@@ -57,7 +74,7 @@ RunService.Stepped:Connect(function(_, dt)
 			local amp = math.clamp(spd / WALK, 0, 1.4) * 0.42
 			local mo = g.mo
 			-- pacing gait: left legs together, right legs together, half a step apart
-			for _, leg in ipairs({ { "FL", 0 }, { "HL", 0 }, { "FR", math.pi }, { "HR", math.pi } }) do
+			for _, leg in ipairs(LEGS) do
 				local ph = g.phase + leg[2]
 				local up, low = mo[leg[1] .. "up"], mo[leg[1] .. "low"]
 				if up then
@@ -81,6 +98,7 @@ RunService.Stepped:Connect(function(_, dt)
 end)
 CollectionService:GetInstanceRemovedSignal("RidingCamel"):Connect(function(m)
 	gait[m] = nil
+	ridden[m] = nil
 end)
 
 ------------------------------------------------------------------

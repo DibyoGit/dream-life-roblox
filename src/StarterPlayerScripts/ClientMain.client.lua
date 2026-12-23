@@ -2062,10 +2062,23 @@ placesBtn.Activated:Connect(function()
 end)
 local timeBtn, timeCap = sideButton(222, "☀️", "Day (T)")
 local TIME_MODES = { day = { "☀️", "Day (T)", "night" }, night = { "🌙", "Night (T)", "cycle" }, cycle = { "🔄", "Day+Night (T)", "day" } }
+-- 🎮 on a controller the captions show the D-pad arrows instead of keyboard keys
+local function usingPad()
+	return UIS:GetLastInputType().Name:find("Gamepad") ~= nil
+end
+local function refreshSideCaps()
+	local pad = usingPad()
+	local cap = TIME_MODES[timeMode] and TIME_MODES[timeMode][2] or "Day (T)"
+	timeCap.Text = pad and cap:gsub("%(T%)", "(▶)") or cap
+	placesBtn:FindFirstChildOfClass("TextLabel").Text = pad and "Places (◀)" or "Places (P)"
+end
+UIS.LastInputTypeChanged:Connect(refreshSideCaps)
+task.defer(refreshSideCaps)
 local function setTimeMode(mode)
 	timeMode = mode
 	timeBtn.Text = TIME_MODES[mode][1]
 	timeCap.Text = TIME_MODES[mode][2]
+	refreshSideCaps()
 	if mode == "cycle" then
 		cycleClock = Lighting.ClockTime
 	end
@@ -2079,9 +2092,17 @@ UIS.InputBegan:Connect(function(input, gp)
 	if gp then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.T then
+	local k = input.KeyCode
+	-- D-pad ◀ / ▶ only while you walk about freely (not in a car, a tour, a mini-game or a menu)
+	if k == Enum.KeyCode.DPadLeft or k == Enum.KeyCode.DPadRight then
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if not hum or hum.SeatPart or hum.Sit or hum.WalkSpeed <= 0 or phone.Visible or GuiService.SelectedObject then
+			return
+		end
+	end
+	if k == Enum.KeyCode.T or k == Enum.KeyCode.DPadRight then
 		setTimeMode(TIME_MODES[timeMode][3])
-	elseif input.KeyCode == Enum.KeyCode.P then
+	elseif k == Enum.KeyCode.P or k == Enum.KeyCode.DPadLeft then
 		if phone.Visible and currentApp == "taxi" then
 			closePhone()
 		else
@@ -2089,10 +2110,16 @@ UIS.InputBegan:Connect(function(input, gp)
 		end
 	end
 end)
+-- ⚡ the day/night clock moves slowly, so the sky is only updated 4 times a second (not every frame)
+local clockAcc = 0
 RunService.Heartbeat:Connect(function(dt)
 	if timeMode == "cycle" and player:GetAttribute("Zone") ~= "space" and not currentSky.always and not AmazonTour.lightingBusy() and not WaterSports.lightingBusy() then
 		cycleClock = (cycleClock + dt * 24 / 720) % 24
-		Lighting.ClockTime = cycleClock
+		clockAcc += dt
+		if clockAcc >= 0.25 then
+			clockAcc = 0
+			Lighting.ClockTime = cycleClock
+		end
 	end
 end)
 
@@ -2292,37 +2319,16 @@ task.spawn(function()
 			refreshFilter()
 		end
 	end)
-	RunService.Heartbeat:Connect(function(dt)
-		dt = math.min(dt, 0.1)
-		local zone = player:GetAttribute("Zone")
-		local t = os.clock()
-		-- things traffic must not drive through: every player + every player vehicle
-		local obstacles = {}
-		for _, plr in ipairs(Players:GetPlayers()) do
-			local ch = plr.Character
-			local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-			if hrp then
-				table.insert(obstacles, hrp.Position)
-			end
-		end
-		for _, m in ipairs(workspace:GetChildren()) do
-			if m:IsA("Model") and m.PrimaryPart and string.sub(m.Name, -8) == "_Vehicle" then
-				local cf, size = m:GetBoundingBox()
-				table.insert(obstacles, cf.Position)
-				-- also the front and back of long vehicles
-				local look = m.PrimaryPart.CFrame.LookVector
-				local half = math.min(size.Z, 30) / 2
-				table.insert(obstacles, cf.Position + look * half)
-				table.insert(obstacles, cf.Position - look * half)
-			end
-		end
-		for _, q in ipairs(CityLife.obstacles()) do
-			table.insert(obstacles, q)
-		end
-		-- group cars by lane so they keep their distance
-		local lanes = {}
-		local cars = {}
-		local stCar = {}
+	-- ⚡ the list of cars in your city (and their lanes) is worked out once, not every frame
+	local cars, lanes, carsZone, carsDirty, carsAt = {}, {}, nil, true, 0
+	trafficFolder.ChildAdded:Connect(function()
+		carsDirty = true
+	end)
+	trafficFolder.ChildRemoved:Connect(function()
+		carsDirty = true
+	end)
+	local function rebuildCars(zone, t)
+		cars, lanes, carsZone, carsDirty, carsAt = {}, {}, zone, false, t
 		for _, car in ipairs(trafficFolder:GetChildren()) do
 			if car:GetAttribute("Zone") == zone and car.PrimaryPart then
 				local a, b = car:GetAttribute("A"), car:GetAttribute("B")
@@ -2340,9 +2346,55 @@ task.spawn(function()
 					lanes[key] = lanes[key] or {}
 					table.insert(lanes[key], st)
 					table.insert(cars, { car, st, lanes[key] })
-					stCar[st] = car
 				end
 			end
+		end
+	end
+	-- player vehicles (only looked for a couple of times a second)
+	local vehicles, vehiclesAt = {}, -1
+	RunService.Heartbeat:Connect(function(dt)
+		dt = math.min(dt, 0.1)
+		local zone = player:GetAttribute("Zone")
+		local t = os.clock()
+		if carsDirty or zone ~= carsZone or t - carsAt > 6 then
+			rebuildCars(zone, t)
+		end
+		if #cars == 0 then
+			return
+		end
+		if t - vehiclesAt > 0.5 then
+			vehiclesAt = t
+			vehicles = {}
+			for _, m in ipairs(workspace:GetChildren()) do
+				if m:IsA("Model") and string.sub(m.Name, -8) == "_Vehicle" then
+					table.insert(vehicles, m)
+				end
+			end
+		end
+		local cam = workspace.CurrentCamera
+		local camPos = cam and cam.CFrame.Position or Vector3.zero
+		-- things traffic must not drive through: every player + every player vehicle
+		local obstacles = {}
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local ch = plr.Character
+			local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				table.insert(obstacles, hrp.Position)
+			end
+		end
+		for _, m in ipairs(vehicles) do
+			if m.Parent and m.PrimaryPart then
+				local cf, size = m:GetBoundingBox()
+				table.insert(obstacles, cf.Position)
+				-- also the front and back of long vehicles
+				local look = m.PrimaryPart.CFrame.LookVector
+				local half = math.min(size.Z, 30) / 2
+				table.insert(obstacles, cf.Position + look * half)
+				table.insert(obstacles, cf.Position - look * half)
+			end
+		end
+		for _, q in ipairs(CityLife.obstacles()) do
+			table.insert(obstacles, q)
 		end
 		-- 💥 crashes only happen when YOU drive into a car: then it smokes and burns, and the fire truck and police come
 		crashCheckT -= dt
@@ -2486,8 +2538,17 @@ task.spawn(function()
 				st.v = 0
 			end
 			st.s = (st.s + st.v * dt) % st.len
-			-- put the wheels exactly on whatever is under the car (road or ground)
 			local p = st.a + st.dir * st.s
+			-- ⚡ far-away cars are tiny: move them a few times a second instead of every frame
+			local far = (p - camPos).Magnitude
+			if far > 420 then
+				st.drawT = (st.drawT or 0) - dt
+				if st.drawT > 0 and st.groundY then
+					continue
+				end
+				st.drawT = far > 900 and 0.3 or 0.1
+			end
+			-- put the wheels exactly on whatever is under the car (road or ground)
 			st.groundT = (st.groundT or 0) - dt
 			if st.groundT <= 0 or not st.groundY then
 				st.groundT = 0.3

@@ -10149,6 +10149,10 @@ local MATCHES = {}
 local CROWD_PLAIN = { C(240, 240, 240), C(35, 35, 40), C(70, 75, 90), C(130, 135, 145), C(60, 80, 120), C(200, 200, 205) }
 local function stadium(z, c, opts)
 	local f = folder(opts.name, z.folder)
+	-- remember the pitch: once the city's pavement is laid, real grass terrain goes under it
+	-- (seen from far away, e.g. a cable car, the thin pitch parts let grey pavement show through)
+	WB.pitchFills = WB.pitchFills or {}
+	table.insert(WB.pitchFills, c)
 	local PW, PL = 90, 140
 	local white = Color3.new(1, 1, 1)
 	local mf = folder("Match", f)
@@ -40400,6 +40404,12 @@ function WB.build(catalog)
 		end
 		task.wait()
 	end
+	-- grass terrain under every football pitch (the city grid paved these plots grey)
+	for _, pc in ipairs(WB.pitchFills or {}) do
+		pcall(function()
+			Terrain:FillBlock(CFrame.new(pc + V(0, -4, 0)), V(124, 8, 196), M.Grass)
+		end)
+	end
 	-- international schools, placed on open ground once every city is built
 	for _, z in ipairs(WB.ZONE_LIST) do
 		local st = SCHOOLS[z.id]
@@ -43241,13 +43251,19 @@ function BFX.init(g, action)
 	end)
 	-- 🇪🇸 flags waving in the breeze (only the ones near you)
 	local flagRest = setmetatable({}, { __mode = "k" })
+	-- ⚡ the flag list is looked up every 2 seconds, not every frame
+	local flags, flagsAt = {}, -10
 	RunService.Heartbeat:Connect(function()
 		local cam = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position
 		if not cam then
 			return
 		end
 		local t = os.clock()
-		for _, m in ipairs(CollectionService:GetTagged("WaveFlag")) do
+		if t - flagsAt > 2 then
+			flagsAt = t
+			flags = CollectionService:GetTagged("WaveFlag")
+		end
+		for _, m in ipairs(flags) do
 			local c = m:GetAttribute("Center")
 			if typeof(c) == "Vector3" and (cam - c).Magnitude < 450 then
 				local rec = flagRest[m]
@@ -43272,12 +43288,18 @@ function BFX.init(g, action)
 		end
 	end)
 	task.spawn(function()
-		local was = nil
+		-- ⚡ only switch the lights when day turns to night (or new lamps appear), not all the time
+		local was, fresh = nil, false
+		for _, tag in ipairs({ "BcnNight", "NightGlow" }) do
+			CollectionService:GetInstanceAddedSignal(tag):Connect(function()
+				fresh = true
+			end)
+		end
 		while true do
 			local ct = Lighting.ClockTime
 			local night = ct < 6.6 or ct > 17.8
-			if night ~= was or math.random() < 0.2 then
-				was = night
+			if night ~= was or fresh then
+				was, fresh = night, false
 				for _, l in ipairs(CollectionService:GetTagged("BcnNight")) do
 					l.Enabled = night
 				end
@@ -44159,13 +44181,30 @@ local function motorsOf(m)
 	return mo
 end
 
+-- ⚡ the ridden camels are remembered (not searched for every frame)
+local ridden = {}
+for _, m in ipairs(CollectionService:GetTagged("RidingCamel")) do
+	ridden[m] = true
+end
+CollectionService:GetInstanceAddedSignal("RidingCamel"):Connect(function(m)
+	ridden[m] = true
+end)
+local LEGS = { { "FL", 0 }, { "HL", 0 }, { "FR", math.pi }, { "HR", math.pi } }
 RunService.Stepped:Connect(function(_, dt)
-	if dt <= 0 then
+	if dt <= 0 or next(ridden) == nil then
 		return
 	end
-	for _, m in ipairs(CollectionService:GetTagged("RidingCamel")) do
+	local cam = workspace.CurrentCamera
+	local camPos = cam and cam.CFrame.Position
+	for m in pairs(ridden) do
 		local root = m.PrimaryPart
-		if root and m:IsDescendantOf(workspace) then
+		if root and m:IsDescendantOf(workspace) and camPos and (root.Position - camPos).Magnitude > 400 then
+			-- too far away to see the legs: just keep track of where it is
+			local g = gait[m]
+			if g then
+				g.last = root.Position
+			end
+		elseif root and m:IsDescendantOf(workspace) then
 			local g = gait[m]
 			if not g then
 				g = { last = root.Position, speed = 0, phase = 0, idle = math.random() * 10, mo = motorsOf(m) }
@@ -44183,7 +44222,7 @@ RunService.Stepped:Connect(function(_, dt)
 			local amp = math.clamp(spd / WALK, 0, 1.4) * 0.42
 			local mo = g.mo
 			-- pacing gait: left legs together, right legs together, half a step apart
-			for _, leg in ipairs({ { "FL", 0 }, { "HL", 0 }, { "FR", math.pi }, { "HR", math.pi } }) do
+			for _, leg in ipairs(LEGS) do
 				local ph = g.phase + leg[2]
 				local up, low = mo[leg[1] .. "up"], mo[leg[1] .. "low"]
 				if up then
@@ -44207,6 +44246,7 @@ RunService.Stepped:Connect(function(_, dt)
 end)
 CollectionService:GetInstanceRemovedSignal("RidingCamel"):Connect(function(m)
 	gait[m] = nil
+	ridden[m] = nil
 end)
 
 ------------------------------------------------------------------
@@ -47623,10 +47663,23 @@ placesBtn.Activated:Connect(function()
 end)
 local timeBtn, timeCap = sideButton(222, "☀️", "Day (T)")
 local TIME_MODES = { day = { "☀️", "Day (T)", "night" }, night = { "🌙", "Night (T)", "cycle" }, cycle = { "🔄", "Day+Night (T)", "day" } }
+-- 🎮 on a controller the captions show the D-pad arrows instead of keyboard keys
+local function usingPad()
+	return UIS:GetLastInputType().Name:find("Gamepad") ~= nil
+end
+local function refreshSideCaps()
+	local pad = usingPad()
+	local cap = TIME_MODES[timeMode] and TIME_MODES[timeMode][2] or "Day (T)"
+	timeCap.Text = pad and cap:gsub("%(T%)", "(▶)") or cap
+	placesBtn:FindFirstChildOfClass("TextLabel").Text = pad and "Places (◀)" or "Places (P)"
+end
+UIS.LastInputTypeChanged:Connect(refreshSideCaps)
+task.defer(refreshSideCaps)
 local function setTimeMode(mode)
 	timeMode = mode
 	timeBtn.Text = TIME_MODES[mode][1]
 	timeCap.Text = TIME_MODES[mode][2]
+	refreshSideCaps()
 	if mode == "cycle" then
 		cycleClock = Lighting.ClockTime
 	end
@@ -47640,9 +47693,17 @@ UIS.InputBegan:Connect(function(input, gp)
 	if gp then
 		return
 	end
-	if input.KeyCode == Enum.KeyCode.T then
+	local k = input.KeyCode
+	-- D-pad ◀ / ▶ only while you walk about freely (not in a car, a tour, a mini-game or a menu)
+	if k == Enum.KeyCode.DPadLeft or k == Enum.KeyCode.DPadRight then
+		local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if not hum or hum.SeatPart or hum.Sit or hum.WalkSpeed <= 0 or phone.Visible or GuiService.SelectedObject then
+			return
+		end
+	end
+	if k == Enum.KeyCode.T or k == Enum.KeyCode.DPadRight then
 		setTimeMode(TIME_MODES[timeMode][3])
-	elseif input.KeyCode == Enum.KeyCode.P then
+	elseif k == Enum.KeyCode.P or k == Enum.KeyCode.DPadLeft then
 		if phone.Visible and currentApp == "taxi" then
 			closePhone()
 		else
@@ -47650,10 +47711,16 @@ UIS.InputBegan:Connect(function(input, gp)
 		end
 	end
 end)
+-- ⚡ the day/night clock moves slowly, so the sky is only updated 4 times a second (not every frame)
+local clockAcc = 0
 RunService.Heartbeat:Connect(function(dt)
 	if timeMode == "cycle" and player:GetAttribute("Zone") ~= "space" and not currentSky.always and not AmazonTour.lightingBusy() and not WaterSports.lightingBusy() then
 		cycleClock = (cycleClock + dt * 24 / 720) % 24
-		Lighting.ClockTime = cycleClock
+		clockAcc += dt
+		if clockAcc >= 0.25 then
+			clockAcc = 0
+			Lighting.ClockTime = cycleClock
+		end
 	end
 end)
 
@@ -47853,37 +47920,16 @@ task.spawn(function()
 			refreshFilter()
 		end
 	end)
-	RunService.Heartbeat:Connect(function(dt)
-		dt = math.min(dt, 0.1)
-		local zone = player:GetAttribute("Zone")
-		local t = os.clock()
-		-- things traffic must not drive through: every player + every player vehicle
-		local obstacles = {}
-		for _, plr in ipairs(Players:GetPlayers()) do
-			local ch = plr.Character
-			local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
-			if hrp then
-				table.insert(obstacles, hrp.Position)
-			end
-		end
-		for _, m in ipairs(workspace:GetChildren()) do
-			if m:IsA("Model") and m.PrimaryPart and string.sub(m.Name, -8) == "_Vehicle" then
-				local cf, size = m:GetBoundingBox()
-				table.insert(obstacles, cf.Position)
-				-- also the front and back of long vehicles
-				local look = m.PrimaryPart.CFrame.LookVector
-				local half = math.min(size.Z, 30) / 2
-				table.insert(obstacles, cf.Position + look * half)
-				table.insert(obstacles, cf.Position - look * half)
-			end
-		end
-		for _, q in ipairs(CityLife.obstacles()) do
-			table.insert(obstacles, q)
-		end
-		-- group cars by lane so they keep their distance
-		local lanes = {}
-		local cars = {}
-		local stCar = {}
+	-- ⚡ the list of cars in your city (and their lanes) is worked out once, not every frame
+	local cars, lanes, carsZone, carsDirty, carsAt = {}, {}, nil, true, 0
+	trafficFolder.ChildAdded:Connect(function()
+		carsDirty = true
+	end)
+	trafficFolder.ChildRemoved:Connect(function()
+		carsDirty = true
+	end)
+	local function rebuildCars(zone, t)
+		cars, lanes, carsZone, carsDirty, carsAt = {}, {}, zone, false, t
 		for _, car in ipairs(trafficFolder:GetChildren()) do
 			if car:GetAttribute("Zone") == zone and car.PrimaryPart then
 				local a, b = car:GetAttribute("A"), car:GetAttribute("B")
@@ -47901,9 +47947,55 @@ task.spawn(function()
 					lanes[key] = lanes[key] or {}
 					table.insert(lanes[key], st)
 					table.insert(cars, { car, st, lanes[key] })
-					stCar[st] = car
 				end
 			end
+		end
+	end
+	-- player vehicles (only looked for a couple of times a second)
+	local vehicles, vehiclesAt = {}, -1
+	RunService.Heartbeat:Connect(function(dt)
+		dt = math.min(dt, 0.1)
+		local zone = player:GetAttribute("Zone")
+		local t = os.clock()
+		if carsDirty or zone ~= carsZone or t - carsAt > 6 then
+			rebuildCars(zone, t)
+		end
+		if #cars == 0 then
+			return
+		end
+		if t - vehiclesAt > 0.5 then
+			vehiclesAt = t
+			vehicles = {}
+			for _, m in ipairs(workspace:GetChildren()) do
+				if m:IsA("Model") and string.sub(m.Name, -8) == "_Vehicle" then
+					table.insert(vehicles, m)
+				end
+			end
+		end
+		local cam = workspace.CurrentCamera
+		local camPos = cam and cam.CFrame.Position or Vector3.zero
+		-- things traffic must not drive through: every player + every player vehicle
+		local obstacles = {}
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local ch = plr.Character
+			local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+			if hrp then
+				table.insert(obstacles, hrp.Position)
+			end
+		end
+		for _, m in ipairs(vehicles) do
+			if m.Parent and m.PrimaryPart then
+				local cf, size = m:GetBoundingBox()
+				table.insert(obstacles, cf.Position)
+				-- also the front and back of long vehicles
+				local look = m.PrimaryPart.CFrame.LookVector
+				local half = math.min(size.Z, 30) / 2
+				table.insert(obstacles, cf.Position + look * half)
+				table.insert(obstacles, cf.Position - look * half)
+			end
+		end
+		for _, q in ipairs(CityLife.obstacles()) do
+			table.insert(obstacles, q)
 		end
 		-- 💥 crashes only happen when YOU drive into a car: then it smokes and burns, and the fire truck and police come
 		crashCheckT -= dt
@@ -48047,8 +48139,17 @@ task.spawn(function()
 				st.v = 0
 			end
 			st.s = (st.s + st.v * dt) % st.len
-			-- put the wheels exactly on whatever is under the car (road or ground)
 			local p = st.a + st.dir * st.s
+			-- ⚡ far-away cars are tiny: move them a few times a second instead of every frame
+			local far = (p - camPos).Magnitude
+			if far > 420 then
+				st.drawT = (st.drawT or 0) - dt
+				if st.drawT > 0 and st.groundY then
+					continue
+				end
+				st.drawT = far > 900 and 0.3 or 0.1
+			end
+			-- put the wheels exactly on whatever is under the car (road or ground)
 			st.groundT = (st.groundT or 0) - dt
 			if st.groundT <= 0 or not st.groundY then
 				st.groundT = 0.3
@@ -52900,6 +53001,7 @@ function MV.init(screenGui, actionRemote, catalogGetter)
 		end
 	end)
 	local camT = 0
+	local lastMiniPos = nil
 	RunService.RenderStepped:Connect(function(dt)
 		local r = myRoot()
 		if not r then
@@ -52946,6 +53048,7 @@ function MV.init(screenGui, actionRemote, catalogGetter)
 			end
 			cam.FieldOfView = FOV
 			cam.CFrame = camCF(focus, yaw, pitch, dist)
+			lastMiniPos = nil
 			-- you
 			local px = project(r.Position, bigHolder)
 			bigArrow.Visible = px ~= nil
@@ -52968,9 +53071,14 @@ function MV.init(screenGui, actionRemote, catalogGetter)
 			if camT <= 0 then
 				camT = 1 / 15
 				-- minimap: straight down, north up, centred on you
-				local h = MINI_RADIUS / math.tan(math.rad(FOV / 2))
-				cam.FieldOfView = FOV
-				cam.CFrame = camCF(V(r.Position.X, r.Position.Y, r.Position.Z), 0, math.rad(89.9), h)
+				-- ⚡ the little map picture is only re-drawn when you have actually moved (standing still costs nothing)
+				local rp = r.Position
+				if not lastMiniPos or (rp - lastMiniPos).Magnitude > 1.5 or cam.FieldOfView ~= FOV then
+					lastMiniPos = rp
+					local h = MINI_RADIUS / math.tan(math.rad(FOV / 2))
+					cam.FieldOfView = FOV
+					cam.CFrame = camCF(V(rp.X, rp.Y, rp.Z), 0, math.rad(89.9), h)
+				end
 				dots("mini", miniFrame, false)
 			end
 			miniArrow.Rotation = -math.deg(hdg)
@@ -55350,22 +55458,37 @@ end
 function SFX.init(g)
 	gui = g
 	-- the swimmers: remember each one's height once, then glide round its circle
-	local baseY = setmetatable({}, { __mode = "k" })
+	-- ⚡ each swimmer's circle is read once; the list is refreshed every 2 seconds and far-away ones wait
+	local info = setmetatable({}, { __mode = "k" })
+	local swimmers, swimAt = {}, -10
 	RunService.Heartbeat:Connect(function()
 		local zn = player:GetAttribute("Zone")
 		if zn ~= "korea" and zn ~= "japan" and zn ~= "australia" and zn ~= "delhi" then
 			return
 		end
 		local t = os.clock()
-		for _, obj in ipairs(CollectionService:GetTagged("SeoulSwim")) do
-			local center, r = obj:GetAttribute("Center"), obj:GetAttribute("R")
-			if typeof(center) == "Vector3" and type(r) == "number" and obj:IsDescendantOf(workspace) then
-				if baseY[obj] == nil then
-					baseY[obj] = obj:GetPivot().Position.Y
+		if t - swimAt > 2 then
+			swimAt = t
+			swimmers = CollectionService:GetTagged("SeoulSwim")
+		end
+		local cam = workspace.CurrentCamera
+		local camPos = cam and cam.CFrame.Position or V(0, 0, 0)
+		for _, obj in ipairs(swimmers) do
+			local rec = info[obj]
+			if rec == nil and obj:IsDescendantOf(workspace) then
+				local center, r = obj:GetAttribute("Center"), obj:GetAttribute("R")
+				rec = false
+				if typeof(center) == "Vector3" and type(r) == "number" then
+					rec = { c = center, r = r, sp = obj:GetAttribute("Speed") or 0.2, ph = obj:GetAttribute("Phase") or 0, y = obj:GetPivot().Position.Y }
 				end
-				local sp = obj:GetAttribute("Speed") or 0.2
-				local a = (obj:GetAttribute("Phase") or 0) + t * sp
-				local p = V(center.X + math.cos(a) * r, baseY[obj] + math.sin(t * 1.3 + a) * 0.05, center.Z + math.sin(a) * r)
+				info[obj] = rec
+			end
+			local d = rec and (V(rec.c.X, rec.y, rec.c.Z) - camPos).Magnitude
+			if rec and obj.Parent and (d < 500 or (d < 1200 and (t - (rec.at or 0)) > 0.25)) then
+				rec.at = t
+				local center, r, sp = rec.c, rec.r, rec.sp
+				local a = rec.ph + t * sp
+				local p = V(center.X + math.cos(a) * r, rec.y + math.sin(t * 1.3 + a) * 0.05, center.Z + math.sin(a) * r)
 				-- face along the circle (the direction we are swimming)
 				local dir = V(-math.sin(a), 0, math.cos(a)) * (sp >= 0 and 1 or -1)
 				local wig = math.sin(t * 4 + a * 3) * 0.12

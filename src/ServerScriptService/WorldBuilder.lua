@@ -4756,6 +4756,10 @@ local MATCHES = {}
 local CROWD_PLAIN = { C(240, 240, 240), C(35, 35, 40), C(70, 75, 90), C(130, 135, 145), C(60, 80, 120), C(200, 200, 205) }
 local function stadium(z, c, opts)
 	local f = folder(opts.name, z.folder)
+	-- remember the pitch: once the city's pavement is laid, real grass terrain goes under it
+	-- (seen from far away, e.g. a cable car, the thin pitch parts let grey pavement show through)
+	WB.pitchFills = WB.pitchFills or {}
+	table.insert(WB.pitchFills, c)
 	local PW, PL = 90, 140
 	local white = Color3.new(1, 1, 1)
 	local mf = folder("Match", f)
@@ -35006,6 +35010,12 @@ function WB.build(catalog)
 			print("[WorldBuilder] built " .. z.name)
 		end
 		task.wait()
+	end
+	-- grass terrain under every football pitch (the city grid paved these plots grey)
+	for _, pc in ipairs(WB.pitchFills or {}) do
+		pcall(function()
+			Terrain:FillBlock(CFrame.new(pc + V(0, -4, 0)), V(124, 8, 196), M.Grass)
+		end)
 	end
 	-- international schools, placed on open ground once every city is built
 	for _, z in ipairs(WB.ZONE_LIST) do

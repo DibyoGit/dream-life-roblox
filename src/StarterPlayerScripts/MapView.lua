@@ -629,6 +629,7 @@ function MV.init(screenGui, actionRemote, catalogGetter)
 		end
 	end)
 	local camT = 0
+	local lastMiniPos = nil
 	RunService.RenderStepped:Connect(function(dt)
 		local r = myRoot()
 		if not r then
@@ -675,6 +676,7 @@ function MV.init(screenGui, actionRemote, catalogGetter)
 			end
 			cam.FieldOfView = FOV
 			cam.CFrame = camCF(focus, yaw, pitch, dist)
+			lastMiniPos = nil
 			-- you
 			local px = project(r.Position, bigHolder)
 			bigArrow.Visible = px ~= nil
@@ -697,9 +699,14 @@ function MV.init(screenGui, actionRemote, catalogGetter)
 			if camT <= 0 then
 				camT = 1 / 15
 				-- minimap: straight down, north up, centred on you
-				local h = MINI_RADIUS / math.tan(math.rad(FOV / 2))
-				cam.FieldOfView = FOV
-				cam.CFrame = camCF(V(r.Position.X, r.Position.Y, r.Position.Z), 0, math.rad(89.9), h)
+				-- ⚡ the little map picture is only re-drawn when you have actually moved (standing still costs nothing)
+				local rp = r.Position
+				if not lastMiniPos or (rp - lastMiniPos).Magnitude > 1.5 or cam.FieldOfView ~= FOV then
+					lastMiniPos = rp
+					local h = MINI_RADIUS / math.tan(math.rad(FOV / 2))
+					cam.FieldOfView = FOV
+					cam.CFrame = camCF(V(rp.X, rp.Y, rp.Z), 0, math.rad(89.9), h)
+				end
 				dots("mini", miniFrame, false)
 			end
 			miniArrow.Rotation = -math.deg(hdg)

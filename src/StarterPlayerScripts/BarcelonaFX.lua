@@ -726,13 +726,19 @@ function BFX.init(g, action)
 	end)
 	-- 🇪🇸 flags waving in the breeze (only the ones near you)
 	local flagRest = setmetatable({}, { __mode = "k" })
+	-- ⚡ the flag list is looked up every 2 seconds, not every frame
+	local flags, flagsAt = {}, -10
 	RunService.Heartbeat:Connect(function()
 		local cam = workspace.CurrentCamera and workspace.CurrentCamera.CFrame.Position
 		if not cam then
 			return
 		end
 		local t = os.clock()
-		for _, m in ipairs(CollectionService:GetTagged("WaveFlag")) do
+		if t - flagsAt > 2 then
+			flagsAt = t
+			flags = CollectionService:GetTagged("WaveFlag")
+		end
+		for _, m in ipairs(flags) do
 			local c = m:GetAttribute("Center")
 			if typeof(c) == "Vector3" and (cam - c).Magnitude < 450 then
 				local rec = flagRest[m]
@@ -757,12 +763,18 @@ function BFX.init(g, action)
 		end
 	end)
 	task.spawn(function()
-		local was = nil
+		-- ⚡ only switch the lights when day turns to night (or new lamps appear), not all the time
+		local was, fresh = nil, false
+		for _, tag in ipairs({ "BcnNight", "NightGlow" }) do
+			CollectionService:GetInstanceAddedSignal(tag):Connect(function()
+				fresh = true
+			end)
+		end
 		while true do
 			local ct = Lighting.ClockTime
 			local night = ct < 6.6 or ct > 17.8
-			if night ~= was or math.random() < 0.2 then
-				was = night
+			if night ~= was or fresh then
+				was, fresh = night, false
 				for _, l in ipairs(CollectionService:GetTagged("BcnNight")) do
 					l.Enabled = night
 				end

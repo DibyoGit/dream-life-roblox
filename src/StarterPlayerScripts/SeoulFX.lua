@@ -42,22 +42,37 @@ end
 function SFX.init(g)
 	gui = g
 	-- the swimmers: remember each one's height once, then glide round its circle
-	local baseY = setmetatable({}, { __mode = "k" })
+	-- ⚡ each swimmer's circle is read once; the list is refreshed every 2 seconds and far-away ones wait
+	local info = setmetatable({}, { __mode = "k" })
+	local swimmers, swimAt = {}, -10
 	RunService.Heartbeat:Connect(function()
 		local zn = player:GetAttribute("Zone")
 		if zn ~= "korea" and zn ~= "japan" and zn ~= "australia" and zn ~= "delhi" then
 			return
 		end
 		local t = os.clock()
-		for _, obj in ipairs(CollectionService:GetTagged("SeoulSwim")) do
-			local center, r = obj:GetAttribute("Center"), obj:GetAttribute("R")
-			if typeof(center) == "Vector3" and type(r) == "number" and obj:IsDescendantOf(workspace) then
-				if baseY[obj] == nil then
-					baseY[obj] = obj:GetPivot().Position.Y
+		if t - swimAt > 2 then
+			swimAt = t
+			swimmers = CollectionService:GetTagged("SeoulSwim")
+		end
+		local cam = workspace.CurrentCamera
+		local camPos = cam and cam.CFrame.Position or V(0, 0, 0)
+		for _, obj in ipairs(swimmers) do
+			local rec = info[obj]
+			if rec == nil and obj:IsDescendantOf(workspace) then
+				local center, r = obj:GetAttribute("Center"), obj:GetAttribute("R")
+				rec = false
+				if typeof(center) == "Vector3" and type(r) == "number" then
+					rec = { c = center, r = r, sp = obj:GetAttribute("Speed") or 0.2, ph = obj:GetAttribute("Phase") or 0, y = obj:GetPivot().Position.Y }
 				end
-				local sp = obj:GetAttribute("Speed") or 0.2
-				local a = (obj:GetAttribute("Phase") or 0) + t * sp
-				local p = V(center.X + math.cos(a) * r, baseY[obj] + math.sin(t * 1.3 + a) * 0.05, center.Z + math.sin(a) * r)
+				info[obj] = rec
+			end
+			local d = rec and (V(rec.c.X, rec.y, rec.c.Z) - camPos).Magnitude
+			if rec and obj.Parent and (d < 500 or (d < 1200 and (t - (rec.at or 0)) > 0.25)) then
+				rec.at = t
+				local center, r, sp = rec.c, rec.r, rec.sp
+				local a = rec.ph + t * sp
+				local p = V(center.X + math.cos(a) * r, rec.y + math.sin(t * 1.3 + a) * 0.05, center.Z + math.sin(a) * r)
 				-- face along the circle (the direction we are swimming)
 				local dir = V(-math.sin(a), 0, math.cos(a)) * (sp >= 0 and 1 or -1)
 				local wig = math.sin(t * 4 + a * 3) * 0.12
