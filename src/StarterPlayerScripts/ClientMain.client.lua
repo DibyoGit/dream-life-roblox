@@ -146,19 +146,22 @@ do
 		local held = nil
 		local tipAt, ti = -10, math.random(#TIPS)
 		while true do
+			-- wait for EVERY city (not just the first one), so nothing is still being built while you play
 			local worldReady = workspace:GetAttribute("WorldReady") == true
-			if worldReady and catalog ~= nil then
+			local allReady = workspace:GetAttribute("AllCitiesReady") == true
+			if worldReady and allReady and catalog ~= nil then
 				break
 			end
-			if os.clock() - t0 > 240 then
+			if os.clock() - t0 > 600 then
 				break -- never keep anyone here for ever
 			end
 			local p = math.clamp(workspace:GetAttribute("WorldProgress") or 0, 0, 1)
-			if worldReady then
+			local city = workspace:GetAttribute("WorldBuilding")
+			if worldReady and allReady then
 				sub.Text = "Almost there… loading your phone"
 				p = 1
 			elseif p > 0 then
-				sub.Text = "Building the cities… " .. math.floor(p * 100 + 0.5) .. "%"
+				sub.Text = "Building " .. (city and (city .. "… ") or "the cities… ") .. math.floor(p * 100 + 0.5) .. "%"
 			end
 			fill.Size = UDim2.fromScale(math.max(0.03, p * 0.95), 1)
 			if os.clock() - tipAt > 5 then

@@ -5215,6 +5215,7 @@ task.spawn(function()
 		task.wait(1)
 	end
 	workspace:SetAttribute("WorldProgress", 1)
+	workspace:SetAttribute("AllCitiesReady", true) -- (also if the build stopped early, so nobody waits on the loading screen for ever)
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if Data[plr] then
 			pcall(actions.ready, plr)

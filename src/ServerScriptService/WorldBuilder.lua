@@ -1472,11 +1472,7 @@ local function spawnOnePerson(pf, spec)
 			if spec.path then
 				hum.WalkSpeed = rng:NextNumber(5, 8)
 				model:PivotTo(CFrame.new(spec.path[1] + V(0, yOff + 0.5, 0)))
-				model.Parent = pf:FindFirstChild("People_" .. tostring(spec.zone)) or (function()
-					local zf = folder("People_" .. tostring(spec.zone), pf)
-					zf:SetAttribute("Zone", spec.zone)
-					return zf
-				end)()
+				model.Parent = pf -- (the city's own People_<zone> folder)
 				pcall(function()
 					hrp:SetNetworkOwner(nil)
 				end)
@@ -1572,50 +1568,70 @@ local function spawnOnePerson(pf, spec)
 				else
 					model:PivotTo(spec.cf * CFrame.new(0, yOff, 0))
 				end
-				model.Parent = pf:FindFirstChild("People_" .. tostring(spec.zone)) or (function()
-					local zf = folder("People_" .. tostring(spec.zone), pf)
-					zf:SetAttribute("Zone", spec.zone)
-					return zf
-				end)()
+				model.Parent = pf -- (the city's own People_<zone> folder)
 				task.spawn(idleLoop, model, hum, spec)
 			end
 		end
 end
--- 👫 every city gets its own queue and they all run side by side, so the last city built
--- (Kolkata) doesn't wait minutes behind all the others; one bad entry is skipped, not the whole list
+-- 👫 people only stand and walk around in a city while someone is there: they are made one at a time
+-- when a player arrives, and taken away again after the city has been empty for 3 minutes.
+-- (Making every city's people at once sent thousands of parts to every phone and console in a few
+-- seconds: the whole game lagged, and menus, flights and the jet waited behind them.)
 function WB.spawnPeople()
 	local pf = folder("People", WORLD)
-	local byZone, order = {}, {}
+	local byZone, zf = {}, {}
 	for _, spec in ipairs(PEOPLE) do
 		local zid = tostring(spec.zone)
 		if not byZone[zid] then
 			byZone[zid] = {}
-			table.insert(order, zid)
+			local f = pf:FindFirstChild("People_" .. zid) or folder("People_" .. zid, pf)
+			f:SetAttribute("Zone", zid)
+			zf[zid] = f
 		end
 		table.insert(byZone[zid], spec)
 	end
-	for _, zid in ipairs(order) do
-		local zf = pf:FindFirstChild("People_" .. zid) or folder("People_" .. zid, pf)
-		zf:SetAttribute("Zone", zid)
+	local gen, up, emptyFor = {}, {}, {}
+	local function fill(zid, my)
+		for _, spec in ipairs(byZone[zid]) do
+			if gen[zid] ~= my then
+				return -- everyone left while they were still arriving
+			end
+			local ok, err = pcall(spawnOnePerson, zf[zid], spec)
+			if not ok then
+				warn("[WorldBuilder] a person in " .. zid .. " failed: " .. tostring(err))
+			end
+			task.wait() -- one person a frame, so nobody's game stutters
+		end
 	end
-	local left = #order
-	for _, zid in ipairs(order) do
-		task.spawn(function()
-			for n, spec in ipairs(byZone[zid]) do
-				local ok, err = pcall(spawnOnePerson, pf, spec)
-				if not ok then
-					warn("[WorldBuilder] a person in " .. zid .. " failed: " .. tostring(err))
-				end
-				if n % 2 == 0 then
-					task.wait()
+	task.spawn(function()
+		while true do
+			local here = {}
+			for _, plr in ipairs(Players:GetPlayers()) do
+				local zid = plr:GetAttribute("Zone")
+				if zid then
+					here[tostring(zid)] = true
 				end
 			end
-			left -= 1
-			if left == 0 then
-				print("[WorldBuilder] " .. #PEOPLE .. " people are walking around")
+			for zid in pairs(byZone) do
+				if here[zid] then
+					emptyFor[zid] = 0
+					if not up[zid] then
+						up[zid] = true
+						gen[zid] = (gen[zid] or 0) + 1
+						task.spawn(fill, zid, gen[zid])
+					end
+				elseif up[zid] then
+					emptyFor[zid] = (emptyFor[zid] or 0) + 2
+					if emptyFor[zid] >= 180 then
+						up[zid] = false
+						gen[zid] = (gen[zid] or 0) + 1
+						zf[zid]:ClearAllChildren()
+					end
+				end
 			end
-		end)
-	end
+			task.wait(2)
+		end
+	end)
 end
 
 -- Signature street objects so every city is easy to recognise
@@ -38107,6 +38123,7 @@ function WB.build(catalog)
 		saudi = buildSaudi, china = Lands.buildChina, australia = Lands.buildAustralia, singapore = Lands.buildSingapore, thailand = Lands.buildThailand, kenya = Lands.buildKenya, mexico = Lands.buildMexico, italy = Lands.buildItaly, korea = Lands.buildKorea, kolkata = Lands.buildKolkata,
 	}
 	for zi, z in ipairs(WB.ZONE_LIST) do
+		workspace:SetAttribute("WorldBuilding", z.short or z.name) -- the loading screen shows which city is being built
 		local ok, err = pcall(builders[z.id], z, catalog)
 		if not ok then
 			warn("[WorldBuilder] failed building " .. z.id .. ": " .. tostring(err))
