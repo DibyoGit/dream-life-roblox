@@ -55,6 +55,7 @@ local SingaporeFX = require(script.Parent:WaitForChild("SingaporeFX"))
 local BangkokFX = require(script.Parent:WaitForChild("BangkokFX"))
 local NairobiFX = require(script.Parent:WaitForChild("NairobiFX"))
 local RomeFX = require(script.Parent:WaitForChild("RomeFX"))
+local SeoulFX = require(script.Parent:WaitForChild("SeoulFX"))
 Scenery.init()
 
 local state = { cash = 0, followers = 0, subs = 0, cars = {}, autographs = {}, channel = "", zone = "home", totalViews = 0, videos = 0 }
@@ -1868,6 +1869,7 @@ local SKY = {
 	china = { clock = 10.5, density = 0.36, haze = 1.9, color = RGB(226, 220, 204), decay = RGB(170, 150, 118), tint = RGB(255, 246, 232), sat = 0.1, cover = 0.4 },
 	australia = { clock = 13, density = 0.18, haze = 0.4, color = RGB(186, 212, 240), decay = RGB(90, 130, 180), tint = RGB(250, 252, 255), sat = 0.25, cover = 0.2 },
 	-- Singapore: warm tropical evening — golden sky, the city lights and the Supertrees just coming on
+	korea = { clock = 15.8, density = 0.2, haze = 0.6, color = RGB(222, 216, 206), decay = RGB(160, 140, 120), tint = RGB(250, 246, 240), sat = 0.15, cover = 0.3, ambient = RGB(115, 112, 110), bright = 2.5 },
 	italy = { clock = 17.0, density = 0.22, haze = 0.9, color = RGB(238, 210, 172), decay = RGB(186, 130, 92), tint = RGB(255, 240, 222), sat = 0.2, cover = 0.25, ambient = RGB(120, 110, 100), bright = 2.6 },
 	mexico = { clock = 15.6, density = 0.24, haze = 1.1, color = RGB(225, 210, 190), decay = RGB(150, 120, 100), tint = RGB(255, 245, 232), sat = 0.2, cover = 0.35, ambient = RGB(118, 112, 108), bright = 2.7 },
 	kenya = { clock = 16.9, density = 0.22, haze = 0.9, color = RGB(240, 206, 160), decay = RGB(180, 120, 80), tint = RGB(255, 240, 220), sat = 0.22, cover = 0.3, ambient = RGB(120, 112, 104), bright = 2.8 },
@@ -1895,6 +1897,7 @@ local WATER = {
 	thailand = { RGB(118, 104, 66), 0.06, 0.1, 5, 0.3 },
 	kenya = { RGB(96, 92, 62), 0.08, 0.12, 4, 0.25 }, -- the muddy hippo pool
 	mexico = { RGB(70, 98, 66), 0.1, 0.1, 3, 0.2 }, -- the green canals of Xochimilco and the Chapultepec lake -- the Chao Phraya and the canals: muddy green-brown -- Marina Bay: green-blue, calm
+	korea = { RGB(52, 98, 108), 0.3, 0.12, 6, 0.3 }, -- the Han River: green-blue grey
 	-- murky Amazon: dark tea-brown, gentle ripples, a little reflective
 	amazon = { RGB(104, 80, 46), 0.06, 0.1, 5, 0.45 }, -- café-au-lait, murky: you can't see the bottom
 }
@@ -2969,6 +2972,8 @@ ToClient.OnClientEvent:Connect(function(kind, a, b, c, e)
 	elseif kind == "raftRide" then
 		closePhone()
 		task.spawn(JungleTrek.raft, a)
+	elseif kind == "koFlash" then
+		SeoulFX.flash()
 	elseif kind == "romeHunt" then
 		RomeFX.hunt(a)
 	elseif kind == "treviCoin" then
@@ -3091,6 +3096,7 @@ SingaporeFX.init()
 BangkokFX.init(gui)
 NairobiFX.init(gui, Action)
 RomeFX.init(gui, Action)
+SeoulFX.init(gui)
 MapView.init(gui, Action, function()
 	return catalog
 end)

@@ -214,6 +214,12 @@ local CATALOG = {
 			{ name = "Laksa", emoji = "🍜", price = 10, shape = "bowl", color = Color3.fromRGB(230, 140, 60) },
 			{ name = "Kaya Toast", emoji = "🍞", price = 5, shape = "slice", color = Color3.fromRGB(220, 170, 90) },
 		},
+		korea = {
+			{ name = "Tteokbokki", emoji = "🌶️", price = 6, shape = "bowl", color = Color3.fromRGB(210, 50, 35) },
+			{ name = "Hotteok", emoji = "🥞", price = 3, shape = "round", color = Color3.fromRGB(200, 140, 60) },
+			{ name = "Kimbap", emoji = "🍙", price = 5, shape = "box", color = Color3.fromRGB(40, 56, 40) },
+			{ name = "Korean Fried Chicken", emoji = "🍗", price = 10, shape = "box", color = Color3.fromRGB(190, 110, 40) },
+		},
 		italy = {
 			{ name = "Pizza", emoji = "🍕", price = 7, shape = "slice", color = Color3.fromRGB(235, 170, 80) },
 			{ name = "Gelato", emoji = "🍨", price = 4, shape = "cone", color = Color3.fromRGB(240, 200, 210) },
@@ -368,7 +374,7 @@ local function defaults()
 		followers = 0, autographs = {}, collectorBonus = false, footballWins = 0, haircutsDone = 0,
 		pets = {}, pet = "", outfits = { "default" }, outfit = "default", accs = {}, accOn = {},
 		pilotFlights = 0, trainings = 0, penaltyWins = 0,
-		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, romeCoins = {}, treviWish = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
+		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, romeCoins = {}, treviWish = false, clawWins = 0, seoulPhoto = false, hoopsBest = 0, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
 		homeCity = "home", -- the city you start in when you join (pick it in 📱 Travel)
 		stamps = {}, badges = {}, daily = {}, -- 🛂 World Passport stamps / city badges, today's challenges
 	}
@@ -3739,6 +3745,124 @@ promptHandlers.bkDeliver = function(plr)
 			end
 		end
 	end)
+end
+
+-- 🇰🇷 Seoul arcade: the claw machines (the claw really moves), the basketball game and the photo booth
+local CLAW_PRIZES = { "🧸 teddy bear", "🐰 bunny", "🐯 tiger", "🐧 penguin", "🦊 fox", "🐱 kitty", "🐶 puppy", "🐼 panda" }
+local function clawSlide(m, a, b, t)
+	local n = math.max(2, math.floor(t * 15))
+	for i = 1, n do
+		m:PivotTo(a:Lerp(b, i / n))
+		task.wait(t / n)
+	end
+end
+promptHandlers.koClaw = function(plr, arg)
+	local s, d = Session[plr], Data[plr]
+	local K = type(arg) == "string" and WB.koClaws and WB.koClaws[arg]
+	local root = getRoot(plr)
+	if not (K and s and d and root) or s.zone ~= K.zone or (root.Position - K.at).Magnitude > 16 then
+		return
+	end
+	if K.busy then
+		notify(plr, "🕹️ Someone is playing this machine — try the one next to it!", "bad")
+		return
+	end
+	if not trySpend(plr, 3) then
+		return
+	end
+	K.busy = true
+	task.spawn(function()
+		local ok = pcall(function()
+			local m, home = K.model, K.home
+			local over = home * CFrame.new(math.random() * 2.2 - 1, 0, math.random() * 2.2 - 1)
+			clawSlide(m, home, over, 1.2)
+			local low = over * CFrame.new(0, -2.3, 0)
+			clawSlide(m, over, low, 0.9)
+			task.wait(0.3)
+			local win = math.random() < 0.35
+			local plush
+			if win then
+				plush = Instance.new("Part")
+				plush.Shape = Enum.PartType.Ball
+				plush.Size = Vector3.new(1.1, 1.1, 1.1)
+				plush.Color = Color3.fromHSV(math.random(), 0.35, 1)
+				plush.Material = Enum.Material.Fabric
+				plush.Anchored, plush.CanCollide, plush.CanQuery = true, false, false
+				plush.CFrame = low * CFrame.new(0, -2.6, 0)
+				plush.Parent = m
+			end
+			clawSlide(m, low, over, 0.9)
+			local chute = home * CFrame.new(2.1, 0, -1.9)
+			clawSlide(m, over, chute, 1.1)
+			task.wait(0.2)
+			if plush then
+				plush:Destroy()
+			end
+			clawSlide(m, chute, home, 0.9)
+			if not Data[plr] then
+				return
+			end
+			if win then
+				local prize = CLAW_PRIZES[math.random(#CLAW_PRIZES)]
+				d.clawWins = (tonumber(d.clawWins) or 0) + 1
+				addXP(plr, 10, "Claw machine")
+				notify(plr, "🎉 You won a " .. prize .. " plush from the claw machine!", "good")
+				if d.clawWins == 1 then
+					createPost(plr, "Won a " .. prize .. " from a claw machine in a Seoul arcade 🕹️🧸")
+				end
+			else
+				notify(plr, "😅 So close! The claw dropped it — try again?", "bad")
+			end
+		end)
+		if not ok then
+			pcall(function()
+				K.model:PivotTo(K.home)
+			end)
+		end
+		K.busy = false
+	end)
+end
+promptHandlers.koHoops = function(plr)
+	local s, d = Session[plr], Data[plr]
+	if not (s and d) or s.zone ~= "korea" then
+		return
+	end
+	if s.hoopsT and os.clock() - s.hoopsT < 6 then
+		return
+	end
+	if not trySpend(plr, 2) then
+		return
+	end
+	s.hoopsT = os.clock()
+	local score = math.random(6, 24) * 2
+	local best = tonumber(d.hoopsBest) or 0
+	if score > best then
+		d.hoopsBest = score
+		addXP(plr, 10, "Hoops high score")
+		notify(plr, "🏀 Swish! " .. score .. " points — a new best score!", "good")
+		if best == 0 then
+			createPost(plr, "Scored " .. score .. " points on the basketball game at a Seoul arcade 🏀🕹️")
+		end
+	else
+		notify(plr, "🏀 " .. score .. " points! Your best is " .. best, "good")
+	end
+end
+promptHandlers.koPhoto = function(plr)
+	local s, d = Session[plr], Data[plr]
+	if not (s and d) or s.zone ~= "korea" then
+		return
+	end
+	if s.photoT and os.clock() - s.photoT < 8 then
+		return
+	end
+	s.photoT = os.clock()
+	ClientRE:FireClient(plr, "koFlash")
+	notify(plr, "📸 Click! Click! Click! Click! Your 4-cut photo strip is printed ✌️", "good")
+	if not d.seoulPhoto then
+		d.seoulPhoto = true
+		addXP(plr, 15, "Photo booth")
+		createPost(plr, "Silly faces in a 4-cut photo booth in Seoul 📸✌️")
+	end
 end
 
 -- 🏛️ Rome: the treasure hunt (7 gold coins hidden at the landmarks) and the Trevi Fountain coin toss

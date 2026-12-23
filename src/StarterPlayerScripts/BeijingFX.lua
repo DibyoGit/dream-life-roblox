@@ -237,6 +237,32 @@ local function makeBumboat(parent)
 	return m
 end
 
+-- a Han River cruise boat: white hull with a blue stripe, a glass cabin at the front, an open deck with benches and the Korean flag
+local function makeCruiser(parent)
+	local m = Instance.new("Model")
+	m.Name = "Cruiser"
+	local white, blue, wood = C(245, 245, 248), C(30, 70, 150), C(160, 120, 80)
+	part(m, V(5.2, 1.4, 16), CFrame.new(0, 0, 0), white)
+	part(m, V(5.3, 0.4, 16.1), CFrame.new(0, -0.3, 0), blue)
+	part(m, V(3.6, 1.2, 2.4), CFrame.new(0, 0.1, -8.6) * CFrame.Angles(math.rad(-20), 0, 0), white)
+	part(m, V(5, 0.3, 15), CFrame.new(0, 0.75, 0.3), wood, Enum.Material.WoodPlanks)
+	part(m, V(4.6, 2.6, 5), CFrame.new(0, 2.2, -4.4), white)
+	part(m, V(4.7, 1.2, 4.6), CFrame.new(0, 2.6, -4.4), C(60, 90, 120), Enum.Material.Glass)
+	part(m, V(4.9, 0.3, 5.4), CFrame.new(0, 3.6, -4.4), blue)
+	for _, sx in ipairs({ -1, 1 }) do
+		part(m, V(0.2, 1.2, 9), CFrame.new(sx * 2.5, 1.5, 3), C(200, 200, 205), Enum.Material.Metal)
+		part(m, V(0.8, 0.6, 6), CFrame.new(sx * 1.7, 0.95, 3), C(90, 60, 40), Enum.Material.Wood)
+	end
+	part(m, V(5, 1.2, 0.2), CFrame.new(0, 1.5, 7.6), C(200, 200, 205), Enum.Material.Metal)
+	part(m, V(2.2, 0.6, 3), CFrame.new(0, 0.95, 1.6), C(90, 60, 40), Enum.Material.Wood)
+	part(m, V(0.15, 3, 0.15), CFrame.new(0, 2.4, 7.4), C(200, 200, 205), Enum.Material.Metal)
+	part(m, V(0.05, 1.2, 1.8), CFrame.new(0, 3.3, 8.3), C(255, 255, 255), Enum.Material.Fabric)
+	part(m, V(0.07, 0.25, 0.5), CFrame.new(0, 3.43, 8.3), C(205, 46, 58), Enum.Material.Fabric)
+	part(m, V(0.07, 0.25, 0.5), CFrame.new(0, 3.18, 8.3), C(0, 71, 160), Enum.Material.Fabric)
+	m.Parent = parent
+	return m
+end
+
 -- one open safari-tram car; the front car has the driver's cab
 local function makeTramCar(parent, front)
 	local m = Instance.new("Model")
@@ -511,6 +537,8 @@ function BJ.ride(info)
 		veh = makeLongtail(fx())
 	elseif dragon then
 		veh, oars = makeDragon(fx())
+	elseif kind == "cruise" then
+		veh = makeCruiser(fx())
 	else
 		veh = makeBumboat(fx())
 	end
@@ -518,8 +546,8 @@ function BJ.ride(info)
 	local flame = isBal and veh:FindFirstChild("Flame")
 	-- speed: the toboggan has 3 modes (brake / normal / fast), the boat 4 rowing speeds
 	local MODES = sled and { 0.45, 1, 1.5 } or (isCap or isBal) and { 0.5, 1, 2, 3 } or (isTuk or isJeep) and { 0.75, 1, 1.5, 2 } or { 0.5, 1, 1.6, 2.4 }
-	local BASE = isCap and 4 or isBal and 9 or isTram and 6 or isJeep and 22 or (isTuk or longtail) and 15 or (kind == "bumboat") and 7 or 6
-	local ICON = isCap and "🎡 Speed " or isBal and "🎈 Speed " or isTram and "🚋 Speed " or isTuk and "🛺 Speed " or isJeep and "🚙 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or "🛶 Speed "
+	local BASE = isCap and 4 or isBal and 9 or isTram and 6 or isJeep and 22 or (isTuk or longtail) and 15 or (kind == "cruise") and 14 or (kind == "bumboat") and 7 or 6
+	local ICON = isCap and "🎡 Speed " or isBal and "🎈 Speed " or isTram and "🚋 Speed " or isTuk and "🛺 Speed " or isJeep and "🚙 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or kind == "cruise" and "⛴️ Speed " or "🛶 Speed "
 	local NAMES = sled and { "🐢 Brake", "🛷 Normal", "🚀 Fast" } or nil
 	local si = 2
 	local fr, lab, minus, plus = speedUI()
