@@ -7040,9 +7040,7 @@ pcall(function()
 	end
 	PS:CollisionGroupSetCollidable("NPC", "Players", false)
 end)
-function WB.spawnPeople()
-	local pf = folder("People", WORLD)
-	for n, spec in ipairs(PEOPLE) do
+local function spawnOnePerson(pf, spec)
 		local model, hum = makePerson()
 		if model and spec.zone == "saudi" then
 			pcall(saudiDress, model)
@@ -7181,11 +7179,42 @@ function WB.spawnPeople()
 				task.spawn(idleLoop, model, hum, spec)
 			end
 		end
-		if n % 3 == 0 then
-			task.wait()
+end
+-- 👫 every city gets its own queue and they all run side by side, so the last city built
+-- (Kolkata) doesn't wait minutes behind all the others; one bad entry is skipped, not the whole list
+function WB.spawnPeople()
+	local pf = folder("People", WORLD)
+	local byZone, order = {}, {}
+	for _, spec in ipairs(PEOPLE) do
+		local zid = tostring(spec.zone)
+		if not byZone[zid] then
+			byZone[zid] = {}
+			table.insert(order, zid)
 		end
+		table.insert(byZone[zid], spec)
 	end
-	print("[WorldBuilder] " .. #PEOPLE .. " people are walking around")
+	for _, zid in ipairs(order) do
+		local zf = pf:FindFirstChild("People_" .. zid) or folder("People_" .. zid, pf)
+		zf:SetAttribute("Zone", zid)
+	end
+	local left = #order
+	for _, zid in ipairs(order) do
+		task.spawn(function()
+			for n, spec in ipairs(byZone[zid]) do
+				local ok, err = pcall(spawnOnePerson, pf, spec)
+				if not ok then
+					warn("[WorldBuilder] a person in " .. zid .. " failed: " .. tostring(err))
+				end
+				if n % 2 == 0 then
+					task.wait()
+				end
+			end
+			left -= 1
+			if left == 0 then
+				print("[WorldBuilder] " .. #PEOPLE .. " people are walking around")
+			end
+		end)
+	end
 end
 
 -- Signature street objects so every city is easy to recognise
@@ -38358,43 +38387,178 @@ function Lands.klMuseum(z, f)
 		box(f, V(4, 6, 0.4), CFrame.new(P(x, 15, ZF - 0.8)), C(70, 90, 80), M.Wood, nc) -- green shutters
 	end
 	sign(f, "🏛️ ভারতীয় জাদুঘর · ১৮১৪", CFrame.lookAt(P(DX, 23.4, ZF - 7.2), P(DX, 23.4, ZF - 20)), V(26, 2.6, 0.3), C(120, 30, 30), C(255, 240, 210))
-	-- inside: a fossil skeleton, a mummy, a meteorite and old stone carvings
+	-- inside: an ancient elephant skeleton, a painted coffin and a mummy, a meteorite, a carved stone gateway,
+	-- pots and coins, and paintings round the walls
 	local ex = folder("Exhibits", f)
-	local bone = C(226, 214, 186)
-	local sk = P(40, 0, -284)
-	box(ex, V(14, 1, 6), CFrame.new(sk + V(0, 0.5, 0)), C(80, 60, 50), M.Wood)
-	for k = 0, 7 do
-		Lands.klBeam(ex, sk + V(-6 + k * 1.6, 8, 0), sk + V(-6 + k * 1.6, 5.6, 2.2), 0.3, bone, M.SmoothPlastic)
-		Lands.klBeam(ex, sk + V(-6 + k * 1.6, 8, 0), sk + V(-6 + k * 1.6, 5.6, -2.2), 0.3, bone, M.SmoothPlastic)
+	local bone, joint = C(228, 216, 190), C(206, 192, 162)
+	local iron = C(50, 50, 54)
+	local function glassCase(c, size)
+		local g = box(ex, size, CFrame.new(c), C(210, 230, 240), M.Glass, nc)
+		g.Transparency = 0.86
+		local brass = C(190, 156, 80)
+		for _, sx in ipairs({ -1, 1 }) do
+			for _, sz in ipairs({ -1, 1 }) do
+				box(ex, V(0.15, size.Y, 0.15), CFrame.new(c + V(sx * size.X / 2, 0, sz * size.Z / 2)), brass, M.Metal, nc)
+			end
+		end
+		box(ex, V(size.X + 0.1, 0.12, size.Z + 0.1), CFrame.new(c + V(0, size.Y / 2, 0)), brass, M.Metal, nc)
+		return g
 	end
-	Lands.klBeam(ex, sk + V(-9, 8.4, 0), sk + V(8, 8, 0), 0.6, bone, M.SmoothPlastic)
-	for _, lx in ipairs({ -5, 4 }) do
-		for _, lz in ipairs({ -1.6, 1.6 }) do
-			Lands.klBeam(ex, sk + V(lx, 8, lz * 0.5), sk + V(lx, 1, lz), 0.5, bone, M.SmoothPlastic)
+	local function plaqueAt(pos, text)
+		local p = box(ex, V(3.4, 1.2, 0.2), CFrame.lookAt(pos, pos + V(0, 0, -1)) * CFrame.Angles(math.rad(-30), 0, 0), C(40, 36, 32), M.Wood)
+		vcyl(ex, pos.Y - o.Y, 0.2, V(pos.X, (pos.Y + o.Y) / 2, pos.Z + 0.2), iron, M.Metal, nc)
+		label(p, text, 1.6, C(255, 236, 190), 11, 1.4)
+	end
+	-- 🦴 the ancient elephant (a mounted skeleton with ribs, tusks and a curving spine)
+	local sk = P(40, 0, -284)
+	local function J(x, y, zz)
+		return sk + V(x, y, zz)
+	end
+	box(ex, V(26, 0.8, 10), CFrame.new(J(0, 0.4, 0)), C(70, 56, 48), M.Wood)
+	local spine = { J(9, 8.6, 0), J(6, 9.6, 0), J(2, 10.2, 0), J(-2, 10.4, 0), J(-6, 10, 0), J(-8.4, 9.4, 0) }
+	for i = 1, #spine - 1 do
+		Lands.klBeam(ex, spine[i], spine[i + 1], 0.7, bone, M.SmoothPlastic)
+		ball(ex, 0.9, spine[i], joint, M.SmoothPlastic)
+	end
+	for k = 0, 8 do
+		local x = -5.4 + k * 1.3
+		local top = J(x, 10.2 - math.abs(x + 1) * 0.06, 0)
+		for _, sz in ipairs({ -1, 1 }) do
+			local mid = J(x + 0.3, 8.2, sz * 2.7)
+			local bot = J(x + 0.5, 6 + math.abs(k - 4) * 0.25, sz * 1.5)
+			Lands.klBeam(ex, top, mid, 0.28, bone, M.SmoothPlastic, nc)
+			Lands.klBeam(ex, mid, bot, 0.24, bone, M.SmoothPlastic, nc)
 		end
 	end
-	Lands.blob(ex, V(1.6, 2, 3), CFrame.new(sk + V(-10, 9.4, 0)), bone, M.SmoothPlastic)
-	Lands.klBeam(ex, sk + V(-10.5, 9, 0.6), sk + V(-12, 5, 1.6), 0.3, C(240, 236, 220), M.SmoothPlastic) -- a tusk
-	Lands.klBeam(ex, sk + V(-10.5, 9, -0.6), sk + V(-12, 5, -1.6), 0.3, C(240, 236, 220), M.SmoothPlastic)
-	local sg1 = box(ex, V(4, 1.2, 0.3), CFrame.new(sk + V(0, 1.6, -3.2)), C(40, 40, 44), M.Wood)
-	label(sg1, "🦴 প্রাচীন হাতির কঙ্কাল", 2.4, C(255, 236, 190), 9, 1.4)
-	local mc = P(72, 0, -292)
-	box(ex, V(4, 1.4, 9), CFrame.new(mc + V(0, 0.7, 0)), C(70, 50, 40), M.Wood)
-	Lands.blob(ex, V(2.4, 1.6, 7), CFrame.new(mc + V(0, 2.2, 0)), C(200, 160, 70), M.SmoothPlastic)
-	box(ex, V(1.6, 0.2, 2), CFrame.new(mc + V(0, 3, -2.2)), C(40, 80, 150), M.SmoothPlastic, nc)
-	local gc = box(ex, V(4.4, 3, 9.4), CFrame.new(mc + V(0, 2.9, 0)), C(200, 220, 230), M.Glass, nc)
-	gc.Transparency = 0.8
-	label(gc, "⚱️ মিশরের মমি — ৩০০০ বছরেরও বেশি পুরনো", 2.5, C(255, 236, 190), 11, 1.4)
-	local rock = Lands.blob(ex, V(3, 2.4, 2.6), CFrame.new(P(72, 2.6, -270)), C(60, 56, 52), M.Basalt)
-	vcyl(ex, 1.4, 4, P(72, 0.7, -270), C(80, 60, 50), M.Wood)
-	label(rock, "☄️ আকাশ থেকে পড়া উল্কাপিণ্ড", 3, C(255, 236, 190), 10, 1.4)
-	for k = 0, 3 do
-		local sp = P(24 + k * 8, 0, -262)
-		box(ex, V(3, 2, 3), CFrame.new(sp + V(0, 1, 0)), C(150, 140, 126), M.Concrete)
-		Lands.blob(ex, V(2.2, 4, 1.6), CFrame.new(sp + V(0, 4, 0)), C(130, 112, 92), M.Sandstone)
+	Lands.blob(ex, V(3, 3, 5), CFrame.new(J(8, 8, 0)), bone, M.SmoothPlastic) -- the hips
+	for _, sz in ipairs({ -1, 1 }) do
+		box(ex, V(2.6, 3.4, 0.4), CFrame.new(J(-5.4, 8.6, sz * 2.4)) * CFrame.Angles(0, 0, math.rad(-10)), bone, M.SmoothPlastic) -- shoulder blades
+		for _, leg in ipairs({ { -5.6, 9 }, { 7.6, 8 } }) do
+			local hip, knee, foot = J(leg[1], leg[2], sz * 1.9), J(leg[1] + 0.3, 4.6, sz * 2), J(leg[1], 1.2, sz * 2)
+			Lands.klBeam(ex, hip, knee, 0.75, bone, M.SmoothPlastic)
+			Lands.klBeam(ex, knee, foot, 0.65, bone, M.SmoothPlastic)
+			ball(ex, 1, knee, joint, M.SmoothPlastic)
+			box(ex, V(1.5, 0.5, 1.5), CFrame.new(foot + V(0, -0.2, 0)), joint, M.SmoothPlastic)
+		end
 	end
-	local sg2 = box(ex, V(1, 1, 1), CFrame.new(P(36, 7, -262)), C(0, 0, 0), SMOOTH, { Transparency = 1, CanCollide = false })
-	label(sg2, "🗿 হাজার বছরের পুরনো পাথরের মূর্তি", 0, C(255, 236, 190), 11, 1.4)
+	Lands.blob(ex, V(3.6, 3.8, 3.4), CFrame.new(J(-10.4, 9.6, 0)), bone, M.SmoothPlastic) -- the skull
+	ball(ex, 0.7, J(-11, 10.4, 1.1), C(40, 34, 30), M.SmoothPlastic, nc)
+	ball(ex, 0.7, J(-11, 10.4, -1.1), C(40, 34, 30), M.SmoothPlastic, nc)
+	for _, sz in ipairs({ -1, 1 }) do
+		local a, b, c2 = J(-11.4, 8.2, sz * 0.9), J(-14, 5.6, sz * 1.6), J(-16.6, 7.2, sz * 1.2)
+		Lands.klBeam(ex, a, b, 0.55, C(244, 238, 222), M.SmoothPlastic)
+		Lands.klBeam(ex, b, c2, 0.45, C(244, 238, 222), M.SmoothPlastic)
+	end
+	local tail = { J(9, 8.6, 0), J(10.4, 7, 0), J(11, 5, 0), J(11.2, 3.6, 0) }
+	for i = 1, #tail - 1 do
+		Lands.klBeam(ex, tail[i], tail[i + 1], 0.3 - i * 0.05, bone, M.SmoothPlastic, nc)
+	end
+	for _, x in ipairs({ -3, 4 }) do
+		box(ex, V(0.3, 9.6, 0.3), CFrame.new(J(x, 5.2, 0)), iron, M.Metal, nc) -- the iron supports
+	end
+	for _, q in ipairs({ { -14, -6 }, { 14, -6 }, { -14, 6 }, { 14, 6 } }) do
+		vcyl(ex, 3, 0.4, J(q[1], 1.5, q[2]), C(190, 156, 80), M.Metal)
+		ball(ex, 0.7, J(q[1], 3.1, q[2]), C(190, 156, 80), M.Metal)
+	end
+	for _, side in ipairs({ { V(-14, 2.6, -6), V(14, 2.6, -6) }, { V(-14, 2.6, 6), V(14, 2.6, 6) }, { V(-14, 2.6, -6), V(-14, 2.6, 6) }, { V(14, 2.6, -6), V(14, 2.6, 6) } }) do
+		Lands.klBeam(ex, sk + side[1], sk + side[2], 0.25, C(150, 30, 40), M.Fabric, nc) -- the red rope
+	end
+	plaqueAt(J(0, 2.4, -7.5), "🦴 প্রাচীন হাতির কঙ্কাল — লক্ষ লক্ষ বছর আগের!")
+	-- ⚱️ the painted coffin: gold, with blue-striped headdress, folded arms and a jewelled collar
+	local cc = P(70, 0, -298)
+	box(ex, V(4.4, 1.6, 9), CFrame.new(cc + V(0, 0.8, 0)), C(56, 40, 34), M.Wood)
+	local gold, blue, red = C(214, 168, 64), C(32, 70, 150), C(170, 50, 40)
+	Lands.blob(ex, V(2.8, 1.8, 7.4), CFrame.new(cc + V(0, 2.5, 0.4)), gold, M.SmoothPlastic)
+	Lands.blob(ex, V(2.9, 2, 2.4), CFrame.new(cc + V(0, 2.8, -3)), gold, M.SmoothPlastic)
+	box(ex, V(1.3, 0.3, 1.5), CFrame.new(cc + V(0, 3.75, -3.1)), C(232, 196, 120), M.SmoothPlastic, nc) -- the face
+	for _, sx in ipairs({ -0.3, 0.3 }) do
+		box(ex, V(0.25, 0.1, 0.12), CFrame.new(cc + V(sx, 3.92, -3.3)), C(20, 20, 24), M.SmoothPlastic, nc)
+	end
+	for k = -3, 3 do
+		box(ex, V(0.22, 1.8, 2.2), CFrame.new(cc + V(k * 0.42, 3.1, -2.2)), k % 2 == 0 and blue or gold, M.SmoothPlastic, nc) -- headdress stripes
+	end
+	for k = 0, 3 do
+		box(ex, V(2.5 - k * 0.12, 0.12, 0.35), CFrame.new(cc + V(0, 3.38 - k * 0.02, -1.4 + k * 0.38)), ({ blue, red, gold, blue })[k + 1], M.SmoothPlastic, nc) -- the collar
+	end
+	Lands.klBeam(ex, cc + V(-1, 3.35, -0.2), cc + V(0.9, 3.35, 0.6), 0.32, blue, M.SmoothPlastic, nc) -- folded arms
+	Lands.klBeam(ex, cc + V(1, 3.35, -0.2), cc + V(-0.9, 3.35, 0.6), 0.32, red, M.SmoothPlastic, nc)
+	for k = 0, 3 do
+		box(ex, V(2.2 - k * 0.3, 0.1, 0.25), CFrame.new(cc + V(0, 3.2 - k * 0.15, 1.6 + k * 0.8)), k % 2 == 0 and blue or red, M.SmoothPlastic, nc)
+	end
+	glassCase(cc + V(0, 3.4, 0), V(4.6, 3.6, 9.2))
+	plaqueAt(cc + V(0, 2.2, -5.4), "⚱️ মিশরের মমির কফিন — ৩০০০ বছরেরও বেশি পুরনো")
+	-- the mummy itself, wrapped in linen
+	local mm = P(86, 0, -292)
+	box(ex, V(3.4, 1.6, 8), CFrame.new(mm + V(0, 0.8, 0)), C(56, 40, 34), M.Wood)
+	local linen = C(196, 176, 138)
+	Lands.blob(ex, V(1.8, 1.1, 6), CFrame.new(mm + V(0, 2.1, 0.4)), linen, M.Fabric)
+	Lands.blob(ex, V(1.4, 1.2, 1.5), CFrame.new(mm + V(0, 2.2, -2.8)), linen, M.Fabric)
+	for k = 0, 9 do
+		box(ex, V(1.6 - math.abs(k - 4) * 0.08, 0.06, 0.18), CFrame.new(mm + V(0, 2.62, -2.6 + k * 0.62)) * CFrame.Angles(0, math.rad((k % 2) * 16 - 8), 0), C(160, 140, 104), M.Fabric, nc)
+	end
+	glassCase(mm + V(0, 2.9, 0), V(3.6, 2.6, 8.2))
+	plaqueAt(mm + V(0, 2.2, -4.6), "🧻 কাপড়ে মোড়া মমি")
+	-- ☄️ the meteorite on a red velvet stand
+	local mt = P(78, 0, -268)
+	box(ex, V(4.4, 3, 4.4), CFrame.new(mt + V(0, 1.5, 0)), C(120, 30, 36), M.Fabric)
+	Lands.blob(ex, V(3.2, 2.4, 2.8), CFrame.new(mt + V(0, 4.1, 0)) * CFrame.Angles(0.3, 0.5, 0.2), C(58, 54, 50), M.Slate)
+	for k = 0, 3 do
+		Lands.blob(ex, V(1, 0.5, 1), CFrame.new(mt + V(math.cos(k * 1.6) * 1.2, 4.6 + (k % 2) * 0.4, math.sin(k * 1.6) * 1.1)), C(40, 38, 36), M.Slate, nc)
+	end
+	plaqueAt(mt + V(0, 2.2, -3), "☄️ আকাশ থেকে পড়া উল্কাপিণ্ড")
+	-- the carved red-sandstone gateway (like the old stupa gateways)
+	local gw = P(30, 0, -261)
+	local sand = C(178, 112, 88)
+	for _, sx in ipairs({ -8, 8 }) do
+		box(ex, V(1.8, 12, 1.8), CFrame.new(gw + V(sx, 6, 0)), sand, M.Sandstone)
+		box(ex, V(2.4, 1.4, 2.4), CFrame.new(gw + V(sx, 12.6, 0)), sand:Lerp(C(255, 255, 255), 0.08), M.Sandstone)
+	end
+	for k, y in ipairs({ 13.6, 15.6, 17.6 }) do
+		local bar = box(ex, V(22 - k * 0.6, 1.1, 1.2), CFrame.new(gw + V(0, y, 0)), sand, M.Sandstone)
+		bar.Name = "Crossbar"
+		for _, sx in ipairs({ -1, 1 }) do
+			local c2 = box(ex, V(1.2, 1.6, 1.6), CFrame.new(gw + V(sx * (11.4 - k * 0.3), y, 0)) * CFrame.Angles(0, math.rad(90), 0), sand, M.Sandstone)
+			c2.Shape = Enum.PartType.Cylinder
+		end
+		for b = -2, 2 do
+			box(ex, V(0.9, 1, 0.3), CFrame.new(gw + V(b * 3.2, y, -0.65)), sand:Lerp(C(0, 0, 0), 0.15), M.Sandstone, nc) -- carvings
+		end
+	end
+	for _, b in ipairs({ -4, 0, 4 }) do
+		box(ex, V(0.9, 2, 0.9), CFrame.new(gw + V(b, 14.6, 0)), sand, M.Sandstone)
+		box(ex, V(0.9, 2, 0.9), CFrame.new(gw + V(b, 16.6, 0)), sand, M.Sandstone)
+	end
+	plaqueAt(gw + V(0, 2.2, -3), "🏛️ খোদাই করা প্রাচীন পাথরের তোরণ — ২২০০ বছর আগের")
+	-- pots and coins under glass
+	local pt = P(55, 0, -264)
+	box(ex, V(10, 3, 4), CFrame.new(pt + V(0, 1.5, 0)), C(70, 50, 40), M.Wood)
+	for k = 0, 3 do
+		local p = pt + V(-3.6 + k * 2.4, 3, 0)
+		Lands.blob(ex, V(1.6, 1.8, 1.6), CFrame.new(p + V(0, 0.9, 0)), ({ C(170, 90, 60), C(150, 76, 50), C(190, 120, 80), C(130, 70, 50) })[k + 1], M.Brick)
+		vcyl(ex, 0.6, 0.8, p + V(0, 2, 0), C(150, 80, 54), M.Brick, nc)
+	end
+	glassCase(pt + V(0, 4.6, 0), V(10.2, 3.2, 4.2))
+	local cn = P(55, 0, -276)
+	box(ex, V(6, 3, 3), CFrame.new(cn + V(0, 1.5, 0)), C(70, 50, 40), M.Wood)
+	box(ex, V(5.6, 0.1, 2.6), CFrame.new(cn + V(0, 3.05, 0)), C(30, 40, 90), M.Fabric, nc)
+	for k = 0, 11 do
+		local cy = vcyl(ex, 0.08, 0.5, cn + V(-2.2 + (k % 6) * 0.88, 3.15, -0.6 + math.floor(k / 6) * 1.2), k % 3 == 0 and C(180, 180, 186) or C(222, 180, 70), M.Metal, nc)
+		cy.Name = "Coin"
+	end
+	glassCase(cn + V(0, 3.6, 0), V(6, 1.2, 3))
+	plaqueAt(cn + V(0, 2.2, -2.2), "🪙 পুরনো দিনের মুদ্রা আর 🏺 মাটির পাত্র")
+	-- paintings round the walls
+	local PAINT = { { C(120, 170, 220), C(80, 140, 70) }, { C(240, 170, 90), C(170, 90, 50) }, { C(60, 80, 130), C(230, 220, 190) }, { C(200, 220, 200), C(60, 110, 90) } }
+	for k, zz in ipairs({ -302, -288, -274 }) do
+		local base = P(16, 9, zz)
+		box(ex, V(0.3, 6, 8), CFrame.new(base + V(0.8, 0, 0)), C(196, 160, 70), M.Metal)
+		local pp = PAINT[k % #PAINT + 1]
+		box(ex, V(0.3, 2.6, 7), CFrame.new(base + V(1, 1.3, 0)), pp[1], M.SmoothPlastic, nc)
+		box(ex, V(0.3, 2.6, 7), CFrame.new(base + V(1, -1.3, 0)), pp[2], M.SmoothPlastic, nc)
+		ball(ex, 1.4, base + V(1.1, 1.6, 1.6), C(250, 230, 160), M.SmoothPlastic, nc)
+	end
+	local gl = box(ex, V(1, 1, 1), CFrame.new(P(17, 13.5, -288)), C(0, 0, 0), SMOOTH, { Transparency = 1, CanCollide = false })
+	label(gl, "🖼️ ছবির গ্যালারি", 0, C(255, 236, 190), 8, 1.4)
 	for _, x in ipairs({ 30, 55, 80 }) do
 		local l = Instance.new("PointLight")
 		l.Range, l.Brightness, l.Color = 22, 0.8, C(255, 236, 210)
@@ -39107,21 +39271,151 @@ function Lands.klScience(z, f)
 		end
 		label(b, p[1], p[2] / 2 + 1.4, C(255, 255, 255), 5, 1.2)
 	end
-	-- 🦖 the dinosaur park
-	local dn = P(860, 0, -60)
-	local green = C(70, 110, 60)
-	Lands.blob(f, V(5, 6, 12), CFrame.new(dn + V(0, 9, 0)) * CFrame.Angles(math.rad(-10), 0, 0), green, M.SmoothPlastic)
-	Lands.klBeam(f, dn + V(0, 9, 5), dn + V(0, 6, 16), 2.6, green, M.SmoothPlastic)
-	Lands.klBeam(f, dn + V(0, 6, 16), dn + V(0, 4, 22), 1.4, green, M.SmoothPlastic)
-	Lands.blob(f, V(3.4, 3.6, 6), CFrame.new(dn + V(0, 14, -6.5)), green, M.SmoothPlastic)
-	box(f, V(2.8, 0.8, 4), CFrame.new(dn + V(0, 12.6, -7.4)), C(60, 96, 52), M.SmoothPlastic)
-	for _, sx in ipairs({ -1, 1 }) do
-		Lands.klBeam(f, dn + V(sx * 2, 8, 1), dn + V(sx * 2.2, 0.5, 0), 1.6, green, M.SmoothPlastic)
-		Lands.klBeam(f, dn + V(sx * 2, 10, -4), dn + V(sx * 2.4, 8.4, -6), 0.5, green, M.SmoothPlastic)
-		ball(f, 0.5, dn + V(sx * 1.4, 15, -8.6), C(250, 220, 60), M.Neon, nc)
+	-- 🏢 the Dynamotion hall: a long modern hall with a glass front
+	local hc = P(712, 0, -48)
+	box(f, V(44, 16, 26), CFrame.new(hc + V(0, 8, 0)), C(226, 228, 232), M.Concrete)
+	local hg = box(f, V(40, 10, 0.4), CFrame.new(hc + V(0, 6, -13.1)), C(90, 140, 170), M.Glass, nc)
+	hg.Transparency = 0.25
+	for x = -18, 18, 6 do
+		box(f, V(0.5, 10, 0.6), CFrame.new(hc + V(x, 6, -13.3)), C(200, 204, 210), M.Metal, nc)
 	end
-	local dsg = box(f, V(5, 1.4, 0.3), CFrame.new(dn + V(0, 1.6, -10)), C(40, 40, 44), M.Wood)
-	label(dsg, "🦖 ডাইনোসর পার্ক — ৬ কোটি বছর আগের রাজা!", 2.4, C(255, 236, 190), 12, 1.4)
+	box(f, V(48, 1.2, 32), CFrame.new(hc + V(0, 16.6, -2)), C(70, 110, 170), M.Metal)
+	sign(f, "⚙️ ডায়নামোশন হল", CFrame.lookAt(hc + V(0, 13.2, -13.5), hc + V(0, 13.2, -30)), V(18, 2, 0.3), C(30, 50, 110), C(255, 255, 255))
+	-- 🦖 the dinosaur park: a T-rex and a long-necked giant, on rocks among ferns
+	local function dinoSkin(k)
+		return ({ C(86, 104, 66), C(110, 96, 70), C(74, 92, 60) })[k % 3 + 1]
+	end
+	local tr = P(860, 0, -62)
+	local tg, tb = dinoSkin(0), C(150, 140, 100)
+	Lands.blob(f, V(8, 30, 8), CFrame.new(tr + V(0, -12, 0)), C(110, 100, 86), M.Rock)
+	local body = { tr + V(0, 10, 5), tr + V(0, 11.2, 0), tr + V(0, 12.6, -4.5) }
+	Lands.blob(f, V(5.4, 6.4, 11), CFrame.new(tr + V(0, 10.8, 0.4)) * CFrame.Angles(math.rad(12), 0, 0), tg, M.SmoothPlastic)
+	Lands.blob(f, V(4.4, 4.6, 3), CFrame.new(tr + V(0, 9.6, 0.8)), tb, M.SmoothPlastic, nc) -- pale belly
+	Lands.klBeam(f, tr + V(0, 12.4, -4), tr + V(0, 14.6, -6.6), 2.6, tg, M.SmoothPlastic)
+	local head = tr + V(0, 15.4, -9)
+	Lands.blob(f, V(3.4, 3.8, 6.2), CFrame.new(head), tg, M.SmoothPlastic)
+	box(f, V(2.8, 1, 4.4), CFrame.new(head + V(0, -1.9, -0.6)) * CFrame.Angles(math.rad(-18), 0, 0), tg:Lerp(C(0, 0, 0), 0.1), M.SmoothPlastic) -- the open jaw
+	for t = -3, 3 do
+		box(f, V(0.2, 0.5, 0.2), CFrame.new(head + V(t * 0.38, -1.1, -2.7)), C(240, 236, 220), SMOOTH, nc)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		ball(f, 0.6, head + V(sx * 1.5, 0.8, -1.2), C(240, 200, 60), M.Neon, nc)
+		ball(f, 0.3, head + V(sx * 1.75, 0.8, -1.3), C(10, 10, 10), SMOOTH, nc)
+		-- big back legs with thighs, shins and feet
+		local hip, knee, ankle = tr + V(sx * 2.4, 10, 2.6), tr + V(sx * 2.8, 5.6, 0.4), tr + V(sx * 2.6, 2, 2.4)
+		Lands.blob(f, V(2.6, 6, 4.2), CFrame.lookAt((hip + knee) / 2, knee) * CFrame.Angles(math.rad(90), 0, 0), tg, M.SmoothPlastic)
+		Lands.klBeam(f, knee, ankle, 1.5, tg, M.SmoothPlastic)
+		box(f, V(2.2, 0.8, 3.6), CFrame.new(ankle + V(0, -1.4, -1)), tg, M.SmoothPlastic)
+		for c = -1, 1 do
+			box(f, V(0.3, 0.3, 0.9), CFrame.new(ankle + V(c * 0.7, -1.6, -3.1)), C(40, 36, 30), SMOOTH, nc)
+		end
+		-- tiny arms
+		Lands.klBeam(f, tr + V(sx * 2.2, 12, -4.2), tr + V(sx * 2.4, 10.4, -6), 0.5, tg, M.SmoothPlastic, nc)
+	end
+	local tail = { tr + V(0, 10.6, 5.4), tr + V(0, 10, 9.4), tr + V(0, 8.8, 13.4), tr + V(0.6, 7.2, 17), tr + V(1.4, 5.8, 20) }
+	for i = 1, #tail - 1 do
+		Lands.klBeam(f, tail[i], tail[i + 1], 3 - i * 0.6, tg, M.SmoothPlastic)
+	end
+	-- the long-necked sauropod
+	local sp = P(842, 0, -10)
+	local sg = dinoSkin(1)
+	Lands.blob(f, V(9, 9, 18), CFrame.new(sp + V(0, 12, 0)), sg, M.SmoothPlastic)
+	for _, q in ipairs({ { -3, -5 }, { 3, -5 }, { -3, 5 }, { 3, 5 } }) do
+		vcyl(f, 10, 2.6, sp + V(q[1], 5, q[2]), sg, M.SmoothPlastic)
+		vcyl(f, 0.8, 3, sp + V(q[1], 0.4, q[2]), sg:Lerp(C(0, 0, 0), 0.2), M.SmoothPlastic)
+	end
+	local neck = { sp + V(0, 14, -7), sp + V(0, 18, -11), sp + V(0, 23, -14), sp + V(0, 27.5, -16), sp + V(0, 30.5, -18) }
+	for i = 1, #neck - 1 do
+		Lands.klBeam(f, neck[i], neck[i + 1], 2.8 - i * 0.35, sg, M.SmoothPlastic)
+	end
+	Lands.blob(f, V(2.4, 2.2, 3.6), CFrame.new(sp + V(0, 31, -19.4)), sg, M.SmoothPlastic)
+	for _, sx in ipairs({ -1, 1 }) do
+		ball(f, 0.4, sp + V(sx * 0.9, 31.6, -20), C(20, 20, 20), SMOOTH, nc)
+	end
+	local tl = { sp + V(0, 12, 8), sp + V(0, 10, 13), sp + V(1, 7, 18), sp + V(3, 4, 23), sp + V(6, 2, 27) }
+	for i = 1, #tl - 1 do
+		Lands.klBeam(f, tl[i], tl[i + 1], 3.2 - i * 0.7, sg, M.SmoothPlastic)
+	end
+	for k = 0, 9 do
+		local a = k * 0.9
+		local p = P(850 + math.cos(a) * 22, 0, -36 + math.sin(a) * 26)
+		Lands.blob(f, V(5, 3, 5), CFrame.new(p + V(0, 1.2, 0)), C(70, 120, 56), M.Grass, nc) -- ferns
+		if k % 3 == 0 then
+			Lands.blob(f, V(4, 2.6, 3.4), CFrame.new(p + V(2, 1, 2)), C(120, 112, 100), M.Rock)
+		end
+	end
+	local dsg = box(f, V(5, 1.4, 0.3), CFrame.new(P(850, 1.6, -92)), C(40, 40, 44), M.Wood)
+	label(dsg, "🦖 ডাইনোসর পার্ক — লক্ষ লক্ষ বছর আগের দানব!", 2.4, C(255, 236, 190), 12, 1.4)
+	-- 🚡 the ropeway: two stations, pylons, cables and gondolas over a lake
+	waterRect(z, 708, 52, 862, 114, { "x1", "x2", "z1", "z2" })
+	local CY = 34
+	local function station(x, face)
+		local c = P(x, 0, 80)
+		box(f, V(14, CY - 4, 16), CFrame.new(c + V(0, (CY - 4) / 2, 0)), C(226, 228, 232), M.Concrete)
+		box(f, V(18, 7, 20), CFrame.new(c + V(0, CY - 0.5, 0)), C(200, 60, 50), M.Metal)
+		local bw = box(f, V(0.6, 12, 12), CFrame.new(c + V(face * 6, CY + 0.5, 0)) * CFrame.Angles(0, 0, math.rad(90)), C(60, 60, 66), M.Metal, nc)
+		bw.Shape = Enum.PartType.Cylinder
+		for k = 0, 2 do
+			box(f, V(0.3, 2, 14), CFrame.new(c + V(-face * 7.1, 6 + k * 8, 0)), C(70, 110, 150), M.Glass, nc)
+		end
+		sign(f, "🚡 রোপওয়ে", CFrame.lookAt(c + V(0, CY - 1, -10.2), c + V(0, CY - 1, -30)), V(12, 2.4, 0.3), C(250, 250, 245), C(200, 60, 50))
+		return c
+	end
+	local A, B = station(694, 1), station(876, -1)
+	for _, px in ipairs({ 750, 820 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			Lands.klBeam(f, P(px + sz * 3, 0, 80), P(px, CY + 2, 80), 1.2, C(120, 124, 130), M.Metal)
+		end
+		box(f, V(2, 1.2, 12), CFrame.new(P(px, CY + 2.4, 80)), C(120, 124, 130), M.Metal)
+		vcyl(f, 2, 6, P(px, -1, 80), C(150, 146, 140), M.Concrete)
+	end
+	local function cableY(x)
+		local d = math.min(math.abs(x - 694), math.abs(x - 750), math.abs(x - 820), math.abs(x - 876))
+		return CY + 2 - d * 0.04
+	end
+	for _, cz in ipairs({ 76, 84 }) do
+		local xs = { 694, 722, 750, 785, 820, 848, 876 }
+		for i = 1, #xs - 1 do
+			Lands.klBeam(f, P(xs[i], cableY(xs[i]), cz), P(xs[i + 1], cableY(xs[i + 1]), cz), 0.25, C(40, 40, 44), M.Metal, nc)
+		end
+	end
+	local GC = { C(230, 60, 50), C(250, 200, 40), C(60, 140, 220), C(60, 180, 100) }
+	for k, g in ipairs({ { 716, 76 }, { 768, 76 }, { 836, 76 }, { 732, 84 }, { 800, 84 }, { 858, 84 } }) do
+		local top = P(g[1], cableY(g[1]), g[2])
+		local c = top + V(0, -6, 0)
+		Lands.klBeam(f, top, c + V(0, 2.4, 0), 0.3, C(60, 60, 66), M.Metal, nc)
+		box(f, V(5, 4.4, 5), CFrame.new(c), GC[k % #GC + 1], M.Metal, nc)
+		local wg = box(f, V(5.1, 1.8, 5.1), CFrame.new(c + V(0, 0.8, 0)), C(150, 200, 230), M.Glass, nc)
+		wg.Transparency = 0.4
+		box(f, V(5.4, 0.4, 5.4), CFrame.new(c + V(0, 2.4, 0)), C(240, 240, 240), M.Metal, nc)
+	end
+	-- the rides there and back (you stand in a gondola and float over the lake)
+	WB.bjRides = WB.bjRides or {}
+	local function ropeRide(id, x1, x2, cz, arrive, msg, post, first)
+		local pts = {}
+		local n = math.floor(math.abs(x2 - x1) / 3)
+		for k = 0, n do
+			local x = x1 + (x2 - x1) * k / n
+			table.insert(pts, P(x, cableY(x) - 6, cz))
+		end
+		local tips = Lands.tipsAlong(pts, {
+			{ P(785, 0, cz), "🌊 নিচে লেক — কী সুন্দর দেখাচ্ছে!" },
+			{ P(760, 0, cz), "🔭 ওই যে সাদা গম্বুজ — স্পেস থিয়েটার!" },
+		}, first)
+		WB.bjRides[id] = { zone = z.id, kind = "ropeway", name = "সায়েন্স সিটি রোপওয়ে", pts = pts, arrive = arrive, face = V(x2 > x1 and 1 or -1, 0, 0), xp = 35, msg = msg, post = post, tips = tips, bn = true }
+	end
+	ropeRide("klRope", 700, 870, 76, CFrame.lookAt(P(882, 3, 64), P(882, 3, 40)), "🚡 রোপওয়ে চড়া শেষ! দারুণ লাগল তো?", "সায়েন্স সিটির রোপওয়েতে চড়ে লেকের উপর দিয়ে উড়লাম 🚡 #কলকাতা", "🚡 রোপওয়ে চলল! নিচে তাকাও")
+	ropeRide("klRopeBack", 870, 700, 84, CFrame.lookAt(P(688, 3, 64), P(688, 3, 40)), "🚡 ফিরে এলে! আবার চড়বে?", "সায়েন্স সিটির রোপওয়েতে আবার চড়লাম 🚡", "🚡 ফেরার পথে!")
+	for _, s in ipairs({ { A, "klRope" }, { B, "klRopeBack" } }) do
+		local booth = box(f, V(5, 6, 4), CFrame.new(s[1] + V(0, 3, -12)), C(200, 60, 50), M.Metal)
+		prompt(booth, "রোপওয়েতে চড়ো 🚡", "সায়েন্স সিটি রোপওয়ে", "bjRide", s[2])
+		label(booth, "🚡 রোপওয়েতে চড়ো", 5, C(255, 236, 170), 9, 1.5)
+		for k = 0, 2 do
+			addPerson({ zone = z.id, cf = CFrame.lookAt(s[1] + V(-3 + k * 3, 0.6, -18), s[1] + V(0, 0.6, -12)) })
+		end
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.ropeway = CFrame.lookAt(P(694, 3, 62), P(694, 3, 80))
 	Lands.klTalker(f, z, CFrame.lookAt(P(712, 0.6, 6), P(700, 0.6, 20)), "science", "বিজ্ঞানী দিদি")
 	for k = 0, 7 do
 		addPerson({ zone = z.id, path = { P(700 + k * 6, 0.6, -70), P(760, 0.6, -40 + k * 3), P(830, 0.6, -70 + k * 4) }, minY = o.Y - 20 })
@@ -43432,6 +43726,7 @@ function WB.build(catalog)
 			{ "🛕 কালীঘাট মন্দির", V(300, 0, -1036), "বাংলার পুরনো মন্দির" },
 			{ "🏏 ময়দান", V(-262, 0, -490), "বিশাল সবুজ মাঠ — ক্রিকেট খেলা চলছে" },
 			{ "🔭 সায়েন্স সিটি", V(720, 0, -72), "বিশাল গম্বুজ, গ্রহ-নক্ষত্র আর ডাইনোসর" },
+			{ "🚡 সায়েন্স সিটি রোপওয়ে", V(694, 0, 62), "লেকের উপর দিয়ে রোপওয়েতে চড়ো" },
 			{ "🌳 ইকো পার্ক", V(760, 0, -318), "লেক, নৌকা আর পৃথিবীর ৭ আশ্চর্য" },
 			{ "🏡 সবুজ ছায়া আবাসন", V(458, 0, -136), "আমাদের আবাসন — সুইমিং পুল আর বাগান" },
 			{ "🦆 পুকুরপাড়", V(250, 0, -762), "নারকেল গাছ আর হাঁস" },
@@ -46565,6 +46860,31 @@ local function makeKolkataTram(parent, front)
 	return m
 end
 
+-- 🚡 a ropeway gondola (Science City, Kolkata): a little red cabin with big windows, hanging from the cable
+local function makeGondola(parent)
+	local m = Instance.new("Model")
+	m.Name = "Gondola"
+	local red, white = C(210, 60, 50), C(242, 242, 245)
+	part(m, V(4.8, 0.3, 9.4), CFrame.new(0, -2, 0), C(90, 90, 96), Enum.Material.Metal)
+	for _, sx in ipairs({ -1, 1 }) do
+		part(m, V(0.2, 1.4, 9.4), CFrame.new(sx * 2.4, -1.2, 0), red, Enum.Material.Metal)
+		part(m, V(0.15, 2.6, 9.2), CFrame.new(sx * 2.4, 0.9, 0), C(180, 220, 240), Enum.Material.Glass, 0.65)
+	end
+	for _, zz in ipairs({ -4.7, 4.7 }) do
+		part(m, V(4.8, 1.4, 0.2), CFrame.new(0, -1.2, zz), red, Enum.Material.Metal)
+		part(m, V(4.6, 2.6, 0.15), CFrame.new(0, 0.9, zz), C(180, 220, 240), Enum.Material.Glass, 0.65)
+		for _, sx in ipairs({ -1, 1 }) do
+			part(m, V(0.3, 4.4, 0.3), CFrame.new(sx * 2.4, 0, zz), white, Enum.Material.Metal)
+		end
+	end
+	part(m, V(5, 0.5, 9.8), CFrame.new(0, 2.4, 0), white, Enum.Material.Metal)
+	part(m, V(2, 0.5, 3), CFrame.new(0, -1.6, 2.6), C(60, 60, 70), Enum.Material.Fabric) -- the bench
+	part(m, V(0.4, 3, 0.4), CFrame.new(0, 4, 0), C(60, 60, 66), Enum.Material.Metal) -- the hanger
+	part(m, V(1.2, 0.8, 2), CFrame.new(0, 5.6, 0), C(60, 60, 66), Enum.Material.Metal) -- the grip on the cable
+	m.Parent = parent
+	return m
+end
+
 -- a Thai long-tail boat: a long narrow hull, a bow wrapped in bright ribbons and flowers,
 -- a little canopy, and a car engine on a long pole at the back
 local function makeLongtail(parent)
@@ -46788,7 +47108,7 @@ function BJ.ride(info)
 	local isTuk = kind == "tuktuk" or kind == "rickshaw"
 	local isJeep = kind == "jeep"
 	local isLand = isTram or isTuk or isJeep
-	local isCap = kind == "capsule"
+	local isCap = kind == "capsule" or kind == "ropeway"
 	local isBal = kind == "balloon"
 	local isBoat = not (sled or isLand or isCap or isBal)
 	local longtail = kind == "longtail"
@@ -46829,7 +47149,7 @@ function BJ.ride(info)
 		veh = makeTramCar(fx(), true)
 		cars = { makeTramCar(fx(), false), makeTramCar(fx(), false) }
 	elseif isCap then
-		veh = makeCapsule(fx())
+		veh = kind == "ropeway" and makeGondola(fx()) or makeCapsule(fx())
 	elseif isBal then
 		veh = makeBalloon(fx())
 	elseif isTuk then
@@ -46850,7 +47170,7 @@ function BJ.ride(info)
 	-- speed: the toboggan has 3 modes (brake / normal / fast), the boat 4 rowing speeds
 	local MODES = sled and { 0.45, 1, 1.5 } or (isCap or isBal) and { 0.5, 1, 2, 3 } or (isTuk or isJeep) and { 0.75, 1, 1.5, 2 } or { 0.5, 1, 1.6, 2.4 }
 	local BASE = isCap and 4 or isBal and 9 or isTram and 6 or isJeep and 22 or kind == "rickshaw" and 8 or (isTuk or longtail) and 15 or (kind == "cruise" or kind == "waterbus" or kind == "sydferry") and 14 or (kind == "bumboat") and 7 or 6
-	local ICON = isCap and "🎡 Speed " or isBal and "🎈 Speed " or isTram and "🚋 Speed " or kind == "rickshaw" and "🚲 Speed " or isTuk and "🛺 Speed " or isJeep and "🚙 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or (kind == "cruise" or kind == "waterbus" or kind == "sydferry") and "⛴️ Speed " or "🛶 Speed "
+	local ICON = kind == "ropeway" and "🚡 Speed " or isCap and "🎡 Speed " or isBal and "🎈 Speed " or isTram and "🚋 Speed " or kind == "rickshaw" and "🚲 Speed " or isTuk and "🛺 Speed " or isJeep and "🚙 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or (kind == "cruise" or kind == "waterbus" or kind == "sydferry") and "⛴️ Speed " or "🛶 Speed "
 	if info.bn then
 		ICON = string.gsub(ICON, "Speed ", "গতি ")
 	end
@@ -50511,26 +50831,28 @@ local SKY = {
 -- { colour, transparency, wave size, wave speed, reflectance }
 local WATER = {
 	-- reflectance kept low: very shiny water looks like polished stone, especially on lower graphics settings
-	home = { RGB(20, 120, 160), 0.6, 0.18, 9, 0.3 }, spain = { RGB(18, 110, 165), 0.6, 0.2, 9, 0.3 },
-	brazil = { RGB(22, 130, 150), 0.6, 0.2, 9, 0.3 }, dubai = { RGB(30, 150, 160), 0.65, 0.15, 8, 0.25 },
-	usa = { RGB(22, 76, 108), 0.4, 0.32, 12, 0.3 }, -- the open Atlantic: deep navy with bigger waves
-	india = { RGB(78, 112, 100), 0.3, 0.06, 4, 0.35 }, -- the calm green-grey Yamuna mirrors the Taj
-	delhi = { RGB(70, 104, 96), 0.3, 0.08, 4, 0.32 }, -- the Yamuna again, and the long canals of Kartavya Path
-	london = { RGB(60, 82, 74), 0.35, 0.1, 6, 0.3 },
-	egypt = { RGB(58, 100, 86), 0.25, 0.08, 5, 0.32 }, -- the Nile: green-blue, slow and a little murky
+	-- like Kolkata's river: nearly opaque water with gentle ripples and a soft sky reflection reads as real water;
+	-- see-through water shows the sand underneath and looks like blue glass
+	home = { RGB(26, 108, 138), 0.2, 0.13, 7, 0.28 }, spain = { RGB(24, 102, 140), 0.2, 0.14, 7, 0.28 },
+	brazil = { RGB(26, 116, 132), 0.2, 0.14, 7, 0.28 }, dubai = { RGB(34, 128, 138), 0.22, 0.12, 6, 0.28 },
+	usa = { RGB(30, 74, 98), 0.15, 0.22, 9, 0.28 }, -- the open Atlantic: deep navy with bigger waves
+	india = { RGB(84, 108, 92), 0.14, 0.08, 4, 0.3 }, -- the calm green-grey Yamuna mirrors the Taj
+	delhi = { RGB(80, 104, 88), 0.14, 0.08, 4, 0.3 }, -- the Yamuna again, and the long canals of Kartavya Path
+	london = { RGB(70, 84, 72), 0.14, 0.1, 5, 0.28 },
+	egypt = { RGB(66, 100, 84), 0.14, 0.08, 5, 0.3 }, -- the Nile: green-blue, slow and a little murky
 	-- the Yellow River: thick yellow-brown mud water; Sydney harbour: deep blue
-	china = { RGB(170, 134, 66), 0.05, 0.12, 6, 0.25 }, australia = { RGB(15, 115, 165), 0.6, 0.2, 9, 0.3 },
-	singapore = { RGB(28, 112, 122), 0.5, 0.12, 7, 0.32 },
+	china = { RGB(170, 134, 66), 0.05, 0.12, 6, 0.25 }, australia = { RGB(22, 104, 140), 0.2, 0.14, 7, 0.28 },
+	singapore = { RGB(38, 108, 112), 0.16, 0.1, 6, 0.28 },
 	thailand = { RGB(118, 104, 66), 0.06, 0.1, 5, 0.3 },
 	kenya = { RGB(96, 92, 62), 0.08, 0.12, 4, 0.25 }, -- the muddy hippo pool
 	mexico = { RGB(70, 98, 66), 0.1, 0.1, 3, 0.2 }, -- the green canals of Xochimilco and the Chapultepec lake -- the Chao Phraya and the canals: muddy green-brown -- Marina Bay: green-blue, calm
 	kolkata = { RGB(108, 104, 80), 0.12, 0.1, 5, 0.28 }, -- the Hooghly: wide, slow and silty brown-green
-	korea = { RGB(52, 98, 108), 0.3, 0.12, 6, 0.3 }, -- the Han River: green-blue grey
-	japan = { RGB(48, 92, 104), 0.35, 0.12, 6, 0.3 }, -- the Sumida River and the palace moat
+	korea = { RGB(62, 98, 100), 0.14, 0.1, 5, 0.28 }, -- the Han River: green-blue grey
+	japan = { RGB(58, 94, 98), 0.14, 0.1, 5, 0.28 }, -- the Sumida River and the palace moat
 	-- murky Amazon: dark tea-brown, gentle ripples, a little reflective
 	amazon = { RGB(104, 80, 46), 0.06, 0.1, 5, 0.45 }, -- café-au-lait, murky: you can't see the bottom
 }
-local defaultWater = { RGB(20, 115, 150), 0.6, 0.18, 9, 0.3 }
+local defaultWater = { RGB(26, 108, 138), 0.2, 0.13, 7, 0.28 }
 local function inAmazon()
 	local c = workspace:GetAttribute("AmazonCenter")
 	local char = player.Character

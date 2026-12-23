@@ -348,6 +348,31 @@ local function makeKolkataTram(parent, front)
 	return m
 end
 
+-- 🚡 a ropeway gondola (Science City, Kolkata): a little red cabin with big windows, hanging from the cable
+local function makeGondola(parent)
+	local m = Instance.new("Model")
+	m.Name = "Gondola"
+	local red, white = C(210, 60, 50), C(242, 242, 245)
+	part(m, V(4.8, 0.3, 9.4), CFrame.new(0, -2, 0), C(90, 90, 96), Enum.Material.Metal)
+	for _, sx in ipairs({ -1, 1 }) do
+		part(m, V(0.2, 1.4, 9.4), CFrame.new(sx * 2.4, -1.2, 0), red, Enum.Material.Metal)
+		part(m, V(0.15, 2.6, 9.2), CFrame.new(sx * 2.4, 0.9, 0), C(180, 220, 240), Enum.Material.Glass, 0.65)
+	end
+	for _, zz in ipairs({ -4.7, 4.7 }) do
+		part(m, V(4.8, 1.4, 0.2), CFrame.new(0, -1.2, zz), red, Enum.Material.Metal)
+		part(m, V(4.6, 2.6, 0.15), CFrame.new(0, 0.9, zz), C(180, 220, 240), Enum.Material.Glass, 0.65)
+		for _, sx in ipairs({ -1, 1 }) do
+			part(m, V(0.3, 4.4, 0.3), CFrame.new(sx * 2.4, 0, zz), white, Enum.Material.Metal)
+		end
+	end
+	part(m, V(5, 0.5, 9.8), CFrame.new(0, 2.4, 0), white, Enum.Material.Metal)
+	part(m, V(2, 0.5, 3), CFrame.new(0, -1.6, 2.6), C(60, 60, 70), Enum.Material.Fabric) -- the bench
+	part(m, V(0.4, 3, 0.4), CFrame.new(0, 4, 0), C(60, 60, 66), Enum.Material.Metal) -- the hanger
+	part(m, V(1.2, 0.8, 2), CFrame.new(0, 5.6, 0), C(60, 60, 66), Enum.Material.Metal) -- the grip on the cable
+	m.Parent = parent
+	return m
+end
+
 -- a Thai long-tail boat: a long narrow hull, a bow wrapped in bright ribbons and flowers,
 -- a little canopy, and a car engine on a long pole at the back
 local function makeLongtail(parent)
@@ -571,7 +596,7 @@ function BJ.ride(info)
 	local isTuk = kind == "tuktuk" or kind == "rickshaw"
 	local isJeep = kind == "jeep"
 	local isLand = isTram or isTuk or isJeep
-	local isCap = kind == "capsule"
+	local isCap = kind == "capsule" or kind == "ropeway"
 	local isBal = kind == "balloon"
 	local isBoat = not (sled or isLand or isCap or isBal)
 	local longtail = kind == "longtail"
@@ -612,7 +637,7 @@ function BJ.ride(info)
 		veh = makeTramCar(fx(), true)
 		cars = { makeTramCar(fx(), false), makeTramCar(fx(), false) }
 	elseif isCap then
-		veh = makeCapsule(fx())
+		veh = kind == "ropeway" and makeGondola(fx()) or makeCapsule(fx())
 	elseif isBal then
 		veh = makeBalloon(fx())
 	elseif isTuk then
@@ -633,7 +658,7 @@ function BJ.ride(info)
 	-- speed: the toboggan has 3 modes (brake / normal / fast), the boat 4 rowing speeds
 	local MODES = sled and { 0.45, 1, 1.5 } or (isCap or isBal) and { 0.5, 1, 2, 3 } or (isTuk or isJeep) and { 0.75, 1, 1.5, 2 } or { 0.5, 1, 1.6, 2.4 }
 	local BASE = isCap and 4 or isBal and 9 or isTram and 6 or isJeep and 22 or kind == "rickshaw" and 8 or (isTuk or longtail) and 15 or (kind == "cruise" or kind == "waterbus" or kind == "sydferry") and 14 or (kind == "bumboat") and 7 or 6
-	local ICON = isCap and "🎡 Speed " or isBal and "🎈 Speed " or isTram and "🚋 Speed " or kind == "rickshaw" and "🚲 Speed " or isTuk and "🛺 Speed " or isJeep and "🚙 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or (kind == "cruise" or kind == "waterbus" or kind == "sydferry") and "⛴️ Speed " or "🛶 Speed "
+	local ICON = kind == "ropeway" and "🚡 Speed " or isCap and "🎡 Speed " or isBal and "🎈 Speed " or isTram and "🚋 Speed " or kind == "rickshaw" and "🚲 Speed " or isTuk and "🛺 Speed " or isJeep and "🚙 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or (kind == "cruise" or kind == "waterbus" or kind == "sydferry") and "⛴️ Speed " or "🛶 Speed "
 	if info.bn then
 		ICON = string.gsub(ICON, "Speed ", "গতি ")
 	end

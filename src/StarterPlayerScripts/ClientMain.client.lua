@@ -1977,26 +1977,28 @@ local SKY = {
 -- { colour, transparency, wave size, wave speed, reflectance }
 local WATER = {
 	-- reflectance kept low: very shiny water looks like polished stone, especially on lower graphics settings
-	home = { RGB(20, 120, 160), 0.6, 0.18, 9, 0.3 }, spain = { RGB(18, 110, 165), 0.6, 0.2, 9, 0.3 },
-	brazil = { RGB(22, 130, 150), 0.6, 0.2, 9, 0.3 }, dubai = { RGB(30, 150, 160), 0.65, 0.15, 8, 0.25 },
-	usa = { RGB(22, 76, 108), 0.4, 0.32, 12, 0.3 }, -- the open Atlantic: deep navy with bigger waves
-	india = { RGB(78, 112, 100), 0.3, 0.06, 4, 0.35 }, -- the calm green-grey Yamuna mirrors the Taj
-	delhi = { RGB(70, 104, 96), 0.3, 0.08, 4, 0.32 }, -- the Yamuna again, and the long canals of Kartavya Path
-	london = { RGB(60, 82, 74), 0.35, 0.1, 6, 0.3 },
-	egypt = { RGB(58, 100, 86), 0.25, 0.08, 5, 0.32 }, -- the Nile: green-blue, slow and a little murky
+	-- like Kolkata's river: nearly opaque water with gentle ripples and a soft sky reflection reads as real water;
+	-- see-through water shows the sand underneath and looks like blue glass
+	home = { RGB(26, 108, 138), 0.2, 0.13, 7, 0.28 }, spain = { RGB(24, 102, 140), 0.2, 0.14, 7, 0.28 },
+	brazil = { RGB(26, 116, 132), 0.2, 0.14, 7, 0.28 }, dubai = { RGB(34, 128, 138), 0.22, 0.12, 6, 0.28 },
+	usa = { RGB(30, 74, 98), 0.15, 0.22, 9, 0.28 }, -- the open Atlantic: deep navy with bigger waves
+	india = { RGB(84, 108, 92), 0.14, 0.08, 4, 0.3 }, -- the calm green-grey Yamuna mirrors the Taj
+	delhi = { RGB(80, 104, 88), 0.14, 0.08, 4, 0.3 }, -- the Yamuna again, and the long canals of Kartavya Path
+	london = { RGB(70, 84, 72), 0.14, 0.1, 5, 0.28 },
+	egypt = { RGB(66, 100, 84), 0.14, 0.08, 5, 0.3 }, -- the Nile: green-blue, slow and a little murky
 	-- the Yellow River: thick yellow-brown mud water; Sydney harbour: deep blue
-	china = { RGB(170, 134, 66), 0.05, 0.12, 6, 0.25 }, australia = { RGB(15, 115, 165), 0.6, 0.2, 9, 0.3 },
-	singapore = { RGB(28, 112, 122), 0.5, 0.12, 7, 0.32 },
+	china = { RGB(170, 134, 66), 0.05, 0.12, 6, 0.25 }, australia = { RGB(22, 104, 140), 0.2, 0.14, 7, 0.28 },
+	singapore = { RGB(38, 108, 112), 0.16, 0.1, 6, 0.28 },
 	thailand = { RGB(118, 104, 66), 0.06, 0.1, 5, 0.3 },
 	kenya = { RGB(96, 92, 62), 0.08, 0.12, 4, 0.25 }, -- the muddy hippo pool
 	mexico = { RGB(70, 98, 66), 0.1, 0.1, 3, 0.2 }, -- the green canals of Xochimilco and the Chapultepec lake -- the Chao Phraya and the canals: muddy green-brown -- Marina Bay: green-blue, calm
 	kolkata = { RGB(108, 104, 80), 0.12, 0.1, 5, 0.28 }, -- the Hooghly: wide, slow and silty brown-green
-	korea = { RGB(52, 98, 108), 0.3, 0.12, 6, 0.3 }, -- the Han River: green-blue grey
-	japan = { RGB(48, 92, 104), 0.35, 0.12, 6, 0.3 }, -- the Sumida River and the palace moat
+	korea = { RGB(62, 98, 100), 0.14, 0.1, 5, 0.28 }, -- the Han River: green-blue grey
+	japan = { RGB(58, 94, 98), 0.14, 0.1, 5, 0.28 }, -- the Sumida River and the palace moat
 	-- murky Amazon: dark tea-brown, gentle ripples, a little reflective
 	amazon = { RGB(104, 80, 46), 0.06, 0.1, 5, 0.45 }, -- café-au-lait, murky: you can't see the bottom
 }
-local defaultWater = { RGB(20, 115, 150), 0.6, 0.18, 9, 0.3 }
+local defaultWater = { RGB(26, 108, 138), 0.2, 0.13, 7, 0.28 }
 local function inAmazon()
 	local c = workspace:GetAttribute("AmazonCenter")
 	local char = player.Character
