@@ -220,6 +220,11 @@ local CATALOG = {
 			{ name = "Laksa", emoji = "🍜", price = 10, shape = "bowl", color = Color3.fromRGB(230, 140, 60) },
 			{ name = "Kaya Toast", emoji = "🍞", price = 5, shape = "slice", color = Color3.fromRGB(220, 170, 90) },
 		},
+		italy = {
+			{ name = "Pizza", emoji = "🍕", price = 7, shape = "slice", color = Color3.fromRGB(235, 170, 80) },
+			{ name = "Gelato", emoji = "🍨", price = 4, shape = "cone", color = Color3.fromRGB(240, 200, 210) },
+			{ name = "Spaghetti Carbonara", emoji = "🍝", price = 10, shape = "bowl", color = Color3.fromRGB(240, 210, 140) },
+		},
 		mexico = {
 			{ name = "Tacos al Pastor", emoji = "🌮", price = 8, shape = "slice", color = Color3.fromRGB(220, 160, 80) },
 			{ name = "Elote", emoji = "🌽", price = 4, shape = "stick", color = Color3.fromRGB(245, 210, 80) },
@@ -369,7 +374,7 @@ local function defaults()
 		followers = 0, autographs = {}, collectorBonus = false, footballWins = 0, haircutsDone = 0,
 		pets = {}, pet = "", outfits = { "default" }, outfit = "default", accs = {}, accOn = {},
 		pilotFlights = 0, trainings = 0, penaltyWins = 0,
-		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
+		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, romeCoins = {}, treviWish = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
 		homeCity = "home", -- the city you start in when you join (pick it in 📱 Travel)
 		stamps = {}, badges = {}, daily = {}, -- 🛂 World Passport stamps / city badges, today's challenges
 	}
@@ -3742,6 +3747,66 @@ promptHandlers.bkDeliver = function(plr)
 	end)
 end
 
+-- 🏛️ Rome: the treasure hunt (7 gold coins hidden at the landmarks) and the Trevi Fountain coin toss
+local function sendHunt(plr, new)
+	local d = Data[plr]
+	if d then
+		ClientRE:FireClient(plr, "romeHunt", { found = type(d.romeCoins) == "table" and d.romeCoins or {}, new = new })
+	end
+end
+actions.romeHuntGet = function(plr)
+	sendHunt(plr)
+end
+promptHandlers.romeCoin = function(plr, arg)
+	local s, d = Session[plr], Data[plr]
+	local pos = type(arg) == "string" and WB.romeCoins and WB.romeCoins[arg]
+	local root = getRoot(plr)
+	if not (pos and d and root) or s.zone ~= "italy" or (root.Position - pos).Magnitude > 30 then
+		return
+	end
+	d.romeCoins = type(d.romeCoins) == "table" and d.romeCoins or {}
+	if d.romeCoins[arg] then
+		return
+	end
+	d.romeCoins[arg] = true
+	local got, total = 0, 0
+	for id in pairs(WB.romeCoins) do
+		total += 1
+		if d.romeCoins[id] then
+			got += 1
+		end
+	end
+	addCash(plr, 50)
+	addXP(plr, 20, "Roman coin")
+	if got >= total then
+		addCash(plr, 500)
+		addXP(plr, 150, "Roman treasure hunt")
+		notify(plr, "🏆 TREASURE HUNT COMPLETE! All " .. total .. " golden Roman coins — +$500!", "good")
+		createPost(plr, "Found all " .. total .. " golden coins in the Rome treasure hunt 🪙🏛️ from the Colosseum to the Pantheon!")
+	else
+		notify(plr, "🪙 A golden Roman coin! (" .. got .. "/" .. total .. ") +$50 — press 📜 for the next riddle", "good")
+	end
+	sendHunt(plr, arg)
+end
+promptHandlers.trevi = function(plr)
+	local s, d = Session[plr], Data[plr]
+	local T = WB.trevi
+	local root = getRoot(plr)
+	if not (T and d and root) or s.zone ~= T.zone or (root.Position - T.rim).Magnitude > 40 then
+		return
+	end
+	if s.treviT and os.clock() - s.treviT < 3 then
+		return
+	end
+	s.treviT = os.clock()
+	ClientRE:FireClient(plr, "treviCoin", { to = T.water })
+	if not d.treviWish then
+		d.treviWish = true
+		addXP(plr, 25, "Trevi Fountain wish")
+		createPost(plr, "Threw a coin into the Trevi Fountain ⛲🪙 — that means I'll come back to Rome!")
+	end
+end
+
 -- 🇲🇽 Mexico City: the trajinera race round the Xochimilco canals, and the swan boats on the Chapultepec lake
 local MX_TIME = 180
 promptHandlers.mxRace = function(plr)
@@ -5672,6 +5737,14 @@ local STYLES = {
 		awnings = { C(0, 104, 71), C(206, 17, 38), C(240, 150, 40) },
 		traffic = { "car", "car", "bus", "taxi" }, taxiColor = C(232, 96, 150),
 	},
+	-- Rome: low ochre, terracotta and cream palazzi with green shutters; white taxis
+	rome = {
+		floors = { 3, 7 }, glass = 0.1, big = 0.05, trees = true,
+		walls = { { C(214, 160, 90), M.Plaster }, { C(196, 110, 72), M.Plaster }, { C(226, 190, 130), M.Plaster }, { C(205, 140, 100), M.Plaster }, { C(232, 206, 160), M.Plaster } },
+		glassColors = { C(70, 90, 100), C(90, 110, 115) }, windowGlass = C(50, 60, 66), frame = C(60, 90, 60),
+		awnings = { C(0, 120, 70), C(170, 40, 40), C(220, 200, 160) },
+		traffic = { "car", "car", "bus", "taxi" }, taxiColor = C(245, 245, 245),
+	},
 	riyadh = {
 		floors = { 4, 22 }, glass = 0.45, big = 0.35, palms = true,
 		walls = { { C(214, 190, 150), M.Sandstone }, { C(232, 220, 195), M.Limestone }, { C(196, 160, 115), M.Sandstone }, { C(240, 236, 226), M.Concrete } },
@@ -6741,7 +6814,7 @@ local CITY_PROPS = {
 	london = { "phonebox", "postbox" }, nyc = { "hydrant", "hotdog" }, paris = { "cafe", "morris" },
 	tokyo = { "vending", "lanterns" }, barcelona = { "mosaicbench", "orangetree" }, rio = { "coconut", "hydrant" },
 	cairo = { "spicestall", "spicestall" }, agra = { "chai", "cow" }, madrid = { "cafe", "orangetree" },
-	riyadh = { "coffeecart", "majlis" }, beijing = { "lanterns", "vending" }, sydney = { "cafe", "hydrant" }, singapore = { "vending", "cafe" }, bangkok = { "cafe", "vending" }, nairobi = { "cafe", "vending" }, mexico = { "cafe", "vending" },
+	riyadh = { "coffeecart", "majlis" }, beijing = { "lanterns", "vending" }, sydney = { "cafe", "hydrant" }, singapore = { "vending", "cafe" }, bangkok = { "cafe", "vending" }, nairobi = { "cafe", "vending" }, mexico = { "cafe", "vending" }, rome = { "cafe", "vending" },
 }
 
 local function cityGrid(z, opts)
@@ -7258,7 +7331,7 @@ local SNACK_LOOK = {
 	india = { C(240, 130, 30), C(255, 255, 255), "CHAAT & CHAI" }, space = { C(40, 45, 60), C(120, 200, 255), "SPACE FOOD" },
 	zoo = { C(60, 120, 50), C(255, 230, 120), "ZOO CAFÉ" },
 	china = { C(172, 34, 28), C(255, 215, 80), "饺子 DUMPLING HOUSE" }, australia = { C(0, 110, 60), C(255, 205, 0), "AUSSIE PIE SHOP" },
-	saudi = { C(0, 108, 53), C(255, 255, 255), "QAHWA & KABSA" }, singapore = { C(237, 41, 57), C(255, 255, 255), "HAWKER STALL" }, thailand = { C(165, 25, 49), C(255, 255, 255), "PAD THAI & MORE" }, kenya = { C(0, 102, 51), C(255, 255, 255), "NYAMA CHOMA GRILL" }, mexico = { C(0, 104, 71), C(255, 255, 255), "TACOS · ELOTES · CHURROS" }, amazon = { C(40, 90, 40), C(250, 200, 60), "JUNGLE LODGE CAFÉ" },
+	saudi = { C(0, 108, 53), C(255, 255, 255), "QAHWA & KABSA" }, singapore = { C(237, 41, 57), C(255, 255, 255), "HAWKER STALL" }, thailand = { C(165, 25, 49), C(255, 255, 255), "PAD THAI & MORE" }, kenya = { C(0, 102, 51), C(255, 255, 255), "NYAMA CHOMA GRILL" }, mexico = { C(0, 104, 71), C(255, 255, 255), "TACOS · ELOTES · CHURROS" }, italy = { C(0, 140, 69), C(255, 255, 255), "PIZZA · GELATO · PASTA" }, amazon = { C(40, 90, 40), C(250, 200, 60), "JUNGLE LODGE CAFÉ" },
 }
 
 -- snack counter: walk along it, each food has its own buy button
@@ -7338,6 +7411,7 @@ local HISTORY = {
 	madrid = { "MADRID, SPAIN", "👑 Madrid became the capital of Spain in 1561", "🏰 Its Royal Palace is one of the biggest palaces in Europe", "🖼️ The Prado art museum opened in 1819", "⛰️ At about 650 m high, it is one of the highest capitals in Europe" },
 	china = { "BEIJING, CHINA", "🧱 The Great Wall is over 21,000 km long and was built over 2,000 years", "🏯 The Forbidden City palace has almost 9,000 rooms", "🌊 The Yellow River is named after the yellow mud it carries", "🧭 Paper, the compass and fireworks were invented in China" },
 	australia = { "SYDNEY, AUSTRALIA", "🪃 Aboriginal people have lived in Australia for more than 60,000 years", "🎭 The Opera House opened in 1973 — its roof looks like sails", "🌉 The Harbour Bridge (1932) is nicknamed 'the Coathanger'", "🦘 Kangaroos and koalas live in the wild only in Australia" },
+	italy = { "ROME, ITALY", "🏟️ The Colosseum could hold about 50,000 people — nearly 2,000 years ago!", "⛲ Rome has more than 2,000 fountains", "🏛️ The Pantheon's dome is still the biggest dome in the world made of plain concrete", "🍕 Pizza comes from Italy — and gelato is Italian ice cream", "🗣️ 'Ciao!' means both 'Hello!' and 'Bye!'" },
 	mexico = { "MEXICO CITY, MEXICO", "🏛️ Mexico City is built on top of Tenochtitlan, the Aztec capital that stood on an island in a lake", "🌮 Tacos al pastor are cooked on a spinning spit, with a pineapple on top!", "🍫 Chocolate first came from Mexico and Central America — the Aztecs drank it as a bitter, spicy drink", "🌺 Xochimilco's floating gardens have been farmed since Aztec times", "🗣️ '¡Hola!' means 'Hello!' and '¡Gracias!' means 'Thank you!'" },
 	kenya = { "NAIROBI, KENYA", "🦒 Nairobi is the only capital city with a national park full of wild animals right next to it", "🏃 Kenya's runners are some of the fastest long-distance runners in the world", "☕ Kenyan tea and coffee are drunk all over the world", "🗣️ 'Jambo!' means 'Hello!' in Swahili", "🌍 The name Nairobi comes from a Maasai phrase meaning 'cool water'" },
 	thailand = { "BANGKOK, THAILAND", "🛕 Bangkok has more than 400 Buddhist temples, called 'wats'", "🛶 It was once called the 'Venice of the East' because of all its canals", "🐘 The elephant is Thailand's national animal", "🙏 People say hello with a 'wai': palms together and a little bow", "📜 Bangkok's full name in Thai is one of the longest place names in the world" },
@@ -7681,7 +7755,7 @@ local function airportArea(z)
 		london = { C(170, 20, 30), C(255, 255, 255) }, egypt = { C(30, 30, 30), C(235, 200, 120) }, india = { C(255, 140, 30), C(20, 100, 40) },
 		madrid = { C(245, 245, 245), C(95, 40, 125) }, saudi = { C(0, 108, 53), C(255, 255, 255) },
 		china = { C(190, 20, 30), C(255, 215, 0) }, australia = { C(0, 110, 60), C(255, 205, 0) }, singapore = { C(237, 41, 57), C(255, 255, 255) },
-		thailand = { C(45, 42, 110), C(255, 255, 255) }, kenya = { C(0, 102, 51), C(255, 255, 255) }, mexico = { C(0, 104, 71), C(206, 17, 38) },
+		thailand = { C(45, 42, 110), C(255, 255, 255) }, kenya = { C(0, 102, 51), C(255, 255, 255) }, mexico = { C(0, 104, 71), C(206, 17, 38) }, italy = { C(0, 140, 69), C(205, 33, 42) },
 	}
 	local wc = WELCOME[z.id]
 	if wc then
@@ -7726,6 +7800,7 @@ WB.ZONE_LIST = {
 	{ id = "thailand", name = "Bangkok, Thailand", short = "Bangkok", emoji = "🛕", origin = V(0, 0, 6000) },
 	{ id = "kenya", name = "Nairobi, Kenya", short = "Nairobi", emoji = "🦒", origin = V(3000, 0, 6000) },
 	{ id = "mexico", name = "Mexico City, Mexico", short = "Mexico City", emoji = "🌮", origin = V(-3000, 0, 6000) },
+	{ id = "italy", name = "Rome, Italy", short = "Rome", emoji = "🏛️", origin = V(6000, 0, 6000) },
 	{ id = "space", name = "The Moon", short = "Moon Base", emoji = "🌙", origin = V(0, 2500, -14000) },
 }
 WB.zones = {}
@@ -29369,6 +29444,956 @@ function Lands.buildMexico(z)
 	end
 end
 
+---------------- ITALY: Rome ----------------
+Lands.RO_TRAV, Lands.RO_MARBLE = C(214, 200, 174), C(236, 232, 222)
+
+-- a stone pine (Rome's "umbrella pine"): a tall bare trunk with a wide, flat crown
+function Lands.roPine(f, p, h)
+	h = h or 24
+	local nc = { CanCollide = false }
+	local lean = V(math.cos(h * 7) * 0.1, 1, math.sin(h * 7) * 0.1).Unit
+	local top = p + lean * h * 0.82
+	box(f, V(1.3, 1.3, (top - p).Magnitude), CFrame.lookAt((p + top) / 2, top), C(120, 82, 62), M.Wood)
+	Lands.blob(f, V(h * 0.85, h * 0.2, h * 0.85), CFrame.new(top + V(0, h * 0.05, 0)), C(60, 90, 48), M.LeafyGrass, nc)
+	Lands.blob(f, V(h * 0.55, h * 0.16, h * 0.55), CFrame.new(top + V(h * 0.12, h * 0.12, -h * 0.06)), C(70, 102, 54), M.LeafyGrass, nc)
+end
+
+-- a slim Italian cypress
+function Lands.roCypress(f, p, h)
+	Lands.blob(f, V(3.2, h, 3.2), CFrame.new(p + V(0, h / 2, 0)), C(40, 72, 42), M.LeafyGrass)
+end
+
+-- a classical column: base, shaft, capital and abacus (base = the bottom middle)
+function Lands.roColumn(f, base, h, d, shaft, cap)
+	cap = cap or Lands.RO_MARBLE
+	box(f, V(d * 1.45, d * 0.35, d * 1.45), CFrame.new(base + V(0, d * 0.175, 0)), cap, M.Marble)
+	vcyl(f, h - d * 0.9, d, base + V(0, d * 0.35 + (h - d * 0.9) / 2, 0), shaft, M.Marble)
+	box(f, V(d * 1.25, d * 0.4, d * 1.25), CFrame.new(base + V(0, h - d * 0.35, 0)), cap, M.Marble)
+	box(f, V(d * 1.5, d * 0.15, d * 1.5), CFrame.new(base + V(0, h - d * 0.075, 0)), cap, M.Marble)
+end
+
+-- fills the two top corners of a doorway so it reads as a round arch
+-- (top = the middle of the opening's top edge, t = along the wall, n = out of the wall, w = opening width, d = wall thickness)
+function Lands.roHaunch(f, top, t, n, w, d, col, mat)
+	local s = w * 0.32
+	local down = V(0, -1, 0)
+	for _, sg in ipairs({ 1, -1 }) do
+		local zv = CFrame.fromMatrix(Vector3.zero, n * sg, down).ZVector
+		local vertex = top + zv * (w / 2)
+		local centre = vertex + V(0, -s / 2, 0) - zv * (s / 2)
+		wedge(f, V(d, s, s), CFrame.fromMatrix(centre, n * sg, down), col, mat)
+	end
+end
+
+-- a gold Roman coin for the treasure hunt (it spins and sparkles on the players' screens)
+function Lands.roCoin(f, pos, id)
+	local c = box(f, V(0.35, 2, 2), CFrame.new(pos), C(240, 190, 50), M.Metal, { Reflectance = 0.3, CanCollide = false, Name = "RomeCoin" })
+	c.Shape = Enum.PartType.Cylinder
+	c:SetAttribute("Id", id)
+	local sp = Instance.new("Sparkles")
+	sp.SparkleColor = C(255, 220, 120)
+	sp.Parent = c
+	prompt(c, "Pick up the coin 🪙", "A golden Roman coin!", "romeCoin", id)
+	CollectionService:AddTag(c, "RomeCoin")
+	WB.romeCoins = WB.romeCoins or {}
+	WB.romeCoins[id] = pos
+	return c
+end
+
+-- a little scooter parked at the kerb (front = -Z)
+function Lands.roScooter(f, cf, col)
+	local nc = { CanCollide = false }
+	local dark = C(35, 35, 38)
+	Lands.blob(f, V(1.5, 1.8, 4), cf * CFrame.new(0, 1.6, 0.5), col, M.SmoothPlastic)
+	box(f, V(1.3, 2.4, 0.4), cf * CFrame.new(0, 2, -1.5), col, M.SmoothPlastic, nc)
+	box(f, V(1, 0.4, 1.8), cf * CFrame.new(0, 2.7, 0.7), C(120, 80, 55), M.Fabric, nc)
+	box(f, V(2, 0.2, 0.2), cf * CFrame.new(0, 3.6, -1.8), dark, M.Metal, nc)
+	box(f, V(0.2, 1.4, 0.2), cf * CFrame.new(0, 2.9, -1.8), dark, M.Metal, nc)
+	ball(f, 0.5, (cf * CFrame.new(0, 3.3, -2)).Position, C(255, 250, 220), M.Glass, nc)
+	for _, zz in ipairs({ -1.7, 1.7 }) do
+		local w = box(f, V(0.5, 1.4, 1.4), cf * CFrame.new(0, 0.7, zz), dark, M.Rubber, nc)
+		w.Shape = Enum.PartType.Cylinder
+	end
+end
+
+-- a Roman palazzo: plastered front with green-shuttered windows, a cornice and a tiled roof (front = -Z of cf, cf at ground)
+function Lands.roPalazzo(f, cf, w, h, d, col, win)
+	win = win or f
+	box(f, V(w, h, d), cf * CFrame.new(0, h / 2, d / 2), col, M.Plaster)
+	box(f, V(w + 0.6, 0.9, 1), cf * CFrame.new(0, h - 0.45, -0.3), col:Lerp(C(255, 255, 255), 0.25), M.Plaster, { CanCollide = false })
+	box(f, V(w + 0.2, 0.8, d + 0.6), cf * CFrame.new(0, h + 0.4, d / 2), C(172, 88, 60), M.Slate)
+	box(f, V(w + 0.1, 3.6, 0.3), cf * CFrame.new(0, 1.8, -0.05), col:Lerp(C(0, 0, 0), 0.18), M.Plaster, { CanCollide = false }) -- the darker ground floor
+	local floors = math.max(1, math.floor((h - 5) / 5))
+	local cols = math.max(1, math.floor(w / 6.5))
+	local sp = w / cols
+	for fl = 0, floors - 1 do
+		for i = 0, cols - 1 do
+			local x = -w / 2 + sp * (i + 0.5)
+			local y = 6.6 + fl * 5
+			box(win, V(3.2, 2.8, 0.15), cf * CFrame.new(x, y, -0.12), C(50, 86, 58), M.Wood, { CanCollide = false })
+			box(win, V(1.5, 2.6, 0.2), cf * CFrame.new(x, y, -0.2), C(40, 44, 48), M.Glass, { CanCollide = false })
+		end
+	end
+	for i = 0, cols - 1 do
+		box(win, V(2.4, 3, 0.2), cf * CFrame.new(-w / 2 + sp * (i + 0.5), 1.5, -0.25), C(55, 45, 40), M.Wood, { CanCollide = false })
+	end
+end
+
+-- 🏟️ THE COLOSSEUM: four storeys of arches round an oval, the outer ring broken away on the south side
+-- (showing the inner ring and a brick buttress), the seating rings inside, half the arena floor rebuilt in wood
+-- and the other half open, showing the maze of tunnels underneath where the animals and gladiators waited
+function Lands.roColosseum(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local cc = o + V(900, 0, -300)
+	local A, B, N = 75, 62, 56
+	local trav, travD = C(212, 198, 172), C(190, 176, 150)
+	local up = Vector3.yAxis
+	local SH, OPEN, WD = 12, 8.4, 3
+	local function E(a, b, th)
+		return cc + V(a * math.cos(th), 0, b * math.sin(th))
+	end
+	local function broken(th)
+		return math.sin(th) > 0.42
+	end
+	fillRect(z, 800, -390, 1000, -205, M.Cobblestone)
+	-- one ring of arches: "keep" says which bays stand; "jag" knocks the top storey off some bays
+	local function ring(a, b, storeys, attic, keep, jag)
+		for k = 0, N - 1 do
+			local th0, th1 = k / N * math.pi * 2, (k + 1) / N * math.pi * 2
+			local thm = (th0 + th1) / 2
+			if keep(thm) then
+				local p0, p1 = E(a, b, th0), E(a, b, th1)
+				local m = (p0 + p1) / 2
+				local t = (p1 - p0).Unit
+				local n = up:Cross(t)
+				local Lb = (p1 - p0).Magnitude
+				local pw = Lb * 0.34
+				local col = (k % 3 == 0) and travD or trav
+				local np = up:Cross((E(a, b, th0 + 0.01) - E(a, b, th0 - 0.01)).Unit)
+				local ns = (jag and jag(k)) and storeys - 1 or storeys
+				for si = 0, ns - 1 do
+					local y0 = si * SH
+					local pc = p0 + V(0, y0 + SH / 2, 0)
+					box(f, V(pw, SH, WD), CFrame.lookAt(pc, pc + np), col, M.Limestone)
+					vcyl(f, SH - 1, 1.3, p0 + np * 1.8 + V(0, y0 + (SH - 1) / 2, 0), trav, M.Limestone, nc)
+					local sc = m + V(0, y0 + OPEN + (SH - OPEN) / 2, 0)
+					box(f, V(Lb + 0.2, SH - OPEN, WD), CFrame.lookAt(sc, sc + n), col, M.Limestone)
+					Lands.roHaunch(f, m + V(0, y0 + OPEN, 0), t, n, Lb - pw, WD, col, M.Limestone)
+					local kc = m + n * 0.4 + V(0, y0 + SH - 0.4, 0)
+					box(f, V(Lb + 0.3, 0.8, WD + 1), CFrame.lookAt(kc, kc + n), trav, M.Limestone, nc)
+				end
+				if attic then
+					local ac = m + V(0, 3 * SH + 5, 0)
+					box(f, V(Lb + 0.2, 10, WD), CFrame.lookAt(ac, ac + n), col, M.Limestone)
+					local pp = p0 + np * 1.65 + V(0, 3 * SH + 5, 0)
+					box(f, V(1.1, 10, 0.5), CFrame.lookAt(pp, pp + np), trav, M.Limestone, nc)
+					if k % 2 == 0 then
+						local wc = m + n * 1.55 + V(0, 3 * SH + 5.5, 0)
+						box(f, V(1.8, 2.6, 0.3), CFrame.lookAt(wc, wc + n), C(45, 40, 35), M.Slate, nc)
+					end
+					local tc = m + n * 0.3 + V(0, 4 * SH - 1.5, 0)
+					box(f, V(Lb + 0.3, 1, WD + 0.8), CFrame.lookAt(tc, tc + n), trav, M.Limestone, nc)
+				end
+				-- where the standing wall stops, a sloping brick buttress holds up its end
+				if a == A and (not keep(thm + math.pi * 2 / N) or not keep(thm - math.pi * 2 / N)) then
+					local fwd = not keep(thm + math.pi * 2 / N)
+					local e = fwd and p1 or p0
+					local dir = fwd and t or -t
+					local bc = e + dir * 5 + V(0, 23, 0)
+					wedge(f, V(WD + 0.6, 46, 10), CFrame.lookAt(bc, bc + dir), C(165, 105, 75), M.Brick)
+				end
+			end
+		end
+	end
+	ring(A, B, 3, true, function(th)
+		return not broken(th)
+	end)
+	ring(A - 7, B - 7, 3, false, broken, function(k)
+		return k % 4 == 1
+	end)
+	for k = 0, N - 1, 2 do -- stumps of the fallen outer ring
+		local th = (k + 0.5) / N * math.pi * 2
+		if broken(th) then
+			local p = E(A, B, th)
+			local h = 2 + (k * 7) % 5
+			box(f, V(2.6, h, WD), CFrame.lookAt(p + V(0, h / 2, 0), p + V(0, h / 2, 0) + (p - cc) * V(1, 0, 1)), travD, M.Limestone)
+		end
+	end
+	-- the seating rings (the marble seats are long gone: only the brick and stone banks are left)
+	local AA, AB, OA, OB = 40, 25, A - 10, B - 10
+	local TIERS, MS = 6, 40
+	for j = 0, TIERS - 1 do
+		local u = (j + 0.5) / TIERS
+		local a, b = AA + (OA - AA) * u, AB + (OB - AB) * u
+		local top = 4 + j * 4.2
+		local bot = j == 0 and -8 or 0
+		local h = top - bot
+		for k = 0, MS - 1 do
+			local th0, th1 = k / MS * math.pi * 2, (k + 1) / MS * math.pi * 2
+			if math.abs(math.sin((th0 + th1) / 2)) > 0.12 then
+				local p0, p1 = E(a, b, th0), E(a, b, th1)
+				local m = (p0 + p1) / 2 + V(0, bot + h / 2, 0)
+				box(f, V(4.8, h, (p1 - p0).Magnitude + 0.5), CFrame.lookAt(m, p1 + V(0, bot + h / 2, 0)), j % 2 == 0 and C(190, 168, 138) or C(174, 146, 116), M.Brick)
+			end
+		end
+	end
+	-- the arena: a wooden floor on the east half, the tunnels (hypogeum) open on the west half
+	box(f, V(40, 0.6, 50), CFrame.new(cc + V(20, 0.3, 0)), C(185, 150, 105), M.WoodPlanks)
+	local pits = { { -36, -10, 0, 10 }, { -30, -16, 0, 16 }, { -20, -21, 0, 21 } }
+	for _, q in ipairs(pits) do
+		fillRect(z, 900 + q[1], -300 + q[2], 900 + q[3], -300 + q[4], M.Ground, 10)
+	end
+	for _, q in ipairs(pits) do
+		fillRect(z, 900 + q[1], -300 + q[2], 900 + q[3], -300 + q[4], M.Air, 8)
+	end
+	for _, zz in ipairs({ -18, -14, -10, -6, -2, 2, 6, 10, 14, 18 }) do
+		local az = math.abs(zz)
+		local xmin = az <= 10 and -35 or az <= 16 and -29 or -19
+		local L = -1 - xmin
+		box(f, V(L, 7, 1), CFrame.new(cc + V(xmin + L / 2, -4.5, zz)), C(160, 110, 80), M.Brick)
+		for x = xmin + 5, -4, 8 do
+			local ar = box(f, V(1.05, 3, 3), CFrame.new(cc + V(x, -6.5, zz)), C(60, 45, 35), M.Slate, nc)
+			ar.Shape = Enum.PartType.Cylinder
+			ar.CFrame = CFrame.new(cc + V(x, -5.5, zz)) * CFrame.Angles(0, math.rad(90), 0)
+		end
+	end
+	wedge(f, V(3, 8, 14), CFrame.lookAt(cc + V(-7, -4, 0), cc + V(-20, -4, 0)), C(150, 110, 70), M.WoodPlanks)
+	for _, sz in ipairs({ -1, 1 }) do
+		box(f, V(0.3, 1.6, 18), CFrame.new(cc + V(0.2, 1.4, sz * 11)), C(70, 55, 40), M.Wood)
+	end
+	Lands.roCoin(f, cc + V(-24, -6.8, 0), "colosseum")
+	-- floodlights for the night
+	for k = 0, 5 do
+		local th = (k + 0.5) / 6 * math.pi * 2
+		local p = E(A + 14, B + 14, th) + V(0, 0.6, 0)
+		WB.bcnNight(f, p, 60, 2.6, C(255, 215, 160), E(A, B, th) + V(0, 30, 0))
+	end
+	WB.bcnNight(f, cc + V(0, 20, 0), 60, 1.4, C(255, 200, 140))
+	local s = sign(f, "🏟️ THE COLOSSEUM · finished in 80 AD", CFrame.lookAt(cc + V(30, 4, B + 16), cc + V(30, 4, B + 40)), V(18, 2, 0.4), C(60, 45, 35), C(255, 225, 160))
+	s.CanCollide = false
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.4, 4, 0.4), CFrame.new(cc + V(30 + sx * 7, 2, B + 16)), C(60, 50, 40), M.Metal)
+	end
+	addPerson({ zone = z.id, path = { cc + V(10, 0.9, -14), cc + V(36, 0.9, 0), cc + V(10, 0.9, 14) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { E(A + 8, B + 8, 0.3), E(A + 8, B + 8, 1.6), E(A + 8, B + 8, 2.8) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(cc + V(3, 0.9, 6), cc + V(-20, -4, 0)), wave = true })
+	WB.ro = WB.ro or {}
+	WB.ro.arena = CFrame.lookAt(cc + V(24, 3.6, 0), cc + V(-10, 3.6, 0))
+end
+
+-- a Roman triumphal arch (cf at the ground in the middle; the way through runs along cf's Z)
+function Lands.roArch(f, cf, s, col, triple, text)
+	local nc = { CanCollide = false }
+	local W, D, H, AT = (triple and 26 or 16) * s, 8 * s, 21 * s, 8 * s
+	local cw, ch = 7.4 * s, (triple and 13 or 14) * s
+	local function bx(size, x, y, zz, c, m, ex)
+		return box(f, size, cf * CFrame.new(x, y, zz), c or col, m or M.Marble, ex)
+	end
+	local t, n = cf.RightVector, cf.LookVector
+	local function haunch(x, y, w)
+		Lands.roHaunch(f, (cf * CFrame.new(x, y, 0)).Position, t, n, w, D, col, M.Marble)
+	end
+	local colX
+	if triple then
+		local p1, p2, sw, sh = 2.6 * s, 3.3 * s, 3.6 * s, 7.5 * s
+		for _, q in ipairs({ { -W / 2 + p1 / 2, p1 }, { -cw / 2 - p2 / 2, p2 }, { cw / 2 + p2 / 2, p2 }, { W / 2 - p1 / 2, p1 } }) do
+			bx(V(q[2], H, D), q[1], H / 2, 0)
+		end
+		for _, sx in ipairs({ -1, 1 }) do
+			local x = sx * (cw / 2 + p2 + sw / 2)
+			bx(V(sw + 0.1, H - sh, D), x, sh + (H - sh) / 2, 0)
+			haunch(x, sh, sw)
+		end
+		colX = { -W / 2 + p1 / 2, -cw / 2 - p2 / 2, cw / 2 + p2 / 2, W / 2 - p1 / 2 }
+	else
+		local pw = (W - cw) / 2
+		for _, sx in ipairs({ -1, 1 }) do
+			bx(V(pw, H, D), sx * (cw / 2 + pw / 2), H / 2, 0)
+		end
+		colX = { -cw / 2 - pw / 2, cw / 2 + pw / 2 }
+	end
+	bx(V(cw + 0.1, H - ch, D), 0, ch + (H - ch) / 2, 0)
+	haunch(0, ch, cw)
+	bx(V(W + 1, 0.8 * s, D + 1), 0, H + 0.4 * s, 0)
+	bx(V(W, AT, D), 0, H + 0.8 * s + AT / 2, 0)
+	bx(V(W + 0.6, 0.6 * s, D + 0.6), 0, H + 0.8 * s + AT + 0.3 * s, 0)
+	for _, sz in ipairs({ -1, 1 }) do
+		local sc = cf * CFrame.new(0, H + 0.8 * s + AT / 2, sz * (D / 2 + 0.12))
+		local sp, lab = sign(f, text or "SPQR", sz < 0 and sc or sc * CFrame.Angles(0, math.pi, 0), V(W * 0.5, AT * 0.6, 0.1), col:Lerp(C(0, 0, 0), 0.06), C(90, 75, 55))
+		sp.CanCollide = false
+		if lab then
+			lab.Font = Enum.Font.Garamond
+		end
+		for _, x in ipairs(colX) do
+			local zc = sz * (D / 2 + 1.2 * s)
+			bx(V(2.6 * s, 4 * s, 2.6 * s), x, 2 * s, zc)
+			Lands.roColumn(f, (cf * CFrame.new(x, 4 * s, zc)).Position, H - 4 * s, 1.4 * s, col:Lerp(C(200, 180, 150), 0.3), col)
+			if triple then
+				bx(V(2.6 * s, 0.8 * s, 2.6 * s), x, H + 0.4 * s, zc)
+				Lands.blob(f, V(1.6, 4, 1.4) * s, cf * CFrame.new(x, H + 2.8 * s, zc), col:Lerp(C(120, 100, 80), 0.2), M.Marble, nc)
+				ball(f, 1.1 * s, (cf * CFrame.new(x, H + 5.2 * s, zc)).Position, col:Lerp(C(120, 100, 80), 0.2), M.Marble, nc)
+			end
+		end
+	end
+end
+
+-- 🏺 THE ROMAN FORUM: temple ruins along the Sacred Way, two triumphal arches, the Senate house and fallen columns
+function Lands.roForum(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local trav, marble, granite = C(200, 186, 160), Lands.RO_MARBLE, C(160, 155, 150)
+	fillRect(z, 600, -385, 800, -215, M.Ground)
+	fillRect(z, 560, -308, 600, -292, M.Pavement)
+	box(f, V(232, 0.4, 9), CFrame.new(P(716, LIFT, -300)), C(120, 118, 112), M.Cobblestone) -- the Sacred Way
+	-- Temple of Saturn: a high podium and eight columns holding up the inscription
+	local ts = P(640, 0, -336)
+	box(f, V(26, 7, 18), CFrame.new(ts + V(0, 3.5, 0)), trav, M.Limestone)
+	for i = 0, 5 do
+		Lands.roColumn(f, ts + V(-10 + i * 4, 7, 7), 15, 1.7, granite, marble)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		Lands.roColumn(f, ts + V(sx * 10, 7, 3), 15, 1.7, granite, marble)
+	end
+	box(f, V(24, 3, 7), CFrame.new(ts + V(0, 23.5, 5)), trav, M.Limestone)
+	local ins, il = sign(f, "SENATVS POPVLVSQVE ROMANVS\nINCENDIO CONSVMPTVM RESTITVIT", CFrame.lookAt(ts + V(0, 23.5, 8.62), ts + V(0, 23.5, 40)), V(22, 2.4, 0.2), trav, C(80, 70, 55))
+	ins.CanCollide = false
+	if il then
+		il.Font = Enum.Font.Garamond
+	end
+	Lands.roCoin(f, ts + V(0, 1.2, 12), "forum")
+	-- Temple of Castor and Pollux: three tall white columns on a crumbling podium
+	local tcp = P(705, 0, -345)
+	box(f, V(18, 9, 22), CFrame.new(tcp + V(0, 4.5, 0)), C(150, 132, 112), M.Rock)
+	for i = -1, 1 do
+		Lands.roColumn(f, tcp + V(i * 5, 9, 6), 20, 2, marble, marble)
+	end
+	box(f, V(15, 3, 3.4), CFrame.new(tcp + V(0, 30.5, 6)), marble, M.Marble)
+	-- the round Temple of Vesta, where the sacred fire was kept burning
+	local tv = P(752, 0, -336)
+	vcyl(f, 3, 16, tv + V(0, 1.5, 0), trav, M.Limestone)
+	local prev
+	for k = 0, 6 do
+		local a = k / 20 * math.pi * 2 + 1.2
+		local p = tv + V(math.cos(a) * 6.6, 3, math.sin(a) * 6.6)
+		Lands.roColumn(f, p, 11, 1, marble, marble)
+		if prev then
+			local m = (prev + p) / 2 + V(0, 11.8, 0)
+			box(f, V(1.6, 1.6, (p - prev).Magnitude + 0.6), CFrame.lookAt(m, p + V(0, 11.8, 0)), marble, M.Marble)
+		end
+		prev = p
+	end
+	-- the Basilica Julia: a marble floor and the stumps of its columns
+	box(f, V(66, 0.8, 16), CFrame.new(P(700, 0.4, -317)), C(212, 206, 194), M.Marble)
+	for x = 670, 730, 6 do
+		for _, zz in ipairs({ -322, -312 }) do
+			local h = 1.2 + ((x * 3 + zz) % 5) * 0.6
+			vcyl(f, h, 1.8, P(x, 0.8 + h / 2, zz), C(222, 214, 200), M.Marble)
+		end
+	end
+	-- the Senate house (Curia) and the Arch of Septimius Severus
+	local cu = P(665, 0, -258)
+	box(f, V(20, 22, 26), CFrame.new(cu + V(0, 11, 0)), C(172, 112, 82), M.Brick)
+	box(f, V(21, 1, 27), CFrame.new(cu + V(0, 22.5, 0)), C(150, 98, 72), M.Brick)
+	WB.tri(f, cu + V(-10.5, 23, -13.2), cu + V(10.5, 23, -13.2), cu + V(0, 28, -13.2), 0.8, C(172, 112, 82), M.Brick)
+	box(f, V(4.5, 9, 0.3), CFrame.new(cu + V(0, 4.5, -13.2)), C(70, 60, 40), M.Metal, nc) -- bronze doors
+	box(f, V(12, 1, 3), CFrame.new(cu + V(0, 0.5, -14.5)), trav, M.Limestone)
+	Lands.roArch(f, CFrame.new(P(632, 0, -270)) * CFrame.Angles(0, math.pi / 2, 0), 0.9, C(222, 214, 196), true, "SPQR")
+	-- the Column of Phocas, the last monument put up in the Forum
+	local cph = P(690, 0, -282)
+	for i = 0, 2 do
+		box(f, V(9 - i * 2, 1.4, 9 - i * 2), CFrame.new(cph + V(0, 0.7 + i * 1.4, 0)), trav, M.Limestone)
+	end
+	Lands.roColumn(f, cph + V(0, 4.2, 0), 22, 1.6, marble, marble)
+	-- fallen column drums
+	for i, q in ipairs({ { 620, -320, 0 }, { 660, -322, 1 }, { 728, -286, 0 }, { 744, -312, 1 }, { 682, -350, 0 }, { 770, -280, 1 } }) do
+		local c = box(f, V(4 + i % 3, 1.8, 1.8), CFrame.new(P(q[1], 0.8, q[2])) * CFrame.Angles(0, q[3] * math.pi / 2 + i * 0.3, 0), C(220, 212, 198), M.Marble)
+		c.Shape = Enum.PartType.Cylinder
+	end
+	-- the Arch of Titus at the top of the Sacred Way
+	Lands.roArch(f, CFrame.new(P(805, 0, -300)) * CFrame.Angles(0, math.pi / 2, 0), 0.9, C(226, 220, 206), false, "SPQR")
+	-- pines along the Palatine Hill and cypresses by the temples
+	local tf = folder("ForumTrees", f)
+	for x = 612, 796, 23 do
+		Lands.roPine(tf, P(x, 0, -376 + (x % 3) * 2), 20 + (x % 4) * 2)
+	end
+	for _, q in ipairs({ { 772, -350 }, { 778, -330 }, { 614, -250 }, { 728, -250 }, { 748, -232 } }) do
+		Lands.roCypress(tf, P(q[1], 0, q[2]), 18)
+	end
+	local fs = sign(f, "🏺 ROMAN FORUM · Forum Romanum", CFrame.lookAt(P(604, 5, -310), P(570, 5, -310)), V(16, 2, 0.4), C(60, 45, 35), C(255, 225, 160))
+	fs.CanCollide = false
+	box(f, V(0.4, 5, 0.4), CFrame.new(P(604, 2.5, -302.5)), C(60, 50, 40), M.Metal)
+	box(f, V(0.4, 5, 0.4), CFrame.new(P(604, 2.5, -317.5)), C(60, 50, 40), M.Metal)
+	addPerson({ zone = z.id, path = { P(612, 0.6, -302), P(790, 0.6, -302) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { P(700, 1.2, -314), P(660, 0.6, -326), P(640, 0.6, -322) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(P(700, 0.6, -330), P(705, 20, -345)) })
+	WB.ro = WB.ro or {}
+	WB.ro.forum = CFrame.lookAt(P(612, 3, -300), P(660, 3, -300))
+end
+
+-- 🏛️ THE PANTHEON: the columned porch with its inscription, and the round hall you can walk into, under a coffered
+-- dome with the open "eye" (oculus) at the top letting a beam of sunlight in
+function Lands.roPantheon(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local rc = P(-165, 0, -64)
+	local R, WT, WH, NS = 26, 4, 30, 32
+	local trav, grey, granite, brick = C(212, 198, 172), C(182, 178, 170), C(150, 146, 142), C(176, 132, 102)
+	vcyl(f, 0.4, 2 * R + 1, rc + V(0, LIFT + 0.05, 0), C(204, 194, 178), M.Marble)
+	vcyl(f, 0.42, 30, rc + V(0, LIFT + 0.07, 0), C(150, 80, 70), M.Marble)
+	vcyl(f, 0.44, 25, rc + V(0, LIFT + 0.09, 0), C(214, 206, 190), M.Marble)
+	for k = 0, 7 do
+		local a = k / 8 * math.pi * 2
+		box(f, V(4, 0.44, 4), CFrame.new(rc + V(math.cos(a) * 19, LIFT + 0.09, math.sin(a) * 19)) * CFrame.Angles(0, a + math.pi / 4, 0), granite, M.Granite, nc)
+	end
+	-- the round wall (brick outside, marble inside), open at the front for the great door
+	for k = 0, NS - 1 do
+		local a = (k + 0.5) / NS * math.pi * 2
+		local dir = V(math.cos(a), 0, math.sin(a))
+		local p = rc + dir * (R + WT / 2)
+		local chord = 2 * (R + WT) * math.sin(math.pi / NS) + 0.4
+		local front = dir.Z > 0.97
+		local y0 = front and 16 or 0
+		local pc = p + V(0, (y0 + WH) / 2, 0)
+		box(f, V(chord, WH - y0, WT), CFrame.lookAt(pc, pc + dir), brick, M.Brick)
+		if not front then
+			local ic = rc + dir * (R - 0.15) + V(0, 10, 0)
+			local ichord = 2 * R * math.sin(math.pi / NS) + 0.2
+			box(f, V(ichord, 20, 0.3), CFrame.lookAt(ic, ic + dir), C(214, 204, 186), M.Marble, nc)
+			local uc = rc + dir * (R - 0.15) + V(0, 25.5, 0)
+			box(f, V(ichord, 9, 0.3), CFrame.lookAt(uc, uc + dir), C(226, 220, 206), M.Marble, nc)
+			if k % 4 == 1 then -- little shrines round the walls
+				local sc = rc + dir * (R - 1.2)
+				box(f, V(5, 7, 1.6), CFrame.lookAt(sc + V(0, 3.5, 0), sc + V(0, 3.5, 0) + dir), C(196, 160, 130), M.Marble)
+				box(f, V(6, 0.8, 2.2), CFrame.lookAt(sc + V(0, 7.4, 0), sc + V(0, 7.4, 0) + dir), C(226, 220, 206), M.Marble, nc)
+				box(f, V(2.4, 3.6, 0.2), CFrame.lookAt(sc - dir * 0.82 + V(0, 3.8, 0), sc + V(0, 3.8, 0)), C(70, 60, 55), M.Slate, nc)
+			end
+		end
+	end
+	-- the dome: rings of coffered concrete, leaving the oculus open
+	local DR = R + 1.5
+	local phiMax = math.acos(4.5 / DR)
+	for i = 0, 7 do
+		local p0, p1 = phiMax * i / 8, phiMax * (i + 1) / 8
+		local pm = (p0 + p1) / 2
+		local rr = DR * math.cos(pm)
+		local n = math.max(10, math.floor(NS * math.cos(pm) + 0.5))
+		local arc = DR * (p1 - p0) + 0.5
+		local chord = 2 * rr * math.sin(math.pi / n) + 0.6
+		for k = 0, n - 1 do
+			local a = (k + 0.5) / n * math.pi * 2
+			local nrm = V(math.cos(pm) * math.cos(a), math.sin(pm), math.cos(pm) * math.sin(a))
+			local upv = V(-math.sin(pm) * math.cos(a), math.cos(pm), -math.sin(pm) * math.sin(a))
+			box(f, V(3, arc, chord), CFrame.fromMatrix(rc + V(0, WH, 0) + nrm * DR, nrm, upv), (i + k) % 2 == 0 and grey or C(168, 164, 156), M.Concrete)
+		end
+	end
+	local topY = WH + DR * math.sin(phiMax)
+	for k = 0, 11 do
+		local a = k / 12 * math.pi * 2
+		box(f, V(0.8, 0.6, 2.6), CFrame.lookAt(rc + V(math.cos(a) * 4.6, topY + 0.5, math.sin(a) * 4.6), rc + V(0, topY + 0.5, 0)), C(150, 120, 60), M.Metal, nc) -- the bronze rim of the oculus
+	end
+	-- sunlight pouring in through the oculus
+	local beam = box(f, V(8.4, topY, 8.4), CFrame.new(rc + V(0, topY / 2, 0)), C(255, 244, 214), M.SmoothPlastic, { Transparency = 0.93, CanCollide = false, CanQuery = false, CastShadow = false })
+	beam.Shape = Enum.PartType.Cylinder
+	beam.Size = V(topY, 8.4, 8.4)
+	beam.CFrame = CFrame.new(rc + V(0, topY / 2, 0)) * CFrame.Angles(0, 0, math.rad(90))
+	local lp = box(f, V(1, 1, 1), CFrame.new(rc + V(0, topY - 1, 0)), C(255, 255, 255), M.SmoothPlastic, { Transparency = 1, CanCollide = false, CanQuery = false })
+	local sl = Instance.new("SpotLight")
+	sl.Face, sl.Angle, sl.Range, sl.Brightness, sl.Color = Enum.NormalId.Bottom, 22, 60, 3, C(255, 240, 210)
+	sl.Parent = lp
+	WB.bcnNight(f, rc + V(0, 12, 0), 40, 1.6, C(255, 210, 150))
+	Lands.roCoin(f, rc + V(0, 1.4, 0), "pantheon")
+	box(f, V(8, 3, 3), CFrame.new(rc + V(0, 1.5, -R + 3)), C(226, 220, 206), M.Marble) -- the high altar
+	-- the block joining the hall to the porch, with the doorway and its bronze doors
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(14, 30, 10), CFrame.new(P(-165 + sx * 11, 15, -33)), trav, M.Limestone)
+		box(f, V(0.4, 15, 4), CFrame.new(P(-165 + sx * 3.8, 7.5, -32)), C(80, 70, 50), M.Metal, nc)
+	end
+	box(f, V(8.2, 14, 10), CFrame.new(P(-165, 23, -33)), trav, M.Limestone)
+	-- the porch: 16 granite columns, the inscription and the pediment
+	box(f, V(36, 1.2, 15), CFrame.new(P(-165, 0.6, -21)), trav, M.Limestone)
+	box(f, V(36, 0.6, 2), CFrame.new(P(-165, 0.3, -12.8)), trav, M.Limestone)
+	local xs = {}
+	for i = 0, 7 do
+		xs[i] = -14.7 + i * 4.2
+		Lands.roColumn(f, P(-165 + xs[i], 1.2, -15.5), 18, 2.2, granite, Lands.RO_MARBLE)
+	end
+	for _, zz in ipairs({ -20.5, -25.5 }) do
+		for _, i in ipairs({ 0, 2, 5, 7 }) do
+			Lands.roColumn(f, P(-165 + xs[i], 1.2, zz), 18, 2.2, granite, Lands.RO_MARBLE)
+		end
+	end
+	box(f, V(34, 3, 14), CFrame.new(P(-165, 20.7, -21.5)), trav, M.Limestone)
+	local ins, il = sign(f, "M·AGRIPPA·L·F·COS·TERTIVM·FECIT", CFrame.lookAt(P(-165, 20.7, -14.42), P(-165, 20.7, 10)), V(26, 1.8, 0.1), trav, C(70, 60, 50))
+	ins.CanCollide = false
+	if il then
+		il.Font = Enum.Font.Garamond
+	end
+	WB.tri(f, P(-182, 22.2, -14.8), P(-148, 22.2, -14.8), P(-165, 30, -14.8), 1.5, trav, M.Limestone)
+	local ang = math.atan2(7.8, 17)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(18.7, 0.8, 13.6), CFrame.new(P(-165 + sx * 8.5, 26.3, -21.4)) * CFrame.Angles(0, 0, -sx * ang), C(130, 132, 135), M.Slate)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		WB.bcnNight(f, P(-165 + sx * 12, 0.6, -13), 60, 2.4, C(255, 220, 170), P(-165, 22, -16))
+	end
+	local s = sign(f, "🏛️ PANTHEON · nearly 2,000 years old", CFrame.lookAt(P(-140, 3, -13), P(-140, 3, 10)), V(12, 1.6, 0.3), C(60, 45, 35), C(255, 225, 160))
+	s.CanCollide = false
+	addPerson({ zone = z.id, path = { rc + V(-14, 0.9, 10), rc + V(0, 0.9, -16), rc + V(14, 0.9, 10) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(rc + V(4, 0.9, 6), rc + V(0, 40, 0)) })
+	addPerson({ zone = z.id, path = { P(-180, 1.8, -18), P(-150, 1.8, -18) }, minY = o.Y - 20 })
+	WB.ro = WB.ro or {}
+	WB.ro.pantheon = CFrame.lookAt(rc + V(0, 3.6, 16), rc + V(0, 3.6, -10))
+end
+
+-- ⛲ THE TREVI FOUNTAIN: a palace front with a triumphal arch, Oceanus in his shell chariot pulled by sea horses,
+-- water tumbling over carved rocks into a big turquoise pool. Throw a coin in!
+function Lands.roTrevi(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local c = o + V(-55, 0, -55)
+	local trav, white, rockC = C(226, 216, 196), C(240, 236, 228), C(214, 204, 182)
+	local wet = { Transparency = 0.4, CanCollide = false, CanQuery = false, CastShadow = false }
+	-- the palace behind
+	box(f, V(84, 30, 26), CFrame.new(c + V(0, 15, -30)), trav, M.Limestone)
+	box(f, V(85, 1.6, 27), CFrame.new(c + V(0, 30.8, -30)), C(236, 228, 210), M.Limestone)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, x in ipairs({ 16, 24, 32, 40 }) do
+			box(f, V(1.6, 26, 0.8), CFrame.new(c + V(sx * x, 15, -16.6)), C(232, 224, 206), M.Limestone, nc)
+		end
+		for _, x in ipairs({ 20, 28, 36 }) do
+			for fl = 0, 2 do
+				local y = 7 + fl * 8
+				box(f, V(3, 4.6, 0.3), CFrame.new(c + V(sx * x, y, -16.9)), C(50, 52, 56), M.Glass, nc)
+				box(f, V(3.8, 0.6, 0.6), CFrame.new(c + V(sx * x, y + 2.8, -16.8)), C(236, 228, 210), M.Limestone, nc)
+			end
+		end
+		for x = 16, 40, 6 do
+			Lands.blob(f, V(1.4, 3.2, 1.2), CFrame.new(c + V(sx * x, 33.2, -17.5)), white, M.Marble, nc) -- statues along the roof
+		end
+	end
+	-- the triumphal arch in the middle
+	box(f, V(28, 30, 3), CFrame.new(c + V(0, 15, -15.5)), C(232, 224, 206), M.Limestone)
+	for _, x in ipairs({ -11.5, -6.5, 6.5, 11.5 }) do
+		box(f, V(3, 4, 3), CFrame.new(c + V(x, 2, -13.2)), trav, M.Limestone)
+		Lands.roColumn(f, c + V(x, 4, -13.2), 24, 2.2, C(236, 230, 214), white)
+	end
+	box(f, V(29, 2, 4.4), CFrame.new(c + V(0, 29, -14)), trav, M.Limestone)
+	box(f, V(28, 7, 3), CFrame.new(c + V(0, 33.5, -15.5)), trav, M.Limestone)
+	for _, x in ipairs({ -11.5, -6.5, 6.5, 11.5 }) do
+		Lands.blob(f, V(1.8, 4, 1.5), CFrame.new(c + V(x, 39, -15)), white, M.Marble, nc)
+	end
+	Lands.blob(f, V(7, 5, 1.4), CFrame.new(c + V(0, 39.6, -15)), white, M.Marble, nc) -- the coat of arms
+	ball(f, 1.6, c + V(0, 42.6, -15), white, M.Marble, nc)
+	-- the great niche with Oceanus, and the side niches
+	local shade = C(196, 184, 160)
+	box(f, V(8, 18, 0.4), CFrame.new(c + V(0, 13, -13.9)), shade, M.Limestone, nc)
+	local nt = box(f, V(0.42, 8, 8), CFrame.new(c + V(0, 22, -13.9)) * CFrame.Angles(0, math.rad(90), 0), shade, M.Limestone, nc)
+	nt.Shape = Enum.PartType.Cylinder
+	Lands.blob(f, V(7, 2, 4), CFrame.new(c + V(0, 8, -11)), white, M.Marble) -- the shell chariot
+	Lands.blob(f, V(2.6, 6.5, 2), CFrame.new(c + V(0, 12, -12)), white, M.Marble, nc) -- Oceanus
+	ball(f, 1.4, c + V(0, 15.8, -12), white, M.Marble, nc)
+	Lands.blob(f, V(4.4, 3, 1.2), CFrame.new(c + V(0.6, 13, -11.4)) * CFrame.Angles(0, 0, 0.3), white, M.Marble, nc)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(3, 7, 0.3), CFrame.new(c + V(sx * 9, 9, -13.95)), shade, M.Limestone, nc)
+		Lands.blob(f, V(1.4, 3.8, 1), CFrame.new(c + V(sx * 9, 9.2, -13.4)), white, M.Marble, nc)
+		box(f, V(3.6, 3, 0.3), CFrame.new(c + V(sx * 9, 18, -13.95)), C(220, 210, 190), M.Limestone, nc)
+		-- a sea horse and a triton
+		local hp = c + V(sx * 6, 4.5, -6)
+		Lands.blob(f, V(3, 3, 6), CFrame.new(hp) * CFrame.Angles(math.rad(-20), sx * 0.3, 0), white, M.Marble)
+		Lands.blob(f, V(1.6, 2.4, 2.6), CFrame.new(hp + V(sx * 0.4, 2.4, 2.6)) * CFrame.Angles(math.rad(-40), 0, 0), white, M.Marble, nc)
+		Lands.blob(f, V(1.8, 3.2, 1.6), CFrame.new(c + V(sx * 9.5, 5, -8)), white, M.Marble, nc)
+	end
+	-- the rocks, and the water tumbling over them
+	for i, q in ipairs({
+		{ 0, 3, -10, 12, 6, 7 }, { -8, 2.5, -9, 9, 5, 7 }, { 8, 2.5, -9, 9, 5, 7 }, { -15, 2, -12, 10, 5, 8 }, { 15, 2, -12, 10, 5, 8 },
+		{ -21, 1.5, -13, 8, 4, 7 }, { 21, 1.5, -13, 8, 4, 7 }, { -4, 1.4, -6, 7, 3, 5 }, { 4, 1.4, -6, 7, 3, 5 }, { -12, 1.2, -7, 6, 2.6, 5 }, { 12, 1.2, -7, 6, 2.6, 5 },
+	}) do
+		Lands.blob(f, V(q[4], q[5], q[6]), CFrame.new(c + V(q[1], q[2], q[3])) * CFrame.Angles(0, i * 0.7, 0), rockC, M.Rock)
+	end
+	local wc = C(150, 220, 230)
+	for k = 0, 2 do
+		box(f, V(8 - k, 0.3, 3), CFrame.new(c + V(0, 7 - k * 2.2, -8.5 + k * 2.2)) * CFrame.Angles(math.rad(-45), 0, 0), wc, M.Glass, wet)
+	end
+	for _, x in ipairs({ -18, -11, 11, 18 }) do
+		box(f, V(4, 5, 0.3), CFrame.new(c + V(x, 3, -7.5 - math.abs(x) * 0.15)), wc, M.Glass, wet)
+	end
+	-- the pool: a rectangle under the rocks and a big half circle in front
+	local tile, water = C(110, 190, 200), C(70, 175, 190)
+	box(f, V(52, 0.5, 11), CFrame.new(c + V(0, 0.25, -11.5)), tile, M.SmoothPlastic)
+	vcyl(f, 0.5, 52, c + V(0, 0.25, -6), tile, M.SmoothPlastic)
+	box(f, V(52, 0.4, 11), CFrame.new(c + V(0, 1, -11.5)), water, M.Glass, { Transparency = 0.35, Reflectance = 0.15, CanCollide = false, CanQuery = false })
+	vcyl(f, 0.4, 52, c + V(0, 1, -6), water, M.Glass, { Transparency = 0.35, Reflectance = 0.15, CanCollide = false, CanQuery = false })
+	for k = 0, 15 do
+		local a0, a1 = k / 16 * math.pi, (k + 1) / 16 * math.pi
+		local p0 = c + V(26.7 * math.cos(a0), 0, -6 + 26.7 * math.sin(a0))
+		local p1 = c + V(26.7 * math.cos(a1), 0, -6 + 26.7 * math.sin(a1))
+		local m = (p0 + p1) / 2 + V(0, 0.8, 0)
+		box(f, V(1.4, 1.6, (p1 - p0).Magnitude + 0.3), CFrame.lookAt(m, p1 + V(0, 0.8, 0)), trav, M.Limestone)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(1.4, 1.6, 11), CFrame.new(c + V(sx * 26.7, 0.8, -11.5)), trav, M.Limestone)
+	end
+	-- the coin-toss spot on the front of the rim
+	local tp = box(f, V(3, 1, 1.4), CFrame.new(c + V(0, 2, 20.7)), trav, M.Limestone, { Transparency = 1, CanCollide = false })
+	prompt(tp, "Throw a coin 🪙", "Over your shoulder — and you'll come back to Rome!", "trevi", nil)
+	WB.label(tp, "🪙 THROW A COIN · make a wish", 3, C(255, 235, 170), 14, 2)
+	WB.trevi = { rim = tp.Position, water = c + V(0, 1.1, 4), zone = z.id }
+	Lands.roCoin(f, c + V(26.7 * math.cos(math.rad(35)), 2.8, -6 + 26.7 * math.sin(math.rad(35))), "trevi")
+	-- lights under the water at night
+	for _, x in ipairs({ -14, 0, 14 }) do
+		WB.bcnNight(f, c + V(x, 1.2, 6), 60, 2.4, C(255, 225, 180), c + V(x, 20, -14))
+	end
+	-- the little square in front
+	snackStand(f, c + V(-34, 0, 34), c + V(-34, 0, 22), "italy")
+	Lands.roScooter(f, CFrame.lookAt(c + V(36, 0.2, 38), c + V(36, 0.2, 30)) * CFrame.Angles(0, math.rad(80), 0), C(160, 220, 200))
+	Lands.roScooter(f, CFrame.lookAt(c + V(36, 0.2, 33), c + V(36, 0.2, 25)) * CFrame.Angles(0, math.rad(80), 0), C(200, 40, 40))
+	local hb, hl = sign(f, "📜 ROMAN TREASURE HUNT\nFind the 7 golden coins hidden round Rome!\nPress 📜 for the riddles", CFrame.lookAt(c + V(22, 4, 40), c + V(22, 4, 60)), V(12, 5, 0.3), C(240, 225, 190), C(90, 55, 25))
+	hb.CanCollide = false
+	if hl then
+		hl.TextScaled = true
+	end
+	box(f, V(0.4, 4, 0.4), CFrame.new(c + V(17, 2, 40)), C(90, 70, 50), M.Wood)
+	box(f, V(0.4, 4, 0.4), CFrame.new(c + V(27, 2, 40)), C(90, 70, 50), M.Wood)
+	local s = sign(f, "⛲ TREVI FOUNTAIN · Fontana di Trevi", CFrame.lookAt(c + V(-20, 4, 41), c + V(-20, 4, 60)), V(16, 1.8, 0.3), C(60, 45, 35), C(255, 225, 160))
+	s.CanCollide = false
+	box(f, V(0.4, 4, 0.4), CFrame.new(c + V(-20, 2, 41)), C(60, 50, 40), M.Metal)
+	for i = 0, 2 do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(c + V(-12 + i * 12, 0.4, 23.5), c + V(-12 + i * 12, 4, 0)), wave = i == 1 })
+	end
+	addPerson({ zone = z.id, path = { c + V(-38, 0.4, 28), c + V(38, 0.4, 28) }, minY = o.Y - 20 })
+	WB.ro = WB.ro or {}
+	WB.ro.trevi = CFrame.lookAt(c + V(0, 3, 30), c + V(0, 8, -10))
+end
+
+-- 🪜 THE SPANISH STEPS: three flights of steps lined with azaleas, from the boat fountain up to the church
+-- with two bell towers and the obelisk at the top
+function Lands.roSteps(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local trav, stucco = C(222, 210, 186), C(226, 214, 190)
+	local X0, W = 55, 34
+	box(f, V(86, 0.4, 14), CFrame.new(P(X0, LIFT, -19)), C(140, 132, 122), M.Cobblestone)
+	-- the "Barcaccia", the half-sunk boat fountain
+	local bc = P(X0, 0, -19)
+	Lands.blob(f, V(12, 2.6, 5.4), CFrame.new(bc + V(0, 0.6, 0)), trav, M.Limestone)
+	Lands.blob(f, V(10.4, 0.5, 4.2), CFrame.new(bc + V(0, 1.6, 0)), C(80, 170, 185), M.Glass, { Transparency = 0.3, CanCollide = false })
+	for _, sx in ipairs({ -1, 1 }) do
+		Lands.blob(f, V(2.4, 2.6, 4), CFrame.new(bc + V(sx * 5.6, 1.6, 0)), trav, M.Limestone, nc)
+		ball(f, 1, bc + V(sx * 6.6, 2.4, 0), C(200, 190, 165), M.Limestone, nc)
+	end
+	vcyl(f, 1.6, 0.6, bc + V(0, 2.4, 0), trav, M.Limestone, nc)
+	-- the steps: flights of 0.8-high steps with landings
+	local flights = { { -26, 0, 10, 1.2, 0.8 }, { -44, 8, 7, 1.2, 0.8 }, { -57, 13.6, 10, 1.04, 0.84 } }
+	local landings = { { -38, -44, 8 }, { -52.4, -57, 13.6 } }
+	for _, fl in ipairs(flights) do
+		local z0, y0, n, run, rise = fl[1], fl[2], fl[3], fl[4], fl[5]
+		for i = 1, n do
+			local top = y0 + rise * i
+			box(f, V(W, top, run), CFrame.new(P(X0, top / 2, z0 - run * (i - 0.5))), (i % 2 == 0) and trav or C(214, 202, 178), M.Limestone)
+		end
+		local z1, y1 = z0 - run * n, y0 + rise * n
+		for _, sx in ipairs({ -1, 1 }) do
+			local a, b = P(X0 + sx * (W / 2 - 0.5), y0 + 1.2, z0), P(X0 + sx * (W / 2 - 0.5), y1 + 1.2, z1)
+			box(f, V(1, 1.6, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), trav, M.Limestone) -- balustrade
+			for k = 0, 2 do
+				local t = (k + 0.5) / 3
+				local pp = a:Lerp(b, t) + V(-sx * 2, -0.4, 0)
+				vcyl(f, 1.2, 1.4, pp, C(170, 90, 60), M.Slate, nc)
+				Lands.blob(f, V(2.2, 1.8, 2.2), CFrame.new(pp + V(0, 1.4, 0)), C(236, 110, 160), M.LeafyGrass, nc) -- azaleas
+			end
+		end
+		if n == 7 then
+			local a, b = P(X0, y0 + 1, z0), P(X0, y1 + 1, z1)
+			box(f, V(1, 1.4, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), trav, M.Limestone)
+		end
+	end
+	for _, l in ipairs(landings) do
+		box(f, V(W, l[3], l[1] - l[2]), CFrame.new(P(X0, l[3] / 2, (l[1] + l[2]) / 2)), trav, M.Limestone)
+	end
+	-- the hill behind, the terrace and the church of Trinità dei Monti
+	local TY = 22
+	box(f, V(86, TY, 31), CFrame.new(P(55, TY / 2, -82.5)), C(200, 172, 132), M.Plaster)
+	box(f, V(W, TY, 0.6), CFrame.new(P(X0, TY / 2, -67.3)), trav, M.Limestone)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(25, 1.2, 0.8), CFrame.new(P(X0 + sx * 30, TY + 0.6, -67.6)), trav, M.Limestone)
+	end
+	local ch = P(55, TY, -76)
+	box(f, V(24, 20, 4), CFrame.new(ch + V(0, 10, 0)), stucco, M.Limestone)
+	box(f, V(24, 20, 20), CFrame.new(ch + V(0, 10, -12)), stucco, M.Limestone)
+	WB.tri(f, ch + V(-10, 20, 2.1), ch + V(10, 20, 2.1), ch + V(0, 25, 2.1), 0.8, stucco, M.Limestone)
+	box(f, V(4, 7, 0.3), CFrame.new(ch + V(0, 3.5, 2.1)), C(70, 50, 35), M.Wood, nc)
+	local rw = box(f, V(0.3, 3.4, 3.4), CFrame.new(ch + V(0, 13, 2.1)) * CFrame.Angles(0, math.rad(90), 0), C(60, 60, 70), M.Glass, nc)
+	rw.Shape = Enum.PartType.Cylinder
+	for _, sx in ipairs({ -1, 1 }) do
+		local tw = ch + V(sx * 13, 0, -1)
+		box(f, V(8, 30, 8), CFrame.new(tw + V(0, 15, 0)), stucco, M.Limestone)
+		box(f, V(8.6, 0.8, 8.6), CFrame.new(tw + V(0, 30.4, 0)), trav, M.Limestone)
+		box(f, V(2.6, 5, 0.3), CFrame.new(tw + V(0, 26, 4.05)), C(40, 38, 38), M.Slate, nc)
+		Lands.blob(f, V(6.6, 6, 6.6), CFrame.new(tw + V(0, 31, 0)), C(120, 122, 128), M.Slate)
+		box(f, V(0.3, 2.4, 0.3), CFrame.new(tw + V(0, 35, 0)), C(60, 55, 50), M.Metal, nc)
+		box(f, V(1.4, 0.3, 0.3), CFrame.new(tw + V(0, 35.4, 0)), C(60, 55, 50), M.Metal, nc)
+	end
+	-- the obelisk on the terrace
+	local ob = P(X0, TY, -71)
+	box(f, V(3.4, 3, 3.4), CFrame.new(ob + V(0, 1.5, 0)), trav, M.Limestone)
+	local og = C(186, 170, 152)
+	for i, w in ipairs({ 2, 1.8, 1.6 }) do
+		box(f, V(w, 5, w), CFrame.new(ob + V(0, 3 + (i - 0.5) * 5, 0)), og, M.Granite)
+	end
+	box(f, V(1.1, 1.1, 1.1), CFrame.new(ob + V(0, 18.5, 0)) * CFrame.Angles(math.rad(45), 0, math.rad(45)), og, M.Granite)
+	ball(f, 0.7, ob + V(0, 19.4, 0), C(220, 180, 60), M.Metal, nc)
+	Lands.roCoin(f, ob + V(0, 1.4, 2.6), "steps")
+	-- the houses on each side of the steps
+	for i, sx in ipairs({ -1, 1 }) do
+		local hx = X0 + sx * 30
+		Lands.roPalazzo(f, CFrame.lookAt(P(hx, 0, -13), P(hx, 0, 0)), 25, 28, 54, i == 1 and C(214, 150, 90) or C(200, 118, 80))
+		for zz = -24, -60, -9 do
+			box(f, V(0.2, 2.8, 1.6), CFrame.new(P(X0 + sx * 17.6, 6.6 + ((-zz) % 3) * 5, zz)), C(40, 44, 48), M.Glass, nc)
+			box(f, V(0.15, 2.8, 3.2), CFrame.new(P(X0 + sx * 17.55, 6.6 + ((-zz) % 3) * 5, zz)), C(50, 86, 58), M.Wood, nc)
+		end
+	end
+	Lands.roScooter(f, CFrame.lookAt(P(20, 0.2, -16), P(26, 0.2, -16)), C(240, 230, 200))
+	Lands.roScooter(f, CFrame.lookAt(P(90, 0.2, -16), P(84, 0.2, -16)), C(140, 190, 230))
+	WB.bcnNight(f, P(X0 - 12, 0.6, -24), 60, 2.4, C(255, 220, 170), P(X0, 20, -60))
+	WB.bcnNight(f, P(X0 + 12, 0.6, -24), 60, 2.4, C(255, 220, 170), P(X0, 20, -60))
+	WB.bcnNight(f, P(X0, TY + 0.6, -68.5), 50, 2, C(255, 220, 170), ch + V(0, 18, 0))
+	local s = sign(f, "🪜 SPANISH STEPS · Scalinata di Trinità dei Monti", CFrame.lookAt(P(X0 + 24, 4, -14), P(X0 + 24, 4, 10)), V(18, 1.8, 0.3), C(60, 45, 35), C(255, 225, 160))
+	s.CanCollide = false
+	addPerson({ zone = z.id, path = { P(X0 - 10, 0.6, -24), P(X0 - 10, 8.6, -40), P(X0 - 10, 14.4, -54), P(X0 - 10, 22.6, -68), P(X0 + 10, 22.6, -69) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(P(X0 + 6, 8.6, -41), P(X0 + 6, 8, -10)) })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(P(X0 - 6, 14.4, -55), P(X0 - 6, 14, -10)), wave = true })
+	WB.ro = WB.ro or {}
+	WB.ro.stepsTop = CFrame.lookAt(P(X0 + 4, TY + 3, -69), P(X0, 10, -20))
+end
+
+-- a round fountain basin with a statue in the middle (Navona's Neptune and Moor fountains)
+function Lands.roFountain(f, c, d, statueCol, trident)
+	local nc = { CanCollide = false }
+	local trav = C(222, 210, 186)
+	vcyl(f, 1.4, d, c + V(0, 0.7, 0), trav, M.Limestone)
+	vcyl(f, 0.3, d - 1.2, c + V(0, 1.3, 0), C(80, 170, 185), M.Glass, { Transparency = 0.3, CanCollide = false })
+	Lands.blob(f, V(4, 2.4, 4), CFrame.new(c + V(0, 1.8, 0)), C(206, 196, 172), M.Rock)
+	Lands.blob(f, V(1.8, 4.2, 1.6), CFrame.new(c + V(0, 4.6, 0)), statueCol, M.Marble, nc)
+	ball(f, 1, c + V(0, 7.1, 0), statueCol, M.Marble, nc)
+	if trident then
+		box(f, V(0.2, 5.4, 0.2), CFrame.new(c + V(1.3, 5.6, 0)), C(90, 80, 60), M.Metal, nc)
+		box(f, V(1.2, 0.2, 0.2), CFrame.new(c + V(1.3, 8.2, 0)), C(90, 80, 60), M.Metal, nc)
+	else
+		Lands.blob(f, V(1, 1, 2.6), CFrame.new(c + V(0.9, 5.4, -0.6)) * CFrame.Angles(0.5, 0, 0), C(200, 196, 186), M.Marble, nc) -- the dolphin
+	end
+	for k = 0, 3 do
+		local a = k / 4 * math.pi * 2 + 0.4
+		Lands.blob(f, V(1.2, 1.8, 1.2), CFrame.new(c + V(math.cos(a) * 3.2, 2.2, math.sin(a) * 3.2)), statueCol, M.Marble, nc) -- tritons
+	end
+end
+
+-- ⛲ PIAZZA NAVONA: the long square shaped like the old Roman stadium, ringed by ochre palazzi, with Sant'Agnese's
+-- dome and towers, Bernini's Fountain of the Four Rivers and its obelisk, two more fountains, cafés and painters
+function Lands.roNavona(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local XC = -720
+	fillRect(z, -748, -394, -692, -206, M.Cobblestone)
+	fillRect(z, -692, -306, -560, -294, M.Pavement)
+	local cols = { C(214, 160, 90), C(196, 110, 72), C(232, 200, 140), C(205, 140, 100), C(220, 150, 130), C(226, 186, 120) }
+	local win = folder("NavonaWindows", f)
+	local n = 0
+	local function pal(cf, w, h)
+		n += 1
+		Lands.roPalazzo(f, cf, w, h, 16, cols[n % #cols + 1], win)
+	end
+	for _, q in ipairs({ { -365, -345 }, { -345, -325 }, { -325, -307 }, { -293, -272 }, { -272, -252 }, { -252, -232 }, { -232, -208 } }) do
+		local zm = (q[1] + q[2]) / 2
+		pal(CFrame.lookAt(P(-692, 0, zm), P(-720, 0, zm)), q[2] - q[1], 18 + (n % 3) * 4)
+	end
+	for _, q in ipairs({ { -365, -345 }, { -345, -324 }, { -276, -256 }, { -256, -234 }, { -234, -208 } }) do
+		local zm = (q[1] + q[2]) / 2
+		pal(CFrame.lookAt(P(-748, 0, zm), P(-720, 0, zm)), q[2] - q[1], 18 + (n % 3) * 4)
+	end
+	for _, q in ipairs({ { -748, -720 }, { -720, -692 } }) do
+		local xm = (q[1] + q[2]) / 2
+		pal(CFrame.lookAt(P(xm, 0, -207), P(xm, 0, -240)), 28, 20 + (n % 2) * 4)
+	end
+	local ac = P(XC, 0, -365) -- the rounded north end
+	for k = 0, 4 do
+		local a = math.pi + (k + 0.5) / 5 * math.pi
+		local p = ac + V(math.cos(a) * 28, 0, math.sin(a) * 28)
+		pal(CFrame.lookAt(p, ac), 18, 20 + (k % 2) * 3)
+	end
+	win:SetAttribute("NearCenter", P(XC, 0, -300))
+	win:SetAttribute("NearRadius", 520)
+	CollectionService:AddTag(win, "NearOnly")
+	-- Sant'Agnese in Agone: a curved front between two bell towers, and a dome
+	local cf = CFrame.lookAt(P(-752, 0, -300), P(-700, 0, -300))
+	local stone, stoneD = C(232, 220, 196), C(214, 200, 174)
+	local function lb(size, x, y, zz, col, ex)
+		return box(f, size, cf * CFrame.new(x, y, zz), col or stone, M.Limestone, ex)
+	end
+	lb(V(14, 24, 4), 0, 12, 4)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(10, 24, 4), cf * CFrame.new(sx * 11, 12, 1.5) * CFrame.Angles(0, sx * math.rad(25), 0), stone, M.Limestone)
+		lb(V(8, 38, 8), sx * 19, 19, 0)
+		lb(V(8.6, 0.8, 8.6), sx * 19, 38.4, 0, stoneD)
+		for _, k in ipairs({ -1, 1 }) do
+			lb(V(2, 5, 0.3), sx * 19 + k * 2, 31, -4.05, C(40, 38, 38), nc)
+		end
+		Lands.blob(f, V(6, 6, 6), cf * CFrame.new(sx * 19, 39.5, 0), C(130, 132, 138), M.Slate)
+		box(f, V(0.3, 2.4, 0.3), cf * CFrame.new(sx * 19, 43.2, 0), C(60, 55, 50), M.Metal, nc)
+	end
+	lb(V(30, 24, 26), 0, 12, 17)
+	for _, x in ipairs({ -8, -3, 3, 8 }) do
+		Lands.roColumn(f, (cf * CFrame.new(x, 1, 1)).Position, 14, 1.4, stone, stone)
+	end
+	lb(V(16, 1, 3), 0, 0.5, -1)
+	lb(V(3.4, 6.5, 0.3), 0, 4.25, 1.85, C(70, 50, 35), nc)
+	WB.tri(f, (cf * CFrame.new(-7.5, 24, 1.9)).Position, (cf * CFrame.new(7.5, 24, 1.9)).Position, (cf * CFrame.new(0, 29, 1.9)).Position, 0.8, stone, M.Limestone)
+	local dm = (cf * CFrame.new(0, 0, 16)).Position
+	vcyl(f, 10, 18, dm + V(0, 29, 0), stone, M.Limestone)
+	for k = 0, 7 do
+		local a = k / 8 * math.pi * 2
+		box(f, V(2, 4, 0.3), CFrame.lookAt(dm + V(math.cos(a) * 9.05, 29, math.sin(a) * 9.05), dm + V(math.cos(a) * 20, 29, math.sin(a) * 20)), C(50, 50, 60), M.Glass, nc)
+	end
+	Lands.blob(f, V(18, 16, 18), CFrame.new(dm + V(0, 34, 0)), C(120, 124, 130), M.Slate)
+	vcyl(f, 4, 3.4, dm + V(0, 44, 0), stone, M.Limestone)
+	ball(f, 1.6, dm + V(0, 46.6, 0), C(200, 170, 80), M.Metal)
+	box(f, V(0.3, 2.4, 0.3), CFrame.new(dm + V(0, 48.4, 0)), C(60, 55, 50), M.Metal, nc)
+	-- the Fountain of the Four Rivers
+	local fc = P(XC, 0, -300)
+	local trav, white = C(222, 210, 186), C(240, 236, 228)
+	Lands.blob(f, V(23, 0.3, 33), CFrame.new(fc + V(0, 0.25, 0)), C(110, 185, 195), M.SmoothPlastic)
+	Lands.blob(f, V(22, 0.5, 32), CFrame.new(fc + V(0, 0.95, 0)), C(80, 170, 185), M.Glass, { Transparency = 0.35, Reflectance = 0.12, CanCollide = false, CanQuery = false })
+	for k = 0, 15 do
+		local a0, a1 = k / 16 * math.pi * 2, (k + 1) / 16 * math.pi * 2
+		local p0 = fc + V(11.8 * math.cos(a0), 0, 16.8 * math.sin(a0))
+		local p1 = fc + V(11.8 * math.cos(a1), 0, 16.8 * math.sin(a1))
+		local m = (p0 + p1) / 2 + V(0, 0.75, 0)
+		box(f, V(1.2, 1.5, (p1 - p0).Magnitude + 0.3), CFrame.lookAt(m, p1 + V(0, 0.75, 0)), trav, M.Limestone)
+	end
+	Lands.blob(f, V(11, 5, 15), CFrame.new(fc + V(0, 2.2, 0)), trav, M.Rock)
+	Lands.blob(f, V(8, 10, 11), CFrame.new(fc + V(0, 4, 0)), trav, M.Rock)
+	Lands.blob(f, V(3, 3.4, 0.8), CFrame.new(fc + V(0, 2.8, -5.2)), C(60, 55, 50), M.Slate, nc) -- the grotto
+	Lands.blob(f, V(3, 3.4, 0.8), CFrame.new(fc + V(0, 2.8, 5.2)), C(60, 55, 50), M.Slate, nc)
+	for _, q in ipairs({ { 1, 1, 0.5 }, { -1, 1, -0.5 }, { 1, -1, 2.6 }, { -1, -1, -2.6 } }) do -- the four river gods
+		local gp = fc + V(q[1] * 4.6, 5.6, q[2] * 4.6)
+		Lands.blob(f, V(2.6, 3.2, 5), CFrame.new(gp) * CFrame.Angles(0.3 * q[2], q[3], 0.2 * q[1]), white, M.Marble, nc)
+		ball(f, 1.3, gp + V(0, 2.2, -q[2] * 1.4), white, M.Marble, nc)
+	end
+	Lands.blob(f, V(2.4, 2.4, 4.2), CFrame.new(fc + V(3, 3, -5)), C(214, 196, 160), M.Marble, nc) -- the lion
+	ball(f, 1.6, fc + V(3, 4, -7), C(214, 196, 160), M.Marble, nc)
+	Lands.blob(f, V(2.4, 2.6, 4.4), CFrame.new(fc + V(-3, 3.4, 5)) * CFrame.Angles(-0.4, 0, 0), white, M.Marble, nc) -- the horse
+	Lands.blob(f, V(1.3, 1.6, 2.4), CFrame.new(fc + V(-3, 5.4, 7.4)) * CFrame.Angles(-0.8, 0, 0), white, M.Marble, nc)
+	local og = C(176, 146, 136)
+	box(f, V(3.6, 2, 3.6), CFrame.new(fc + V(0, 9, 0)), trav, M.Limestone)
+	for i, w in ipairs({ 2.6, 2.3, 2 }) do
+		box(f, V(w, 6, w), CFrame.new(fc + V(0, 10 + (i - 0.5) * 6, 0)), og, M.Granite)
+	end
+	box(f, V(1.4, 1.4, 1.4), CFrame.new(fc + V(0, 28.6, 0)) * CFrame.Angles(math.rad(45), 0, math.rad(45)), og, M.Granite)
+	ball(f, 0.9, fc + V(0, 29.6, 0), C(140, 110, 60), M.Metal, nc) -- the dove on top
+	local wc, wet = C(150, 220, 230), { Transparency = 0.45, CanCollide = false, CanQuery = false, CastShadow = false }
+	for _, q in ipairs({ { 5, 0 }, { -5, 0 }, { 0, 7 }, { 0, -7 } }) do
+		local wp = fc + V(q[1], 2.5, q[2])
+		box(f, V(3, 4, 0.3), CFrame.lookAt(wp, wp + V(q[1], 0, q[2])), wc, M.Glass, wet)
+	end
+	Lands.roCoin(f, fc + V(0, 2.6, 16.8), "navona")
+	WB.bcnNight(f, fc + V(8, 0.6, 12), 50, 2.4, C(255, 225, 180), fc + V(0, 12, 0))
+	WB.bcnNight(f, fc + V(-8, 0.6, -12), 50, 2.4, C(255, 225, 180), fc + V(0, 12, 0))
+	Lands.roFountain(f, P(XC, 0, -350), 14, white, true)
+	Lands.roFountain(f, P(XC, 0, -250), 14, white, false)
+	-- café tables under umbrellas, and painters at their easels
+	local decor = folder("NavonaCafes", f)
+	for i, zz in ipairs({ -356, -340, -324, -284, -266, -244, -226 }) do
+		local p = P(-698, 0, zz)
+		vcyl(decor, 7, 0.3, p + V(0, 3.5, 0), C(80, 70, 60), M.Metal, nc)
+		Lands.blob(decor, V(7, 1.6, 7), CFrame.new(p + V(0, 7, 0)), i % 2 == 0 and C(240, 230, 210) or C(150, 40, 40), M.Fabric, nc)
+		vcyl(decor, 0.2, 2.4, p + V(0, 2.6, 0), C(250, 250, 250), M.SmoothPlastic)
+		vcyl(decor, 2.5, 0.3, p + V(0, 1.25, 0), C(80, 70, 60), M.Metal, nc)
+		for _, sx in ipairs({ -1, 1 }) do
+			box(decor, V(1, 1, 1), CFrame.new(p + V(sx * 1.8, 0.9, 0)), C(150, 110, 70), M.Wood)
+		end
+	end
+	local paint = { C(60, 120, 200), C(230, 160, 50), C(200, 60, 80) }
+	for i, zz in ipairs({ -352, -262, -238 }) do
+		local p = P(-742, 0, zz)
+		for _, q in ipairs({ { -0.7, 0.4 }, { 0.7, 0.4 }, { 0, -0.6 } }) do
+			box(decor, V(0.2, 5, 0.2), CFrame.new(p + V(q[1], 2.5, q[2])) * CFrame.Angles(math.rad(q[2] * 12), 0, 0), C(120, 90, 60), M.Wood, nc)
+		end
+		box(decor, V(2.6, 2.2, 0.15), CFrame.lookAt(p + V(0, 3.6, 0.5), p + V(-10, 3.6, 0.5)) * CFrame.Angles(0, math.rad(90), 0), paint[i], M.SmoothPlastic, nc)
+		addPerson({ zone = z.id, cf = CFrame.lookAt(p + V(-2.6, 0.4, 0), p + V(0, 0.4, 0)) })
+	end
+	decor:SetAttribute("NearCenter", P(XC, 0, -300))
+	decor:SetAttribute("NearRadius", 450)
+	CollectionService:AddTag(decor, "NearOnly")
+	snackStand(f, P(-702, 0, -380), P(-720, 0, -380), "italy")
+	snackStand(f, P(-702, 0, -214), P(-720, 0, -214), "italy")
+	-- the street in from the city, with umbrella pines
+	for x = -680, -580, 25 do
+		for _, zz in ipairs({ -312, -288 }) do
+			Lands.roPine(f, P(x, 0, zz), 20 + (x % 3) * 2)
+		end
+	end
+	Lands.roScooter(f, CFrame.lookAt(P(-600, 0.2, -305), P(-600, 0.2, -295)), C(160, 220, 200))
+	Lands.roScooter(f, CFrame.lookAt(P(-603, 0.2, -305), P(-603, 0.2, -295)), C(250, 200, 60))
+	local ns = sign(f, "⛲ PIAZZA NAVONA", CFrame.lookAt(P(-570, 9, -300), P(-540, 9, -300)), V(14, 2.4, 0.4), C(60, 45, 35), C(255, 225, 160))
+	ns.CanCollide = false
+	for _, sz in ipairs({ -1, 1 }) do
+		box(f, V(0.8, 10.2, 0.8), CFrame.new(P(-570, 5.1, -300 + sz * 7.4)), C(70, 55, 40), M.Wood)
+	end
+	addPerson({ zone = z.id, path = { P(-712, 0.4, -380), P(-712, 0.4, -220) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { P(-730, 0.4, -230), P(-730, 0.4, -330), P(-700, 0.4, -300) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { P(-690, 0.4, -300), P(-570, 0.4, -300) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(fc + V(5, 0.4, 19), fc + V(0, 10, 0)), wave = true })
+	WB.ro = WB.ro or {}
+	WB.ro.navona = CFrame.lookAt(P(XC, 3, -225), P(XC, 3, -300))
+end
+
+-- 🏛️ the Arch of Constantine beside the Colosseum, with pines round the square
+function Lands.roConstantine(z, f)
+	local o = z.origin
+	local P = function(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	Lands.roArch(f, CFrame.new(P(850, 0, -212)), 1, C(228, 222, 206), true, "IMP·CAES·FL·CONSTANTINO")
+	Lands.roCoin(f, P(850, 1.4, -212), "arch")
+	WB.bcnNight(f, P(838, 0.6, -196), 50, 2.2, C(255, 220, 170), P(850, 14, -212))
+	WB.bcnNight(f, P(862, 0.6, -228), 50, 2.2, C(255, 220, 170), P(850, 14, -212))
+	for _, q in ipairs({ { 815, -220 }, { 812, -250 }, { 985, -210 }, { 990, -380 }, { 815, -380 }, { 990, -250 } }) do
+		Lands.roPine(f, P(q[1], 0, q[2]), 24)
+	end
+end
+
+function Lands.buildItaly(z)
+	baseZone(z, M.Grass)
+	local f = z.folder
+	cityGrid(z, {
+		style = "rome",
+		reserved = { R(-98, -98, -12, -12), R(-208, -98, -122, -12), R(12, -98, 98, -12) },
+	})
+	for _, b in ipairs({
+		{ "roTrevi", "TreviFountain" }, { "roPantheon", "Pantheon" }, { "roSteps", "SpanishSteps" }, { "roForum", "RomanForum" },
+		{ "roColosseum", "Colosseum" }, { "roConstantine", "ArchOfConstantine" }, { "roNavona", "PiazzaNavona" },
+	}) do
+		local bf = folder(b[2], f)
+		local okB, errB = pcall(Lands[b[1]], z, bf)
+		if not okB then
+			warn("[WorldBuilder] " .. b[1] .. " failed: " .. tostring(errB))
+		end
+		task.wait()
+	end
+end
+
 function Lands.buildChina(z)
 	baseZone(z, M.Grass)
 	local o, f = z.origin, z.folder
@@ -33113,7 +34138,7 @@ function WB.build(catalog)
 		home = buildHome, spain = buildSpain, usa = buildUSA, japan = buildJapan,
 		france = buildFrance, dubai = buildDubai, brazil = buildBrazil, space = buildMoon,
 		london = buildLondon, egypt = buildEgypt, india = buildIndia, madrid = buildMadrid,
-		saudi = buildSaudi, china = Lands.buildChina, australia = Lands.buildAustralia, singapore = Lands.buildSingapore, thailand = Lands.buildThailand, kenya = Lands.buildKenya, mexico = Lands.buildMexico,
+		saudi = buildSaudi, china = Lands.buildChina, australia = Lands.buildAustralia, singapore = Lands.buildSingapore, thailand = Lands.buildThailand, kenya = Lands.buildKenya, mexico = Lands.buildMexico, italy = Lands.buildItaly,
 	}
 	for _, z in ipairs(WB.ZONE_LIST) do
 		local ok, err = pcall(builders[z.id], z, catalog)
@@ -33360,6 +34385,14 @@ function WB.build(catalog)
 			{ "🍜 Chinatown hawker centre", V(-275, 0, -30), "Chicken rice, laksa and kaya toast" },
 			{ "🌙 Night Zoo", V(-700, 0, -640), "Tigers, elephants and lions — by night, on a tram" },
 		},
+		italy = {
+			{ "🏟️ Colosseum", V(930, 0, -222), "Gladiators' arena — and the Arch of Constantine" },
+			{ "🏺 Roman Forum", V(598, 0, -300), "Temples, arches and fallen columns of ancient Rome" },
+			{ "🏛️ Pantheon", V(-165, 0, -6), "Walk in under the dome with a hole in the top" },
+			{ "⛲ Trevi Fountain", V(-55, 0, -6), "Throw a coin to come back to Rome" },
+			{ "🪜 Spanish Steps", V(55, 0, -6), "Climb to the church with two towers" },
+			{ "⛲ Piazza Navona", V(-575, 0, -300), "Fountains, painters and cafés" },
+		},
 		mexico = {
 			{ "🇲🇽 The Zócalo", V(-55, 0, -12), "The giant flag, the mariachis and the Cathedral" },
 			{ "🎭 Palacio de Bellas Artes", V(-118, 0, -55), "The marble palace with the golden dome" },
@@ -33471,6 +34504,17 @@ function WB.build(catalog)
 		}) do
 			if WB.sg[e[1]] then
 				table.insert(WB.zones.singapore.taxi, { name = e[2], cf = WB.sg[e[1]], desc = e[3] })
+			end
+		end
+	end
+	if WB.ro and WB.zones.italy and WB.zones.italy.taxi then
+		for _, e in ipairs({
+			{ "arena", "🏟️ Inside the Colosseum", "On the arena floor" },
+			{ "stepsTop", "🪜 Top of the Spanish Steps", "By the obelisk, looking down over Rome" },
+			{ "pantheon", "🏛️ Inside the Pantheon", "Under the great dome" },
+		}) do
+			if WB.ro[e[1]] then
+				table.insert(WB.zones.italy.taxi, { name = e[2], cf = WB.ro[e[1]], desc = e[3] })
 			end
 		end
 	end
@@ -37017,13 +38061,13 @@ local hidden = {}
 -- every city is far apart, but you could still see the tall towers of the others across the sea: only show the one you're in
 local ZONE_IDS = {
 	home = true, spain = true, usa = true, japan = true, france = true, dubai = true, brazil = true,
-	london = true, egypt = true, india = true, madrid = true, saudi = true, space = true, china = true, australia = true, singapore = true, thailand = true, kenya = true, mexico = true,
+	london = true, egypt = true, india = true, madrid = true, saudi = true, space = true, china = true, australia = true, singapore = true, thailand = true, kenya = true, mexico = true, italy = true,
 }
 -- where each city is (the Moon is far away up in the sky and is never "flown into")
 local ZONE_AT = {
 	home = { 0, 0 }, spain = { 3000, 0 }, usa = { -3000, 0 }, japan = { 0, 3000 }, france = { 0, -3000 }, dubai = { 3000, 3000 },
 	brazil = { -3000, 3000 }, london = { 3000, -3000 }, egypt = { -3000, -3000 }, india = { 6000, 0 }, madrid = { 6000, 3000 },
-	saudi = { 6000, -3000 }, china = { -6000, 0 }, australia = { -6000, 3000 }, singapore = { -6000, -3000 }, thailand = { 0, 6000 }, kenya = { 3000, 6000 }, mexico = { -3000, 6000 },
+	saudi = { 6000, -3000 }, china = { -6000, 0 }, australia = { -6000, 3000 }, singapore = { -6000, -3000 }, thailand = { 0, 6000 }, kenya = { 3000, 6000 }, mexico = { -3000, 6000 }, italy = { 6000, 6000 },
 }
 local viewZoneId = nil
 local lastZoneSeen, zoneChangedAt = nil, 0
@@ -38161,6 +39205,7 @@ local BeijingFX = require(script.Parent:WaitForChild("BeijingFX"))
 local SingaporeFX = require(script.Parent:WaitForChild("SingaporeFX"))
 local BangkokFX = require(script.Parent:WaitForChild("BangkokFX"))
 local NairobiFX = require(script.Parent:WaitForChild("NairobiFX"))
+local RomeFX = require(script.Parent:WaitForChild("RomeFX"))
 Scenery.init()
 
 local state = { cash = 0, followers = 0, subs = 0, cars = {}, autographs = {}, channel = "", zone = "home", totalViews = 0, videos = 0 }
@@ -39974,6 +41019,7 @@ local SKY = {
 	china = { clock = 10.5, density = 0.36, haze = 1.9, color = RGB(226, 220, 204), decay = RGB(170, 150, 118), tint = RGB(255, 246, 232), sat = 0.1, cover = 0.4 },
 	australia = { clock = 13, density = 0.18, haze = 0.4, color = RGB(186, 212, 240), decay = RGB(90, 130, 180), tint = RGB(250, 252, 255), sat = 0.25, cover = 0.2 },
 	-- Singapore: warm tropical evening — golden sky, the city lights and the Supertrees just coming on
+	italy = { clock = 17.0, density = 0.22, haze = 0.9, color = RGB(238, 210, 172), decay = RGB(186, 130, 92), tint = RGB(255, 240, 222), sat = 0.2, cover = 0.25, ambient = RGB(120, 110, 100), bright = 2.6 },
 	mexico = { clock = 15.6, density = 0.24, haze = 1.1, color = RGB(225, 210, 190), decay = RGB(150, 120, 100), tint = RGB(255, 245, 232), sat = 0.2, cover = 0.35, ambient = RGB(118, 112, 108), bright = 2.7 },
 	kenya = { clock = 16.9, density = 0.22, haze = 0.9, color = RGB(240, 206, 160), decay = RGB(180, 120, 80), tint = RGB(255, 240, 220), sat = 0.22, cover = 0.3, ambient = RGB(120, 112, 104), bright = 2.8 },
 	thailand = { clock = 16.3, density = 0.26, haze = 1.1, color = RGB(236, 212, 178), decay = RGB(170, 125, 95), tint = RGB(255, 243, 226), sat = 0.2, cover = 0.4, ambient = RGB(122, 114, 108), bright = 2.7 },
@@ -41074,6 +42120,10 @@ ToClient.OnClientEvent:Connect(function(kind, a, b, c, e)
 	elseif kind == "raftRide" then
 		closePhone()
 		task.spawn(JungleTrek.raft, a)
+	elseif kind == "romeHunt" then
+		RomeFX.hunt(a)
+	elseif kind == "treviCoin" then
+		RomeFX.trevi(a)
 	elseif kind == "passport" then
 		NairobiFX.passport(a)
 	elseif kind == "giraffeFeed" then
@@ -41191,6 +42241,7 @@ BeijingFX.init(gui, Action)
 SingaporeFX.init()
 BangkokFX.init(gui)
 NairobiFX.init(gui, Action)
+RomeFX.init(gui, Action)
 MapView.init(gui, Action, function()
 	return catalog
 end)
@@ -47399,7 +48450,324 @@ function R.init(g, act)
 end
 
 return R
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000026"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000026"><Properties><string name="Name">RomeFX</string><ProtectedString name="Source"><![CDATA[-- RomeFX: the Roman treasure hunt and the Trevi Fountain coin toss, on the player's screen.
+--   📜 In Rome a scroll button shows 7 riddles; each leads to a golden Roman coin hidden at a landmark.
+--   🪙 The coins spin and sparkle; the ones you have already found disappear (for you only).
+--   ⛲ Throwing a coin in the Trevi Fountain: it flies over your shoulder and splashes into the pool.
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local CollectionService = game:GetService("CollectionService")
+
+local player = Players.LocalPlayer
+local V, C = Vector3.new, Color3.fromRGB
+local FONT = Enum.Font.GothamBold
+
+local RFX = {}
+local gui, Action = nil, nil
+local btn, panel, toast = nil, nil, nil
+local found = {}
+local asked = false
+local CLUES = {
+	{ "colosseum", "🏟️ Where gladiators fought while 50,000 Romans cheered — go down into the tunnels under the arena" },
+	{ "arch", "🏛️ A giant arch for the emperor Constantine, right next to the Colosseum — walk through the middle" },
+	{ "forum", "🏺 Eight columns still stand in front of the Temple of Saturn in the old Forum" },
+	{ "pantheon", "☀️ Stand under the only window of the great dome — it's open to the sky!" },
+	{ "trevi", "⛲ Where people throw coins over their shoulder — look along the edge of the water" },
+	{ "steps", "🪜 Climb the famous steps to the church with two bell towers — look by the obelisk at the top" },
+	{ "navona", "🌊 Four giant river gods guard an obelisk in a long square — check the edge of their pool" },
+}
+
+local function corner(p, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0, r or 12)
+	c.Parent = p
+end
+
+local function showToast(text)
+	if not toast then
+		return
+	end
+	toast.Text = text
+	toast.Visible = true
+	local my = os.clock()
+	toast:SetAttribute("T", my)
+	task.delay(3.6, function()
+		if toast and toast:GetAttribute("T") == my then
+			toast.Visible = false
+		end
+	end)
+end
+
+local function refresh()
+	if not panel then
+		return
+	end
+	local list = panel:FindFirstChild("List")
+	for _, c in ipairs(list:GetChildren()) do
+		if c:IsA("TextLabel") then
+			c:Destroy()
+		end
+	end
+	local got = 0
+	for i, cl in ipairs(CLUES) do
+		local ok = found[cl[1]] == true
+		if ok then
+			got += 1
+		end
+		local t = Instance.new("TextLabel")
+		t.LayoutOrder = i
+		t.Size = UDim2.new(1, 0, 0, 30)
+		t.BackgroundColor3 = ok and C(80, 120, 60) or C(120, 90, 55)
+		t.BackgroundTransparency = 0.1
+		t.Text = (ok and "✅ " or "🔍 ") .. cl[2]
+		t.Font = FONT
+		t.TextScaled = true
+		t.TextXAlignment = Enum.TextXAlignment.Left
+		t.TextColor3 = C(255, 245, 220)
+		corner(t, 8)
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft = UDim.new(0, 8)
+		pad.PaddingRight = UDim.new(0, 8)
+		pad.Parent = t
+		t.Parent = list
+	end
+	panel.Title.Text = "📜 ROMAN TREASURE HUNT  " .. got .. "/" .. #CLUES
+	-- hide the coins this player has already picked up
+	for _, c in ipairs(CollectionService:GetTagged("RomeCoin")) do
+		if c:IsA("BasePart") then
+			local gone = found[c:GetAttribute("Id")] == true
+			c.LocalTransparencyModifier = gone and 1 or 0
+			for _, d in ipairs(c:GetChildren()) do
+				if d:IsA("ProximityPrompt") then
+					d.Enabled = not gone
+				elseif d:IsA("Sparkles") then
+					d.Enabled = not gone
+				end
+			end
+		end
+	end
+end
+
+local function build()
+	btn = Instance.new("TextButton")
+	btn.Name = "RomeHunt"
+	btn.AnchorPoint = Vector2.new(1, 0.5)
+	btn.Position = UDim2.new(1, -14, 0.5, 40)
+	btn.Size = UDim2.fromOffset(66, 66)
+	btn.BackgroundColor3 = C(110, 70, 35)
+	btn.BackgroundTransparency = 0.1
+	btn.Text = "📜"
+	btn.TextScaled = true
+	btn.Font = FONT
+	btn.Visible = false
+	corner(btn, 33)
+	btn.Parent = gui
+	toast = Instance.new("TextLabel")
+	toast.AnchorPoint = Vector2.new(0.5, 0)
+	toast.Position = UDim2.new(0.5, 0, 0, 160)
+	toast.Size = UDim2.fromOffset(580, 40)
+	toast.BackgroundColor3 = C(60, 40, 20)
+	toast.BackgroundTransparency = 0.15
+	toast.Font = FONT
+	toast.TextScaled = true
+	toast.TextColor3 = C(255, 235, 180)
+	toast.Visible = false
+	corner(toast, 10)
+	toast.Parent = gui
+	panel = Instance.new("Frame")
+	panel.AnchorPoint = Vector2.new(0.5, 0.5)
+	panel.Position = UDim2.fromScale(0.5, 0.5)
+	panel.Size = UDim2.fromOffset(620, 340)
+	panel.BackgroundColor3 = C(232, 214, 170)
+	panel.Visible = false
+	corner(panel, 16)
+	panel.Parent = gui
+	local title = Instance.new("TextLabel")
+	title.Name = "Title"
+	title.BackgroundTransparency = 1
+	title.Position = UDim2.fromOffset(16, 10)
+	title.Size = UDim2.new(1, -80, 0, 34)
+	title.Font = FONT
+	title.TextScaled = true
+	title.TextColor3 = C(90, 50, 20)
+	title.Parent = panel
+	local close = Instance.new("TextButton")
+	close.AnchorPoint = Vector2.new(1, 0)
+	close.Position = UDim2.new(1, -10, 0, 10)
+	close.Size = UDim2.fromOffset(40, 40)
+	close.BackgroundColor3 = C(150, 60, 40)
+	close.Text = "✖"
+	close.TextScaled = true
+	close.Font = FONT
+	close.TextColor3 = C(255, 255, 255)
+	corner(close, 10)
+	close.Parent = panel
+	local list = Instance.new("Frame")
+	list.Name = "List"
+	list.BackgroundTransparency = 1
+	list.Position = UDim2.fromOffset(16, 54)
+	list.Size = UDim2.new(1, -32, 1, -96)
+	list.Parent = panel
+	local lay = Instance.new("UIListLayout")
+	lay.Padding = UDim.new(0, 6)
+	lay.SortOrder = Enum.SortOrder.LayoutOrder
+	lay.Parent = list
+	local hint = Instance.new("TextLabel")
+	hint.BackgroundTransparency = 1
+	hint.Position = UDim2.new(0, 16, 1, -36)
+	hint.Size = UDim2.new(1, -32, 0, 26)
+	hint.Font = FONT
+	hint.TextScaled = true
+	hint.TextColor3 = C(110, 70, 30)
+	hint.Text = "Each coin is worth $50 — find all 7 for a $500 treasure! (taxis go to every landmark)"
+	hint.Parent = panel
+	close.Activated:Connect(function()
+		panel.Visible = false
+	end)
+	btn.Activated:Connect(function()
+		panel.Visible = not panel.Visible
+		if panel.Visible then
+			refresh()
+			Action:FireServer("romeHuntGet")
+		end
+	end)
+end
+
+function RFX.hunt(info)
+	if typeof(info) ~= "table" then
+		return
+	end
+	if type(info.found) == "table" then
+		found = info.found
+	end
+	refresh()
+	if type(info.new) == "string" then
+		local got = 0
+		for _, cl in ipairs(CLUES) do
+			if found[cl[1]] then
+				got += 1
+			end
+		end
+		showToast(got >= #CLUES and "🏆 You found ALL the Roman treasure!" or ("🪙 A golden Roman coin! " .. got .. "/" .. #CLUES .. " — press 📜 for the next riddle"))
+	end
+end
+
+-- ⛲ the coin flies over your shoulder in an arc and splashes into the pool
+function RFX.trevi(info)
+	if typeof(info) ~= "table" or typeof(info.to) ~= "Vector3" then
+		return
+	end
+	local ch = player.Character
+	local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+	if not hrp then
+		return
+	end
+	local from = hrp.Position + V(0, 2.5, 0) + hrp.CFrame.LookVector * 0.6
+	local to = info.to + V(math.random(-60, 60) / 10, 0, math.random(-40, 40) / 10)
+	local coin = Instance.new("Part")
+	coin.Shape = Enum.PartType.Cylinder
+	coin.Size = V(0.15, 0.7, 0.7)
+	coin.Color = C(240, 195, 70)
+	coin.Material = Enum.Material.Metal
+	coin.Reflectance = 0.3
+	coin.Anchored, coin.CanCollide, coin.CanQuery, coin.CanTouch = true, false, false, false
+	coin.CFrame = CFrame.new(from)
+	coin.Parent = workspace
+	local t0 = os.clock()
+	local DUR = 1.1
+	local conn
+	conn = RunService.RenderStepped:Connect(function()
+		local u = math.min(1, (os.clock() - t0) / DUR)
+		local p = from:Lerp(to, u) + V(0, 9 * 4 * u * (1 - u), 0)
+		coin.CFrame = CFrame.new(p) * CFrame.Angles(u * 25, u * 9, 0)
+		if u >= 1 then
+			conn:Disconnect()
+			coin:Destroy()
+			-- the splash: rings spreading out on the water, and a few drops
+			for k = 0, 1 do
+				local ring = Instance.new("Part")
+				ring.Shape = Enum.PartType.Cylinder
+				ring.Size = V(0.1, 0.6, 0.6)
+				ring.CFrame = CFrame.new(to + V(0, 0.05, 0)) * CFrame.Angles(0, 0, math.rad(90))
+				ring.Color = C(235, 250, 255)
+				ring.Material = Enum.Material.SmoothPlastic
+				ring.Transparency = 0.3
+				ring.Anchored, ring.CanCollide, ring.CanQuery, ring.CanTouch = true, false, false, false
+				ring.Parent = workspace
+				task.delay(k * 0.25, function()
+					TweenService:Create(ring, TweenInfo.new(1.2), { Size = V(0.1, 7, 7), Transparency = 1 }):Play()
+				end)
+				game:GetService("Debris"):AddItem(ring, 1.8)
+			end
+			for _ = 1, 6 do
+				local d = Instance.new("Part")
+				d.Shape = Enum.PartType.Ball
+				d.Size = V(0.35, 0.35, 0.35)
+				d.Color = C(200, 240, 250)
+				d.Transparency = 0.2
+				d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch = true, false, false, false
+				d.Position = to
+				d.Parent = workspace
+				local dir = V(math.random(-10, 10) / 10, 0, math.random(-10, 10) / 10)
+				TweenService:Create(d, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = to + dir * 1.6 + V(0, 2.2, 0), Transparency = 1 }):Play()
+				game:GetService("Debris"):AddItem(d, 0.6)
+			end
+			local snd = Instance.new("Sound")
+			snd.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+			snd.Volume = 0.35
+			snd.PlaybackSpeed = 1.4
+			snd.Parent = gui
+			snd:Play()
+			game:GetService("Debris"):AddItem(snd, 2)
+		end
+	end)
+	showToast("⛲ Splash! The legend says that now you'll come back to Rome one day")
+end
+
+function RFX.init(g, action)
+	gui, Action = g, action
+	build()
+	local acc = 0
+	local base = setmetatable({}, { __mode = "k" })
+	RunService.Heartbeat:Connect(function(dt)
+		acc += dt
+		local here = player:GetAttribute("Zone") == "italy"
+		-- spin the coins near the camera
+		if here then
+			local cam = workspace.CurrentCamera
+			local cp = cam and cam.CFrame.Position
+			local t = os.clock()
+			for _, c in ipairs(CollectionService:GetTagged("RomeCoin")) do
+				if c:IsA("BasePart") and cp then
+					local b = base[c]
+					if not b then
+						b = c.Position
+						base[c] = b
+					end
+					if (cp - b).Magnitude < 220 then
+						c.CFrame = CFrame.new(b + V(0, math.sin(t * 2) * 0.2, 0)) * CFrame.Angles(0, t * 2.2, 0)
+					end
+				end
+			end
+		end
+		if acc < 0.5 then
+			return
+		end
+		acc = 0
+		btn.Visible = here
+		if not here and panel.Visible then
+			panel.Visible = false
+		end
+		if here and not asked then
+			asked = true
+			Action:FireServer("romeHuntGet")
+		end
+	end)
+end
+
+return RFX
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000027"><Properties><string name="Name">Scenery</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Scenery (ModuleScript)
 -- Living seas: ships sail slowly back and forth far out at sea (with a foghorn now and then),
 -- and foam lines roll up the beaches. Everything runs only on your own screen, only in your city.
@@ -47517,7 +48885,7 @@ function Scenery.init()
 end
 
 return Scenery
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000027"><Properties><string name="Name">SingaporeFX</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000028"><Properties><string name="Name">SingaporeFX</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- SingaporeFX (ModuleScript): Singapore's night shows on YOUR screen
 -- * the Supertree light show in Gardens by the Bay: rainbow sweeps, pulses, chasing lights and twinkles
 --   (tag SgShow: the canopy rims and lamps of each tree, with attributes Tree and K)
@@ -47627,7 +48995,7 @@ function SG.init()
 end
 
 return SG
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000028"><Properties><string name="Name">SkyCapsule</string><ProtectedString name="Source"><![CDATA[-- SKY CAPSULE (Burj Sky Tower, Dubai): the round glass lift on the OUTSIDE of the tower.
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000029"><Properties><string name="Name">SkyCapsule</string><ProtectedString name="Source"><![CDATA[-- SKY CAPSULE (Burj Sky Tower, Dubai): the round glass lift on the OUTSIDE of the tower.
 -- * floor picker when you press the landing button
 -- * the ride: the capsule (and you inside it) glides up the tower while a panel shows the
 --   floor, the height, the speed and what you're passing. Turn the camera to enjoy the view!
@@ -48063,7 +49431,7 @@ function SC.init(g, act)
 end
 
 return SC
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000029"><Properties><string name="Name">WaterSports</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000030"><Properties><string name="Name">WaterSports</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- WaterSports (ModuleScript)
 -- Dubai water sports 🪂🌊
 --   • PARASAILING: a speedboat tows you up to 50 m above the sea, out past the Palm island and back.
@@ -49119,7 +50487,7 @@ function WS.init(screenGui, actionRemote)
 end
 
 return WS
-]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000030"><Properties><string name="Name">Wrestling</string><ProtectedString name="Source"><![CDATA[--!nocheck
+]]></ProtectedString></Properties></Item><Item class="ModuleScript" referent="RBX00000031"><Properties><string name="Name">Wrestling</string><ProtectedString name="Source"><![CDATA[--!nocheck
 -- Wrestling (ModuleScript)
 -- MEGA SLAM LIVE in New York's arena, played on your own screen from a ringside seat:
 -- lights out + fog + lightning for THE PHANTOM, fireworks for BLAZE THUNDER, then a match with
@@ -49881,7 +51249,7 @@ end
 
 return W
 ]]></ProtectedString></Properties></Item>
-<Item class="ModuleScript" referent="RBX00000031"><Properties><string name="Name">MusicList</string><ProtectedString name="Source"><![CDATA[-- generated by build.py from music.txt (edit music.txt, not this)
+<Item class="ModuleScript" referent="RBX00000032"><Properties><string name="Name">MusicList</string><ProtectedString name="Source"><![CDATA[-- generated by build.py from music.txt (edit music.txt, not this)
 return {
 	["home"] = { 122579935042258, 9042463088, 131462771348426 },
 	["spain"] = { 77384076678067, 1841111692 },

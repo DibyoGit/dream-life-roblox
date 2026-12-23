@@ -214,6 +214,11 @@ local CATALOG = {
 			{ name = "Laksa", emoji = "🍜", price = 10, shape = "bowl", color = Color3.fromRGB(230, 140, 60) },
 			{ name = "Kaya Toast", emoji = "🍞", price = 5, shape = "slice", color = Color3.fromRGB(220, 170, 90) },
 		},
+		italy = {
+			{ name = "Pizza", emoji = "🍕", price = 7, shape = "slice", color = Color3.fromRGB(235, 170, 80) },
+			{ name = "Gelato", emoji = "🍨", price = 4, shape = "cone", color = Color3.fromRGB(240, 200, 210) },
+			{ name = "Spaghetti Carbonara", emoji = "🍝", price = 10, shape = "bowl", color = Color3.fromRGB(240, 210, 140) },
+		},
 		mexico = {
 			{ name = "Tacos al Pastor", emoji = "🌮", price = 8, shape = "slice", color = Color3.fromRGB(220, 160, 80) },
 			{ name = "Elote", emoji = "🌽", price = 4, shape = "stick", color = Color3.fromRGB(245, 210, 80) },
@@ -363,7 +368,7 @@ local function defaults()
 		followers = 0, autographs = {}, collectorBonus = false, footballWins = 0, haircutsDone = 0,
 		pets = {}, pet = "", outfits = { "default" }, outfit = "default", accs = {}, accOn = {},
 		pilotFlights = 0, trainings = 0, penaltyWins = 0,
-		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
+		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, romeCoins = {}, treviWish = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
 		homeCity = "home", -- the city you start in when you join (pick it in 📱 Travel)
 		stamps = {}, badges = {}, daily = {}, -- 🛂 World Passport stamps / city badges, today's challenges
 	}
@@ -3734,6 +3739,66 @@ promptHandlers.bkDeliver = function(plr)
 			end
 		end
 	end)
+end
+
+-- 🏛️ Rome: the treasure hunt (7 gold coins hidden at the landmarks) and the Trevi Fountain coin toss
+local function sendHunt(plr, new)
+	local d = Data[plr]
+	if d then
+		ClientRE:FireClient(plr, "romeHunt", { found = type(d.romeCoins) == "table" and d.romeCoins or {}, new = new })
+	end
+end
+actions.romeHuntGet = function(plr)
+	sendHunt(plr)
+end
+promptHandlers.romeCoin = function(plr, arg)
+	local s, d = Session[plr], Data[plr]
+	local pos = type(arg) == "string" and WB.romeCoins and WB.romeCoins[arg]
+	local root = getRoot(plr)
+	if not (pos and d and root) or s.zone ~= "italy" or (root.Position - pos).Magnitude > 30 then
+		return
+	end
+	d.romeCoins = type(d.romeCoins) == "table" and d.romeCoins or {}
+	if d.romeCoins[arg] then
+		return
+	end
+	d.romeCoins[arg] = true
+	local got, total = 0, 0
+	for id in pairs(WB.romeCoins) do
+		total += 1
+		if d.romeCoins[id] then
+			got += 1
+		end
+	end
+	addCash(plr, 50)
+	addXP(plr, 20, "Roman coin")
+	if got >= total then
+		addCash(plr, 500)
+		addXP(plr, 150, "Roman treasure hunt")
+		notify(plr, "🏆 TREASURE HUNT COMPLETE! All " .. total .. " golden Roman coins — +$500!", "good")
+		createPost(plr, "Found all " .. total .. " golden coins in the Rome treasure hunt 🪙🏛️ from the Colosseum to the Pantheon!")
+	else
+		notify(plr, "🪙 A golden Roman coin! (" .. got .. "/" .. total .. ") +$50 — press 📜 for the next riddle", "good")
+	end
+	sendHunt(plr, arg)
+end
+promptHandlers.trevi = function(plr)
+	local s, d = Session[plr], Data[plr]
+	local T = WB.trevi
+	local root = getRoot(plr)
+	if not (T and d and root) or s.zone ~= T.zone or (root.Position - T.rim).Magnitude > 40 then
+		return
+	end
+	if s.treviT and os.clock() - s.treviT < 3 then
+		return
+	end
+	s.treviT = os.clock()
+	ClientRE:FireClient(plr, "treviCoin", { to = T.water })
+	if not d.treviWish then
+		d.treviWish = true
+		addXP(plr, 25, "Trevi Fountain wish")
+		createPost(plr, "Threw a coin into the Trevi Fountain ⛲🪙 — that means I'll come back to Rome!")
+	end
 end
 
 -- 🇲🇽 Mexico City: the trajinera race round the Xochimilco canals, and the swan boats on the Chapultepec lake
