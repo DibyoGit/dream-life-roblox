@@ -560,6 +560,12 @@ local STYLES = {
 		glassColors = { C(70, 92, 104), C(90, 100, 96) }, windowGlass = C(48, 50, 52), awnings = { C(220, 120, 30), C(30, 110, 70), C(160, 40, 70) },
 		traffic = { "taxi", "car", "car", "bus" }, taxiColor = C(40, 130, 70),
 	},
+	kolkata = {
+		floors = { 3, 8 }, glass = 0.05, big = 0.1, trees = true, balcony = 0.8, leftHand = true,
+		walls = { { C(236, 214, 160), M.Concrete }, { C(214, 150, 120), M.Concrete }, { C(170, 196, 190), M.Concrete }, { C(230, 196, 196), M.Concrete }, { C(196, 120, 96), M.Brick } },
+		glassColors = { C(70, 92, 104) }, windowGlass = C(48, 50, 52), awnings = { C(40, 110, 70), C(170, 50, 40), C(220, 150, 30) },
+		traffic = { "taxi", "taxi", "bus", "car" }, taxiColor = C(250, 205, 30),
+	},
 	london = {
 		floors = { 3, 7 }, glass = 0.12, big = 0.1, trees = true, chimney = true, leftHand = true,
 		walls = { { C(130, 70, 50), M.Brick }, { C(150, 95, 70), M.Brick }, { C(215, 210, 195), M.Limestone }, { C(95, 55, 45), M.Brick } },
@@ -1440,7 +1446,7 @@ function WB.spawnPeople()
 			pcall(saudiDress, model)
 		elseif model and spec.zone == "dubai" and rng:NextNumber() < 0.45 then
 			pcall(saudiDress, model) -- Emirati kandura + ghutra, or an abaya
-		elseif model and (spec.zone == "india" or spec.zone == "delhi") and WB.sareeDress and rng:NextNumber() < 0.45 then
+		elseif model and (spec.zone == "india" or spec.zone == "delhi" or spec.zone == "kolkata") and WB.sareeDress and rng:NextNumber() < 0.45 then
 			pcall(WB.sareeDress, model)
 		elseif model and spec.zone == "london" and WB.londonDress then
 			-- London: guards, Beefeaters, gold statues, and umbrellas for about a third of the walkers
@@ -1745,7 +1751,7 @@ end
 local CITY_PROPS = {
 	london = { "phonebox", "postbox" }, nyc = { "hydrant", "hotdog" }, paris = { "cafe", "morris" },
 	tokyo = { "vending", "lanterns" }, barcelona = { "mosaicbench", "orangetree" }, rio = { "coconut", "hydrant" },
-	cairo = { "spicestall", "spicestall" }, agra = { "chai", "cow" }, delhi = { "chai", "cow" },
+	cairo = { "spicestall", "spicestall" }, agra = { "chai", "cow" }, delhi = { "chai", "cow" }, kolkata = { "chai", "chai" },
 	riyadh = { "coffeecart", "majlis" }, beijing = { "lanterns", "vending" }, sydney = { "cafe", "hydrant" }, singapore = { "vending", "cafe" }, bangkok = { "cafe", "vending" }, nairobi = { "cafe", "vending" }, mexico = { "cafe", "vending" }, rome = { "cafe", "vending" }, seoul = { "cafe", "vending" },
 }
 
@@ -2341,6 +2347,7 @@ local HISTORY = {
 	egypt = { "CAIRO, EGYPT", "🔺 The Great Pyramid is about 4,500 years old", "📏 For over 3,800 years it was the tallest building on Earth", "🦁 The Sphinx — a lion with a human head — guards the pyramids", "🌊 The Nile, flowing through Cairo, is the longest river in Africa" },
 	india = { "AGRA, INDIA", "🕌 The Taj Mahal was built of white marble between 1632 and 1653", "💛 An emperor built it in memory of his beloved wife", "🏰 Agra Fort is a huge red-stone fortress by the Yamuna river", "🌍 The Taj Mahal is a UNESCO World Heritage Site since 1983" },
 	delhi = { "NEW DELHI, INDIA", "🏰 The Red Fort was finished in 1648 by the emperor who built the Taj Mahal", "🇮🇳 New Delhi became India's capital in 1931", "🗼 Qutub Minar was started in 1199 — more than 800 years ago", "🌸 The Lotus Temple has 27 marble petals", "🙏 'Namaste' means 'Hello'!" },
+	kolkata = { "কলকাতা, ভারত", pre = "📜 জেনে নাও: ", "🌉 হাওড়া ব্রিজ তৈরি হয় ১৯৪৩ সালে — একটাও নাট-বল্টু নেই, সব রিভেট দিয়ে জোড়া!", "🚋 এই শহরে ১৮৭৩ সাল থেকে ট্রাম চলে", "🏛️ ভিক্টোরিয়া মেমোরিয়াল সাদা মার্বেলে তৈরি, খোলে ১৯২১ সালে", "📚 কলেজ স্ট্রিট পৃথিবীর সবচেয়ে বড় পুরনো বইয়ের বাজারগুলোর একটা", "🙏 'নমস্কার' মানে 'হ্যালো'! 'ধন্যবাদ' মানে 'থ্যাঙ্ক ইউ'!" },
 	china = { "BEIJING, CHINA", "🧱 The Great Wall is over 21,000 km long and was built over 2,000 years", "🏯 The Forbidden City palace has almost 9,000 rooms", "🌊 The Yellow River is named after the yellow mud it carries", "🧭 Paper, the compass and fireworks were invented in China" },
 	australia = { "SYDNEY, AUSTRALIA", "🪃 Aboriginal people have lived in Australia for more than 60,000 years", "🎭 The Opera House opened in 1973 — its roof looks like sails", "🌉 The Harbour Bridge (1932) is nicknamed 'the Coathanger'", "🦘 Kangaroos and koalas live in the wild only in Australia", "⛴️ Sydney's green-and-gold ferries carry about 15 million people a year" },
 	korea = { "SEOUL, SOUTH KOREA", "🏯 Gyeongbokgung Palace was first built in 1395 — over 600 years ago!", "🔤 The Korean alphabet, Hangul, was invented so that everyone could learn to read", "🗼 People leave 'love locks' on the fences by N Seoul Tower", "🌉 Banpo Bridge has the longest bridge fountain in the world", "🙇 '안녕하세요' (annyeonghaseyo) means 'Hello!'" },
@@ -2381,7 +2388,7 @@ local function historyBoard(f, cf, info)
 		lim.Parent = t
 		return t
 	end
-	local title = L("📜 KNOW ABOUT " .. info[1], 0.03, 0.15, 60, C(140, 40, 30), Enum.Font.GothamBlack)
+	local title = L((info.pre or "📜 KNOW ABOUT ") .. info[1], 0.03, 0.15, 60, C(140, 40, 30), Enum.Font.GothamBlack)
 	title.TextXAlignment = Enum.TextXAlignment.Center
 	for i = 2, #info do
 		L(info[i], 0.2 + (i - 2) * 0.195, 0.18, 34)
@@ -2426,6 +2433,7 @@ local function airportArea(z)
 	local o = z.origin
 	local f = folder("Airport", z.folder)
 	local small = z.id == "india"
+	local bnA = z.id == "kolkata" -- Kolkata's airport speaks Bengali
 	local TW = small and 60 or 150 -- half width of the terminal
 	local PS = small and 1.4 or 2 -- size of the airliners at the gates
 	local Z1, Z2, H = 150, 200, small and 16 or 24 -- terminal: city-side wall, apron-side wall, height
@@ -2516,7 +2524,7 @@ local function airportArea(z)
 			vcyl(f, H, 1.2, o + V(x, H / 2, 141), steel, M.Metal)
 		end
 	end
-	sign(f, "✈ " .. string.upper(z.short) .. (small and " AIRPORT" or " INTERNATIONAL AIRPORT"), CFrame.new(o + V(0, H + 4, 135)), V(small and 34 or 64, small and 4 or 6, 0.6), C(20, 45, 90), white)
+	sign(f, bnA and "✈ কলকাতা আন্তর্জাতিক বিমানবন্দর" or ("✈ " .. string.upper(z.short) .. (small and " AIRPORT" or " INTERNATIONAL AIRPORT")), CFrame.new(o + V(0, H + 4, 135)), V(small and 34 or 64, small and 4 or 6, 0.6), C(20, 45, 90), white)
 	-- inside: signs, flight boards, check-in, seats, shops, baggage belt
 	local function hangSign(text, x, zz, w, bg, fg, rot)
 		local cf = CFrame.new(o + V(x, H - 6, zz)) * (rot or CFrame.new())
@@ -2526,9 +2534,9 @@ local function airportArea(z)
 		p.CanCollide = false
 		return p, t
 	end
-	hangSign("🛫 DEPARTURES • CHECK-IN", 0, Z1 + 6, 22, C(250, 200, 40), C(20, 20, 25))
-	hangSign("🛬 ARRIVALS • EXIT ➜ TAXI", exitX, Z1 + 6, 22, C(20, 45, 90), white)
-	hangSign("🛬 ARRIVALS — BAGGAGE CLAIM", arrX + 10, Z2 - 6, 24, C(20, 45, 90), white, CFrame.Angles(0, math.pi, 0))
+	hangSign(bnA and "🛫 প্রস্থান • চেক-ইন" or "🛫 DEPARTURES • CHECK-IN", 0, Z1 + 6, 22, C(250, 200, 40), C(20, 20, 25))
+	hangSign(bnA and "🛬 আগমন • বাইরে ➜ ট্যাক্সি" or "🛬 ARRIVALS • EXIT ➜ TAXI", exitX, Z1 + 6, 22, C(20, 45, 90), white)
+	hangSign(bnA and "🛬 আগমন — মালপত্র" or "🛬 ARRIVALS — BAGGAGE CLAIM", arrX + 10, Z2 - 6, 24, C(20, 45, 90), white, CFrame.Angles(0, math.pi, 0))
 	local cities = { "SUNNY CITY", "NEW YORK", "TOKYO", "PARIS", "LONDON", "DUBAI", "RIO", "CAIRO", "DELHI", "BARCELONA", "RIYADH", "AGRA" }
 	local lines = { "FLIGHT   TO              TIME   GATE  STATUS" }
 	for i = 1, 6 do
@@ -2608,17 +2616,17 @@ local function airportArea(z)
 	local fun = box(f, V(6, 4, 3), CFrame.new(o + V(30, 2, Z1 + 22)), C(230, 120, 20), M.Metal)
 	box(f, V(5, 1, 0.3), CFrame.new(o + V(30, 4.8, Z1 + 20.4)), C(120, 220, 255), M.Neon)
 	label(fun, "✈ FLY A PLANE — FREE!\nTake the controls for a fun flight", 6, C(255, 220, 150), 15, 3.5)
-	prompt(fun, "Fun Flight ✈", "Fly a plane yourself", "funFlight", nil, 0.3)
+	prompt(fun, bnA and "মজার উড়ান ✈" or "Fun Flight ✈", bnA and "নিজে প্লেন চালাও" or "Fly a plane yourself", "funFlight", nil, 0.3)
 
 	-- flight booking (check-in desk) and the pilot job desk
 	local kiosk = box(f, V(8, 4, 3), CFrame.new(o + V(12, 2, Z1 + 22)), C(30, 90, 190), M.Metal)
 	box(f, V(7, 3, 0.3), CFrame.new(o + V(12, 6, Z1 + 23.5)), C(10, 10, 20), M.Neon)
 	label(kiosk, "✈ FLIGHTS — travel the world", 6, C(150, 210, 255), 14, 2.5)
-	prompt(kiosk, "Book a Flight ✈", "Airport", "openTravel", "airport")
+	prompt(kiosk, bnA and "টিকিট কাটো ✈" or "Book a Flight ✈", bnA and "বিমানবন্দর" or "Airport", "openTravel", "airport")
 	local pilot = box(f, V(6, 4, 3), CFrame.new(o + V(-14, 2, Z1 + 22)), C(20, 40, 90), M.Metal)
 	box(f, V(5, 1, 0.3), CFrame.new(o + V(-14, 4.8, Z1 + 20.4)), C(255, 200, 60), M.Neon)
 	label(pilot, "👨‍✈️ PILOT JOB\nFly passengers, earn $$$", 6, C(255, 220, 120), 14, 3.5)
-	prompt(pilot, "Pilot Job ✈", "Earn money + free trip", "pilotJob")
+	prompt(pilot, bnA and "পাইলটের কাজ ✈" or "Pilot Job ✈", bnA and "টাকা আয় + বিনা পয়সায় ভ্রমণ" or "Earn money + free trip", "pilotJob")
 
 	-- APRON with the airliners at the gates
 	box(f, V(TW * 2 + 40, 0.3, 62), CFrame.new(o + V(0, 0.12 + LIFT, Z2 + 31)), C(170, 170, 172), M.Concrete, { CanCollide = false })
@@ -2689,14 +2697,19 @@ local function airportArea(z)
 		delhi = { C(19, 110, 40), C(255, 255, 255) }, saudi = { C(0, 108, 53), C(255, 255, 255) },
 		china = { C(190, 20, 30), C(255, 215, 0) }, australia = { C(0, 110, 60), C(255, 205, 0) }, singapore = { C(237, 41, 57), C(255, 255, 255) },
 		thailand = { C(45, 42, 110), C(255, 255, 255) }, kenya = { C(0, 102, 51), C(255, 255, 255) }, mexico = { C(0, 104, 71), C(206, 17, 38) }, italy = { C(0, 140, 69), C(205, 33, 42) }, korea = { C(205, 46, 58), C(0, 71, 160) },
+		kolkata = { C(250, 205, 30), C(30, 30, 30) },
 	}
 	local wc = WELCOME[z.id]
 	if wc then
 		-- a low sign off to the left as you walk out (not in front of you, so the view of the city stays open)
 		local wp = o + V(exitX - 30, 0, 144)
 		local wcf = CFrame.lookAt(wp + V(0, 4.5, 0), o + V(exitX, 4.5, 128))
-		local ws = sign(f, "WELCOME TO " .. string.upper(z.short) .. " " .. (z.emoji or ""), wcf, V(22, 4, 0.8), wc[1], wc[2])
-		backText(ws, { "✈ " .. string.upper(z.short) .. " AIRPORT", "Flying home? DEPARTURES door ➜ check-in inside", "Thank you for visiting! " .. (z.emoji or "") }, wc[1], wc[2])
+		local ws = sign(f, z.id == "kolkata" and "কলকাতায় স্বাগতম 🚋" or ("WELCOME TO " .. string.upper(z.short) .. " " .. (z.emoji or "")), wcf, V(22, 4, 0.8), wc[1], wc[2])
+		if z.id == "kolkata" then
+			backText(ws, { "✈ কলকাতা বিমানবন্দর", "বাড়ি ফিরবে? প্রস্থান দরজা ➜ ভেতরে চেক-ইন", "আবার এসো! 🚋" }, wc[1], wc[2])
+		else
+			backText(ws, { "✈ " .. string.upper(z.short) .. " AIRPORT", "Flying home? DEPARTURES door ➜ check-in inside", "Thank you for visiting! " .. (z.emoji or "") }, wc[1], wc[2])
+		end
 		for _, sx in ipairs({ -10, 10 }) do
 			box(f, V(1, 4.5, 1), wcf * CFrame.new(sx, -2.25, 0), C(70, 70, 75), M.Metal)
 		end
@@ -2735,6 +2748,7 @@ WB.ZONE_LIST = {
 	{ id = "mexico", name = "Mexico City, Mexico", short = "Mexico City", emoji = "🌮", origin = V(-3000, 0, 6000) },
 	{ id = "italy", name = "Rome, Italy", short = "Rome", emoji = "🏛️", origin = V(6000, 0, 6000) },
 	{ id = "korea", name = "Seoul, South Korea", short = "Seoul", emoji = "🏯", origin = V(-6000, 0, 6000) },
+	{ id = "kolkata", name = "Kolkata (কলকাতা), India", short = "Kolkata", emoji = "🚋", origin = V(6000, 0, -6000), welcome = "🚋 কলকাতায় স্বাগতম! নমস্কার 🙏" },
 	{ id = "space", name = "The Moon", short = "Moon Base", emoji = "🌙", origin = V(0, 2500, -14000) },
 }
 WB.zones = {}
@@ -31985,6 +31999,2118 @@ function Lands.buildDelhi(z)
 	end
 end
 
+---------------- 🚋 KOLKATA (কলকাতা): the Hooghly, Howrah Bridge, Victoria Memorial, trams and College Street ----------------
+-- every sign, prompt and message in this city is in Bengali (বাংলা)
+Lands.KL_PASTEL = { C(236, 214, 160), C(214, 150, 120), C(170, 196, 190), C(230, 196, 196), C(206, 180, 140), C(196, 210, 226), C(222, 200, 120) }
+Lands.KL_MARBLE = C(238, 236, 230)
+
+-- a straight steel member from a to b
+function Lands.klBeam(f, a, b, t, col, mat, extra)
+	return box(f, V(t, t, (b - a).Magnitude + t * 0.5), CFrame.lookAt((a + b) / 2, b), col, mat or M.Metal, extra)
+end
+
+-- someone you can talk to (the words come from the server, in Bengali)
+function Lands.klTalker(f, z, cf, id, name, wave)
+	addPerson({ zone = z.id, cf = cf, wave = wave })
+	local spot = box(f, V(2, 5, 2), cf * CFrame.new(0, 2.5, 0), C(0, 0, 0), SMOOTH, { Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
+	spot.Name = "KlTalk"
+	prompt(spot, "কথা বলো 💬", name, "klTalk", id)
+	label(spot, "💬 " .. name, 4.6, C(255, 236, 170), 8, 1.4)
+	return spot
+end
+
+-- a Bengali sign on two posts (front = -Z of cf)
+function Lands.klBoard(f, text, cf, w, h, bg, fg)
+	local p = sign(f, text, cf * CFrame.new(0, h / 2 + 3, 0), V(w, h, 0.4), bg, fg)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.4, h + 3, 0.4), cf * CFrame.new(sx * (w / 2 - 0.6), (h + 3) / 2, 0.3), C(60, 60, 64), M.Metal)
+	end
+	return p
+end
+
+-- 🚣 a country boat (নৌকা) with its arched straw roof, rowing slow circles on the river (tag SeoulSwim)
+function Lands.klNouka(f, center, r, i)
+	local m = Instance.new("Model")
+	m.Name = "Nouka"
+	local nc = { CanCollide = false, CanQuery = false, CanTouch = false }
+	local cf = CFrame.new(center + V(r, 0, 0))
+	local hull = Lands.blob(m, V(3.4, 2, 15), cf, C(96, 66, 42), M.Wood, nc)
+	box(m, V(3.2, 0.2, 11), cf * CFrame.new(0, 0.55, 0), C(130, 96, 60), M.WoodPlanks, nc)
+	local roof = Lands.blob(m, V(3.4, 3.6, 5.5), cf * CFrame.new(0, 0.9, 1), C(150, 120, 70), M.Fabric, nc)
+	roof.Name = "Chhoi"
+	box(m, V(0.2, 0.2, 7), cf * CFrame.new(1.4, 1.2, 4.5) * CFrame.Angles(math.rad(-20), 0, 0), C(80, 60, 40), M.Wood, nc) -- the oar
+	m.PrimaryPart = hull
+	m:SetAttribute("Center", center)
+	m:SetAttribute("R", r)
+	m:SetAttribute("Phase", i * 2.1)
+	m:SetAttribute("Speed", (0.03 + (i % 3) * 0.008) * (i % 2 == 0 and 1 or -1))
+	m.Parent = f
+	CollectionService:AddTag(m, "SeoulSwim")
+	return m
+end
+
+-- 🌊 the Hooghly (Ganga) riverfront: the Strand, the parapet, the ghats and the ferry jetties
+function Lands.klRiver(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	local stone = C(184, 170, 148)
+	-- the Strand: riverside road with a promenade
+	box(f, V(16, 0.3, 1170), CFrame.new(P(-502, LIFT + 0.08, -475)), C(96, 94, 90), M.Asphalt, nc)
+	box(f, V(0.4, 0.32, 1150), CFrame.new(P(-502, LIFT + 0.1, -475)), C(235, 235, 225), SMOOTH, nc)
+	-- the parapet along the bank, open at the ghats
+	local gaps = { { -66, -14 }, { -445, -395 }, { -190, -128 } }
+	local zA = -1060
+	local function wallTo(zB)
+		if zB - zA > 2 then
+			box(f, V(1.2, 2.6, zB - zA), CFrame.new(P(-517, 1.3, (zA + zB) / 2)), stone, M.Concrete)
+			box(f, V(1.6, 0.4, zB - zA), CFrame.new(P(-517, 2.7, (zA + zB) / 2)), C(206, 196, 178), M.Concrete)
+		end
+	end
+	table.sort(gaps, function(a, b)
+		return a[1] < b[1]
+	end)
+	for _, g in ipairs(gaps) do
+		wallTo(g[1])
+		zA = g[2]
+	end
+	wallTo(110)
+	for k = 0, 26 do
+		local zz = -1040 + k * 42
+		local free = true
+		for _, g in ipairs(gaps) do
+			if zz > g[1] - 4 and zz < g[2] + 4 then
+				free = false
+			end
+		end
+		if free then
+			streetLamp(f, P(-512, 0, zz), V(1, 0, 0))
+			if k % 2 == 0 then
+				tree(f, P(-490, 0, zz + 20), C(64, 110, 50), 13)
+			end
+		end
+	end
+	-- ghat steps down into the water
+	local function steps(zc, w)
+		for k = 0, 4 do
+			box(f, V(3, 1, w), CFrame.new(P(-519.5 - k * 3, -0.5 - k * 0.8, zc)), C(190, 178, 156):Lerp(C(120, 110, 96), k / 6), M.Concrete)
+		end
+	end
+	steps(-40, 50)
+	steps(-420, 48)
+	-- ⛴️ Babughat ferry jetty: a floating pontoon and a ticket hut
+	box(f, V(44, 1.4, 12), CFrame.new(P(-544, 0.1, -40)), C(110, 112, 116), M.Metal)
+	box(f, V(44, 0.2, 12), CFrame.new(P(-544, 0.9, -40)), C(140, 110, 80), M.WoodPlanks)
+	for _, zz in ipairs({ -46, -34 }) do
+		box(f, V(44, 1.4, 0.3), CFrame.new(P(-544, 1.7, zz)), C(220, 200, 60), M.Metal, nc)
+	end
+	local hut = box(f, V(8, 8, 6), CFrame.new(P(-498, 4, -40)), C(214, 120, 70), M.Concrete)
+	box(f, V(9.4, 0.6, 7.4), CFrame.new(P(-498, 8.3, -40)), C(90, 60, 40), M.Wood)
+	box(f, V(0.3, 2, 3), CFrame.new(P(-502.1, 4.4, -40)), C(30, 30, 34), M.Glass, nc)
+	sign(f, "⛴️ বাবুঘাট ফেরিঘাট", CFrame.lookAt(P(-502.3, 9.8, -40), P(-520, 9.8, -40)), V(9, 1.6, 0.3), C(20, 70, 120), C(255, 255, 255))
+	prompt(hut, "ফেরিতে চড়ো ⛴️", "দক্ষিণেশ্বর যাওয়ার ফেরি", "bjRide", "klFerry")
+	label(hut, "⛴️ ফেরি → দক্ষিণেশ্বর", 7, C(255, 236, 170), 10, 1.6)
+	Lands.klTalker(f, z, CFrame.lookAt(P(-512, 0.6, -52), P(-500, 0.6, -40)), "majhi", "মাঝি ভাই")
+	-- 🏛️ Prinsep Ghat: a white Palladian porch looking over the river
+	local pc = P(-496, 0, -420)
+	local white = Lands.KL_MARBLE
+	box(f, V(22, 1.6, 34), CFrame.new(pc + V(0, 0.8, 0)), C(214, 206, 192), M.Concrete)
+	for _, sx in ipairs({ -8, 6 }) do
+		for _, sz in ipairs({ -13, -4.5, 4.5, 13 }) do
+			vcyl(f, 14, 1.8, pc + V(sx, 8.6, sz), white, M.Marble)
+			box(f, V(2.6, 1, 2.6), CFrame.new(pc + V(sx, 2.1, sz)), white, M.Marble)
+			box(f, V(2.8, 0.8, 2.8), CFrame.new(pc + V(sx, 15.9, sz)), white, M.Marble)
+		end
+	end
+	box(f, V(20, 2.4, 32), CFrame.new(pc + V(-1, 17.5, 0)), white, M.Marble)
+	box(f, V(21, 0.6, 33), CFrame.new(pc + V(-1, 18.9, 0)), C(226, 222, 214), M.Marble)
+	tri(f, pc + V(-10.5, 19.2, -16), pc + V(-10.5, 19.2, 16), pc + V(-10.5, 25, 0), 1, white, M.Marble)
+	tri(f, pc + V(8.5, 19.2, -16), pc + V(8.5, 19.2, 16), pc + V(8.5, 25, 0), 1, white, M.Marble)
+	for _, sz in ipairs({ -1, 1 }) do
+		local a, b = pc + V(-1, 19.4, sz * 16.4), pc + V(-1, 25.2, 0)
+		local len = (b - a).Magnitude
+		box(f, V(21, 0.6, len), CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, 0.2, 0), C(200, 196, 188), M.Slate)
+	end
+	box(f, V(1.6, 4, 16), CFrame.new(pc + V(3, 2, 0)), white, M.Marble) -- the memorial stone in the middle
+	sign(f, "প্রিন্সেপ ঘাট · ১৮৪৩", CFrame.lookAt(pc + V(1.9, 3.2, 0), pc + V(-10, 3.2, 0)), V(10, 1.4, 0.2), C(238, 234, 224), C(80, 60, 40))
+	for k = 0, 5 do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(P(-508 + (k % 3) * 3, 0.6, -432 + k * 5), P(-560, 0.6, -420 + k * 3)) })
+	end
+	-- 🚣 country boats on the river, and black kites overhead
+	local rf = folder("Boats", f)
+	for i, q in ipairs({ { -640, -250, 40 }, { -610, -650, 50 }, { -680, -900, 34 }, { -640, 220, 44 }, { -690, -470, 28 } }) do
+		Lands.klNouka(rf, P(q[1], 0.25, q[2]), q[3], i)
+	end
+	for k = 0, 4 do
+		Lands.dlKite(rf, P(-640 + (k % 2) * 300, 70 + k * 6, -200 - k * 170), 30 + k * 4, k + 3)
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.babughat = CFrame.lookAt(P(-490, 3, -40), P(-530, 3, -40))
+	WB.kl.prinsep = CFrame.lookAt(P(-470, 3, -420), P(-500, 3, -420))
+end
+
+-- 🌉 Howrah Bridge (রবীন্দ্র সেতু): the giant riveted cantilever over the Hooghly, with its traffic jam
+function Lands.klHowrahBridge(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	local steel, dark = C(150, 154, 156), C(104, 108, 110)
+	local ZC, DECK = -110, 16
+	-- the east approach: a ramp from the city and a short viaduct over the Strand
+	box(f, V(40, 0.4, 34), CFrame.new(P(-360, LIFT + 0.05, ZC)), C(80, 80, 84), M.Asphalt, nc)
+	local r1 = wedge(f, V(34, DECK, 90), CFrame.new(P(-425, DECK / 2, ZC)) * CFrame.Angles(0, -math.rad(90), 0), C(96, 96, 100), M.Asphalt)
+	r1.Name = "BridgeRamp"
+	box(f, V(50, 1.4, 34), CFrame.new(P(-495, DECK - 0.7, ZC)), C(96, 96, 100), M.Asphalt)
+	for _, x in ipairs({ -480, -508 }) do
+		for _, sz in ipairs({ -12, 12 }) do
+			box(f, V(3, DECK - 1.4, 3), CFrame.new(P(x, (DECK - 1.4) / 2, ZC + sz)), C(150, 146, 138), M.Concrete)
+		end
+	end
+	-- the deck over the river and the west ramp down into Howrah
+	box(f, V(240, 1.4, 34), CFrame.new(P(-640, DECK - 0.7, ZC)), C(96, 96, 100), M.Asphalt)
+	local r2 = wedge(f, V(34, DECK, 90), CFrame.new(P(-805, DECK / 2, ZC)) * CFrame.Angles(0, math.rad(90), 0), C(96, 96, 100), M.Asphalt)
+	r2.Name = "BridgeRamp"
+	box(f, V(350, 0.2, 0.4), CFrame.new(P(-645, DECK + 0.02, ZC)), C(240, 220, 90), SMOOTH, nc) -- centre line
+	for _, sz in ipairs({ -1, 1 }) do
+		box(f, V(330, 0.5, 5), CFrame.new(P(-640, DECK + 0.2, ZC + sz * 14.5)), C(150, 146, 138), M.Concrete) -- footpaths
+		box(f, V(330, 1.6, 0.3), CFrame.new(P(-640, DECK + 1.2, ZC + sz * 16.8)), dark, M.Metal, nc)
+	end
+	-- the two great piers in the river
+	for _, x in ipairs({ -556, -724 }) do
+		box(f, V(16, 26, 46), CFrame.new(P(x, DECK - 14.5, ZC)), C(126, 122, 114), M.Concrete)
+	end
+	-- the trusses: top chord rising over the towers and dipping to the middle
+	local TOP = { { -520, 22 }, { -556, 82 }, { -604, 47 }, { -622, 50 }, { -640, 51 }, { -658, 50 }, { -676, 47 }, { -724, 82 }, { -760, 22 } }
+	local function topY(x)
+		for i = 1, #TOP - 1 do
+			local a, b = TOP[i], TOP[i + 1]
+			if x >= a[1] and x <= b[1] or x <= a[1] and x >= b[1] then
+				local u = (x - a[1]) / (b[1] - a[1])
+				return a[2] + (b[2] - a[2]) * u
+			end
+		end
+		return 22
+	end
+	local tf = folder("Truss", f)
+	local BOT = DECK + 1.5
+	for _, sz in ipairs({ -17.5, 17.5 }) do
+		local zz = ZC + sz
+		for i = 1, #TOP - 1 do
+			Lands.klBeam(tf, P(TOP[i][1], TOP[i][2], zz), P(TOP[i + 1][1], TOP[i + 1][2], zz), 1.8, steel)
+		end
+		Lands.klBeam(tf, P(-520, BOT, zz), P(-760, BOT, zz), 2, steel)
+		local up = true
+		for x = -520, -748, -12 do
+			local x2 = x - 12
+			local h1, h2 = topY(x), topY(x2)
+			box(tf, V(1, h1 - BOT, 1), CFrame.new(P(x, (h1 + BOT) / 2, zz)), steel, M.Metal)
+			if up then
+				Lands.klBeam(tf, P(x, BOT, zz), P(x2, h2, zz), 0.8, steel)
+			else
+				Lands.klBeam(tf, P(x, h1, zz), P(x2, BOT, zz), 0.8, steel)
+			end
+			up = not up
+		end
+		-- the tall towers over the piers
+		for _, x in ipairs({ -556, -724 }) do
+			box(tf, V(3.6, 84 - DECK + 2, 3.6), CFrame.new(P(x, (84 + DECK - 2) / 2, zz)), dark, M.Metal)
+			for _, y in ipairs({ 30, 44, 58, 72 }) do
+				Lands.klBeam(tf, P(x - 8, y, zz), P(x + 8, y + 10, zz), 0.7, steel)
+			end
+		end
+	end
+	-- overhead cross bracing (high enough for the buses) and the portal frames at the towers
+	for x = -532, -748, -24 do
+		local h = topY(x)
+		if h > 34 then
+			Lands.klBeam(tf, P(x, h - 1, ZC - 17.5), P(x, h - 1, ZC + 17.5), 0.9, steel)
+			Lands.klBeam(tf, P(x, h - 1, ZC - 17.5), P(x - 12, topY(x - 12) - 1, ZC + 17.5), 0.5, dark)
+		end
+	end
+	for _, x in ipairs({ -556, -724 }) do
+		for _, y in ipairs({ 36, 56, 76, 83 }) do
+			box(tf, V(2.4, 2.4, 37), CFrame.new(P(x, y, ZC)), dark, M.Metal)
+		end
+		-- the name, high on the portal
+		local face = x == -556 and 1 or -1
+		local sp = sign(f, "হাওড়া ব্রিজ · রবীন্দ্র সেতু", CFrame.lookAt(P(x + face * 1.5, 41, ZC), P(x + face * 10, 41, ZC)), V(24, 3.2, 0.3), C(250, 210, 40), C(30, 30, 30))
+		sp.CanCollide = false
+	end
+	-- little lamps along the top chord (they glow at dusk)
+	for x = -526, -754, -19 do
+		for _, sz in ipairs({ -17.5, 17.5 }) do
+			ball(tf, 0.9, P(x, topY(x) + 1.2, ZC + sz), C(255, 228, 160), M.Neon, { CanCollide = false, CastShadow = false })
+		end
+	end
+	-- the famous traffic jam: yellow taxis, buses and cars (left-hand traffic)
+	local jam = folder("Jam", f)
+	local st = STYLES.kolkata
+	for _, lane in ipairs({ { -104.5, -1 }, { -115.5, 1 } }) do
+		local x = lane[2] < 0 and -478 or -756
+		while true do
+			x += lane[2] * rng:NextNumber(11, 16)
+			if (lane[2] < 0 and x < -756) or (lane[2] > 0 and x > -478) then
+				break
+			end
+			if rng:NextNumber() < 0.8 then
+				local ok, car = pcall(trafficVehicle, st)
+				if ok and car then
+					local pos = P(x, DECK + 0.6, lane[1])
+					car:PivotTo(CFrame.lookAt(pos, pos + V(lane[2], 0, 0)))
+					for _, d in ipairs(car:GetDescendants()) do
+						if d:IsA("BasePart") then
+							d.Anchored = true
+						end
+					end
+					car.Parent = jam
+				end
+			end
+		end
+	end
+	-- people walking across, both ways
+	for k = 0, 5 do
+		local sz = k % 2 == 0 and 14.5 or -14.5
+		local path = { P(-372, 0.6, ZC + sz), P(-470, DECK + 0.8, ZC + sz), P(-760, DECK + 0.8, ZC + sz), P(-848, 0.6, ZC + sz) }
+		if k % 3 == 1 then
+			path = { path[4], path[3], path[2], path[1] }
+		end
+		addPerson({ zone = z.id, path = path, minY = o.Y - 20 })
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.deck = CFrame.lookAt(P(-640, DECK + 3, ZC + 14.5), P(-600, DECK + 3, ZC + 14.5))
+end
+
+-- 🌼 Mullick Ghat flower market, under the east end of the bridge: mountains of marigolds
+function Lands.klFlowerMarket(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	box(f, V(120, 0.3, 50), CFrame.new(P(-430, LIFT + 0.06, -158)), C(150, 138, 120), M.Pavement, nc)
+	local FL = { C(255, 150, 20), C(255, 200, 30), C(240, 60, 50), C(250, 245, 235), C(250, 120, 160), C(255, 170, 40) }
+	local k = 0
+	for _, row in ipairs({ -146, -170 }) do
+		for x = -480, -385, 9.5 do
+			k += 1
+			local col = FL[k % #FL + 1]
+			box(f, V(7, 0.6, 5), CFrame.new(P(x, 0.4, row)), C(120, 90, 60), M.Fabric, nc) -- the sack spread on the ground
+			for j = 0, 2 do
+				Lands.blob(f, V(2.6, 1.4 + (j % 2) * 0.4, 2.2), CFrame.new(P(x - 2 + j * 2, 1.1, row + (j % 2) * 0.6)), FL[(k + j) % #FL + 1], M.Fabric, nc)
+			end
+			-- garlands hung on a bamboo frame
+			if k % 2 == 0 then
+				for _, sx in ipairs({ -3, 3 }) do
+					box(f, V(0.3, 6, 0.3), CFrame.new(P(x + sx, 3, row + 2.6)), C(170, 140, 90), M.Wood, nc)
+				end
+				box(f, V(6.4, 0.3, 0.3), CFrame.new(P(x, 6, row + 2.6)), C(170, 140, 90), M.Wood, nc)
+				for g = -2, 2 do
+					box(f, V(0.5, 3.4, 0.5), CFrame.new(P(x + g * 1.2, 4.2, row + 2.6)), FL[(k + g + 9) % #FL + 1], M.Fabric, nc)
+				end
+			end
+			if k % 3 == 0 then
+				addPerson({ zone = z.id, cf = CFrame.lookAt(P(x + 1, 0.6, row + 2), P(x + 1, 0.6, row - 6)) })
+			end
+		end
+	end
+	sign(f, "🌼 মল্লিকঘাট ফুলবাজার", CFrame.lookAt(P(-372, 8, -158), P(-360, 8, -158)), V(16, 2.4, 0.4), C(230, 120, 20), C(255, 255, 255))
+	for _, sz in ipairs({ -1, 1 }) do
+		box(f, V(0.5, 8, 0.5), CFrame.new(P(-372.4, 4, -158 + sz * 7.5)), C(60, 60, 64), M.Metal)
+	end
+	Lands.klTalker(f, z, CFrame.lookAt(P(-430, 0.6, -158), P(-420, 0.6, -158)), "flowers", "ফুলওয়ালি মাসি")
+	for k2 = 0, 3 do
+		addPerson({ zone = z.id, path = { P(-480, 0.6, -158 + k2 % 2), P(-385, 0.6, -158 - k2 % 2) }, minY = o.Y - 20 })
+	end
+end
+
+-- 🚉 Howrah Station: the long red-brick terminus with its square towers
+function Lands.klHowrahStation(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	local brick, trim, slate = C(158, 64, 50), C(226, 206, 180), C(72, 76, 80)
+	local FX, ZC = -900, -110 -- the front face, looking east (+X)
+	box(f, V(44, 26, 150), CFrame.new(P(FX - 22, 13, ZC)), brick, M.Brick)
+	box(f, V(46, 1.2, 152), CFrame.new(P(FX - 22, 26.6, ZC)), trim, M.Concrete)
+	box(f, V(46, 1, 152), CFrame.new(P(FX - 22, 12.5, ZC)), trim, M.Concrete)
+	for _, tz in ipairs({ -70, -42, -14, 14, 42, 70 }) do
+		local tc = P(FX - 4, 0, ZC + tz)
+		box(f, V(12, 44, 12), CFrame.new(tc + V(0, 22, 0)), brick, M.Brick)
+		box(f, V(13, 1.4, 13), CFrame.new(tc + V(0, 44.7, 0)), trim, M.Concrete)
+		box(f, V(11, 2.4, 11), CFrame.new(tc + V(0, 46.6, 0)), slate, M.Slate)
+		box(f, V(8, 2.4, 8), CFrame.new(tc + V(0, 49, 0)), slate, M.Slate)
+		box(f, V(5, 2.2, 5), CFrame.new(tc + V(0, 51.3, 0)), slate, M.Slate)
+		box(f, V(2.2, 2, 2.2), CFrame.new(tc + V(0, 53.4, 0)), slate, M.Slate)
+		for _, y in ipairs({ 20, 32 }) do
+			box(f, V(0.4, 6, 3), CFrame.new(tc + V(6.05, y, 0)), C(46, 40, 38), M.Glass, nc)
+			box(f, V(0.6, 0.8, 4), CFrame.new(tc + V(6.2, y + 3.4, 0)), trim, M.Concrete, nc)
+		end
+	end
+	-- arched windows and the big entrance arches
+	for zz = -66, 66, 7 do
+		local inTower = false
+		for _, tz in ipairs({ -70, -42, -14, 14, 42, 70 }) do
+			if math.abs(zz - tz) < 7 then
+				inTower = true
+			end
+		end
+		if not inTower then
+			box(f, V(0.4, 5, 3.4), CFrame.new(P(FX + 0.1, 18.5, ZC + zz)), C(46, 40, 38), M.Glass, nc)
+			box(f, V(0.4, 8, 4.4), CFrame.new(P(FX + 0.1, 5, ZC + zz)), C(40, 34, 32), M.Glass, nc)
+			box(f, V(0.7, 0.7, 5), CFrame.new(P(FX + 0.3, 9.4, ZC + zz)), trim, M.Concrete, nc)
+		end
+	end
+	-- the clock between the middle towers
+	local clock = box(f, V(0.6, 8, 8), CFrame.new(P(FX + 0.4, 31, ZC)), C(250, 248, 238), SMOOTH)
+	clock.Shape = Enum.PartType.Cylinder
+	box(f, V(0.3, 3.2, 0.4), CFrame.new(P(FX + 0.9, 32.2, ZC)), C(20, 20, 20), SMOOTH, nc)
+	box(f, V(0.3, 0.4, 2.4), CFrame.new(P(FX + 0.9, 31, ZC + 1)), C(20, 20, 20), SMOOTH, nc)
+	box(f, V(2, 12, 20), CFrame.new(P(FX - 1, 32, ZC)), brick, M.Brick)
+	sign(f, "হাওড়া স্টেশন", CFrame.lookAt(P(FX + 0.4, 23.5, ZC), P(FX + 10, 23.5, ZC)), V(30, 3.6, 0.4), C(250, 210, 40), C(20, 20, 20))
+	-- the forecourt and the rank of yellow taxis
+	box(f, V(60, 0.3, 160), CFrame.new(P(FX + 30, LIFT + 0.06, ZC)), C(150, 146, 140), M.Pavement, nc)
+	for k = 0, 9 do
+		local pos = P(FX + 26, 0.6 + LIFT, ZC - 72 + k * 10 + (k >= 5 and 44 or 0))
+		local ok, car = pcall(WB.buildCar, { name = "Taxi", color = C(250, 205, 30), taxi = true, style = "hatch" }, CFrame.new(), true)
+		if ok and car then
+			car:PivotTo(CFrame.lookAt(pos, pos + V(-1, 0, 0)))
+			for _, d in ipairs(car:GetDescendants()) do
+				if d:IsA("BasePart") then
+					d.Anchored = true
+				end
+			end
+			car.Parent = f
+		end
+	end
+	-- behind: platforms under long roofs and two trains waiting
+	for k = 0, 3 do
+		local pz = ZC - 54 + k * 36
+		box(f, V(140, 1.6, 10), CFrame.new(P(FX - 114, 0.8, pz)), C(170, 160, 146), M.Concrete)
+		box(f, V(140, 0.6, 14), CFrame.new(P(FX - 114, 11, pz)), C(120, 124, 126), M.Metal)
+		for x = -50, -180, -26 do
+			box(f, V(0.6, 10, 0.6), CFrame.new(P(FX + x, 6, pz)), C(70, 74, 78), M.Metal)
+		end
+		if k < 3 then
+			for _, rz in ipairs({ -1.4, 1.4 }) do
+				box(f, V(150, 0.3, 0.3), CFrame.new(P(FX - 114, 0.25, pz + 18 + rz)), C(120, 110, 100), M.Metal, nc)
+			end
+		end
+	end
+	for t = 0, 1 do
+		local tz = ZC - 36 + t * 72
+		for c = 0, 4 do
+			local cx = FX - 60 - c * 24
+			local col = c == 0 and C(40, 70, 140) or C(120, 30, 34)
+			box(f, V(22, 7, 6), CFrame.new(P(cx, 4.4, tz)), col, M.Metal)
+			box(f, V(22, 0.6, 6.4), CFrame.new(P(cx, 8.2, tz)), C(130, 130, 134), M.Metal)
+			box(f, V(20, 1.4, 6.1), CFrame.new(P(cx, 5.6, tz)), C(240, 220, 150), M.Glass, nc)
+		end
+	end
+	Lands.klTalker(f, z, CFrame.lookAt(P(FX + 8, 0.6, ZC + 8), P(FX + 20, 0.6, ZC + 8)), "porter", "কুলি দাদা")
+	for k = 0, 7 do
+		addPerson({ zone = z.id, path = { P(FX + 4, 0.6, ZC - 60 + k * 15), P(FX + 40, 0.6, ZC - 50 + k * 13), P(FX + 52, 0.6, ZC - 10 + k * 3) }, minY = o.Y - 20 })
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.howrah = CFrame.lookAt(P(FX + 44, 3, ZC), P(FX, 3, ZC))
+end
+
+-- ⛴️ the ferry rides on the Ganga: Babughat ⇄ Dakshineswar (under Howrah Bridge)
+function Lands.klFerries(z)
+	local o = z.origin
+	local function P(x, zz)
+		return o + V(x, 0.3, zz)
+	end
+	WB.bjRides = WB.bjRides or {}
+	local wps = { P(-560, -40), P(-610, -62), P(-640, -110), P(-645, -300), P(-640, -600), P(-620, -900), P(-590, -1100), P(-562, -1150) }
+	local back = {}
+	for i = #wps, 1, -1 do
+		table.insert(back, wps[i])
+	end
+	local tips = {
+		{ -640, -110, "🌉 মাথার উপরে হাওড়া ব্রিজ! এত বড় সেতুতে একটাও নাট-বল্টু নেই — সব রিভেট দিয়ে জোড়া!" },
+		{ -645, -420, "🏛️ পাড়ে সাদা থামওয়ালা প্রিন্সেপ ঘাট" },
+		{ -640, -650, "🚣 ওই দেখো, ছই-ওয়ালা নৌকা! মাঝি দাঁড় টানছে" },
+		{ -620, -900, "🐦 আকাশে চিল উড়ছে — গঙ্গা হিমালয় থেকে সাগরে যায়" },
+	}
+	local function ride(id, path, arrive, msg, post, tlist, first)
+		local pts = Lands.smoothPath(path, 2, 4)
+		local t = {}
+		for _, q in ipairs(tlist) do
+			table.insert(t, { o + V(q[1], 0, q[2]), q[3] })
+		end
+		WB.bjRides[id] = { zone = z.id, kind = "cruise", name = "গঙ্গায় ফেরি", pts = pts, arrive = arrive, xp = 40, msg = msg, post = post, tips = Lands.tipsAlong(pts, t, first), bn = true }
+	end
+	ride("klFerry", wps, CFrame.lookAt(o + V(-505, 3, -1150), o + V(-420, 3, -1150)),
+		"⛴️ দক্ষিণেশ্বরে পৌঁছে গেছ! নবরত্ন মন্দিরটা দেখো 🛕",
+		"গঙ্গায় ফেরিতে চড়ে হাওড়া ব্রিজের নিচ দিয়ে দক্ষিণেশ্বর গেলাম ⛴️🌉 #কলকাতা",
+		tips, "⛴️ ফেরি ছাড়ল! গতি বদলাও: Q / E বা L1 / R1")
+	ride("klFerryBack", back, CFrame.lookAt(o + V(-490, 3, -40), o + V(-450, 3, -40)),
+		"⛴️ বাবুঘাটে ফিরে এলে! 👋",
+		"দক্ষিণেশ্বর থেকে ফেরিতে বাবুঘাট ফিরলাম ⛴️ #গঙ্গা",
+		tips, "⛴️ বাবুঘাটের দিকে চললাম!")
+end
+
+-- 🏛️ Victoria Memorial: white marble, four corner domes, the great dome and the black Angel of Victory on top
+function Lands.klVictoria(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	local W_, W2 = Lands.KL_MARBLE, C(224, 220, 212)
+	local ZC = -660
+	local shade = C(176, 172, 164)
+	-- the approach from the north gate: a red gravel path between two long reflecting pools
+	box(f, V(12, 0.3, 236), CFrame.new(P(0, LIFT + 0.07, -488)), C(196, 150, 120), M.Ground, nc)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(6, 0.3, 236), CFrame.new(P(sx * 60, LIFT + 0.07, -488)), C(196, 150, 120), M.Ground, nc)
+		local px = sx * 32
+		box(f, V(24, 1, 150), CFrame.new(P(px, 0.5, -505)), C(206, 200, 188), M.Concrete)
+		local wtr = box(f, V(21, 0.4, 147), CFrame.new(P(px, 0.9, -505)), C(64, 104, 112), M.Glass, nc)
+		wtr.Transparency = 0.12
+		wtr.Reflectance = 0.25
+		for zz = -575, -435, 20 do
+			tree(f, P(sx * 74, 0, zz), C(60, 104, 48), 14)
+			box(f, V(3, 0.5, 8), CFrame.new(P(sx * 50, 0.25, zz + 10)), (zz / 20) % 2 == 0 and C(230, 60, 70) or C(250, 190, 40), M.Grass, nc) -- flower beds
+		end
+	end
+	-- the gate on the tram road
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(4, 10, 4), CFrame.new(P(sx * 9, 5, -380)), W2, M.Marble)
+		box(f, V(5, 1, 5), CFrame.new(P(sx * 9, 10.5, -380)), W_, M.Marble)
+		ball(f, 2, P(sx * 9, 12, -380), C(255, 232, 170), M.Neon, nc)
+	end
+	-- a fountain in front
+	local fb = vcyl(f, 1.4, 20, P(0, 0.7, -405), C(206, 200, 188), M.Concrete)
+	local fw = vcyl(f, 0.3, 18, P(0, 1.3, -405), C(70, 112, 120), M.Glass, nc)
+	fw.Transparency = 0.15
+	vcyl(f, 3, 2.4, P(0, 2, -405), W_, M.Marble)
+	pcall(WB.waterJet, fb, P(0, 3.6, -405), 9, nil, 40)
+	for k = 0, 5 do
+		local a = k * math.pi / 3
+		pcall(WB.waterJet, fb, P(math.cos(a) * 6, 1.6, -405 + math.sin(a) * 6), 3.5, CFrame.Angles(math.cos(a) * -0.35, 0, math.sin(a) * 0.35), 22)
+	end
+	-- the plinth and terrace steps
+	box(f, V(176, 3, 116), CFrame.new(P(0, 1.5, ZC)), W2, M.Marble)
+	for k = 0, 2 do
+		box(f, V(50 - k * 4, 1, 3), CFrame.new(P(0, 0.5 + k, ZC + 59.5 - k * 3 + 6)), W_, M.Marble)
+	end
+	-- the main hall
+	box(f, V(124, 26, 72), CFrame.new(P(0, 16, ZC)), W_, M.Marble)
+	box(f, V(128, 1.4, 76), CFrame.new(P(0, 29.7, ZC)), W2, M.Marble)
+	box(f, V(126, 1.8, 74), CFrame.new(P(0, 31.3, ZC)), W_, M.Marble)
+	box(f, V(128, 1, 76), CFrame.new(P(0, 3.5, ZC)), W2, M.Marble)
+	-- arches along the front and the sides
+	for x = -54, 54, 12 do
+		if math.abs(x) > 18 then
+			for _, y in ipairs({ 10, 22 }) do
+				box(f, V(6, 8, 0.4), CFrame.new(P(x, y, ZC + 36.1)), shade, M.Marble, nc)
+				ball(f, 6, P(x, y + 3.6, ZC + 35.95), shade, M.Marble, nc)
+				box(f, V(7.6, 0.8, 0.8), CFrame.new(P(x, y - 4.4, ZC + 36.4)), W2, M.Marble, nc)
+			end
+		end
+	end
+	for zz = -24, 24, 12 do
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(0.4, 8, 6), CFrame.new(P(sx * 62.1, 14, ZC + zz)), shade, M.Marble, nc)
+		end
+	end
+	-- the front porch with its great arch
+	box(f, V(40, 32, 12), CFrame.new(P(0, 19, ZC + 40)), W_, M.Marble)
+	box(f, V(16, 20, 0.6), CFrame.new(P(0, 13, ZC + 46.1)), C(150, 144, 134), M.Marble, nc)
+	local ar = box(f, V(0.6, 16, 16), CFrame.new(P(0, 23, ZC + 46.05)) * CFrame.Angles(0, math.rad(90), 0), C(150, 144, 134), M.Marble, nc)
+	ar.Shape = Enum.PartType.Cylinder
+	for _, sx in ipairs({ -15, -10.5, 10.5, 15 }) do
+		vcyl(f, 26, 2.2, P(sx, 17, ZC + 47), W_, M.Marble)
+	end
+	box(f, V(42, 2, 13), CFrame.new(P(0, 36, ZC + 40)), W2, M.Marble)
+	for _, sx in ipairs({ -1, 1 }) do
+		vcyl(f, 4, 6, P(sx * 17, 39, ZC + 42), W_, M.Marble)
+		Lands.blob(f, V(6, 6, 6), CFrame.new(P(sx * 17, 41, ZC + 42)), W_, M.Marble)
+	end
+	-- the four corner towers with their small domes
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			local c = P(sx * 56, 0, ZC + sz * 30)
+			box(f, V(17, 37, 17), CFrame.new(c + V(0, 21.5, 0)), W_, M.Marble)
+			box(f, V(18.4, 1.2, 18.4), CFrame.new(c + V(0, 40.4, 0)), W2, M.Marble)
+			for _, q in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
+				box(f, V(q[1] ~= 0 and 0.4 or 6, 10, q[2] ~= 0 and 0.4 or 6), CFrame.new(c + V(q[1] * 8.6, 28, q[2] * 8.6)), shade, M.Marble, nc)
+			end
+			vcyl(f, 4, 12, c + V(0, 43, 0), W_, M.Marble)
+			Lands.blob(f, V(13, 13, 13), CFrame.new(c + V(0, 45, 0)), W_, M.Marble)
+			vcyl(f, 3, 1.2, c + V(0, 52.5, 0), W2, M.Marble)
+			ball(f, 1.4, c + V(0, 54.4, 0), W2, M.Marble)
+		end
+	end
+	-- the drum with its ring of columns, the great dome, the lantern
+	vcyl(f, 14, 40, P(0, 39, ZC), W_, M.Marble)
+	for k = 0, 19 do
+		local a = k / 20 * math.pi * 2
+		vcyl(f, 12, 1.4, P(math.cos(a) * 21.4, 39, ZC + math.sin(a) * 21.4), W_, M.Marble)
+	end
+	vcyl(f, 1.2, 46, P(0, 45.6, ZC), W2, M.Marble)
+	Lands.blob(f, V(42, 40, 42), CFrame.new(P(0, 46, ZC)), W_, M.Marble)
+	vcyl(f, 6, 9, P(0, 68, ZC), W_, M.Marble)
+	Lands.blob(f, V(9, 7, 9), CFrame.new(P(0, 71, ZC)), W_, M.Marble)
+	-- 👼 the Angel of Victory: black bronze, standing on a ball (she turns with the wind)
+	local bronze = C(38, 36, 34)
+	local an = P(0, 75, ZC)
+	ball(f, 2.4, an, bronze, M.Metal)
+	Lands.blob(f, V(1.6, 4.4, 1.3), CFrame.new(an + V(0, 3.2, 0)), bronze, M.Metal)
+	ball(f, 1.1, an + V(0, 6, 0), bronze, M.Metal)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.2, 3.6, 2), CFrame.new(an + V(sx * 1.4, 4.4, 0.8)) * CFrame.Angles(math.rad(-15), 0, sx * math.rad(-25)), bronze, M.Metal)
+	end
+	Lands.klBeam(f, an + V(0.6, 5, 0), an + V(1.6, 6.8, -1.4), 0.3, bronze)
+	-- people, a guard at the porch and the guard who will chat
+	addPerson({ zone = z.id, cf = CFrame.lookAt(P(-8, 3.6, ZC + 50), P(-8, 3.6, ZC + 60)), guard = true })
+	Lands.klTalker(f, z, CFrame.lookAt(P(8, 3.6, ZC + 52), P(8, 3.6, ZC + 62)), "guard", "রক্ষী কাকু")
+	for k = 0, 5 do
+		addPerson({ zone = z.id, path = { P(-60 + k * 2, 0.6, -390), P(-60 + k * 2, 0.6, -580), P(60 - k * 2, 0.6, -580), P(60 - k * 2, 0.6, -390) }, minY = o.Y - 20 })
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.victoria = CFrame.lookAt(P(0, 3, -392), P(0, 3, -440))
+end
+
+-- 🏏 the Maidan: the city's huge green, cricket matches, grazing cows
+function Lands.klMaidan(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	for _, m in ipairs({ { -280, -520 }, { 240, -540 }, { -260, -800 } }) do
+		local c = P(m[1], 0, m[2])
+		box(f, V(5, 0.25, 24), CFrame.new(c + V(0, LIFT + 0.05, 0)), C(196, 172, 122), M.Ground, nc)
+		for _, e in ipairs({ -11, 11 }) do
+			for s = -1, 1 do
+				box(f, V(0.2, 2.4, 0.2), CFrame.new(c + V(s * 0.45, 1.2, e)), C(240, 230, 200), M.Wood, nc)
+			end
+		end
+		addPerson({ zone = z.id, cf = CFrame.lookAt(c + V(0.8, 0.6, 9), c + V(0, 0.6, -10)) })
+		addPerson({ zone = z.id, cf = CFrame.lookAt(c + V(0, 0.6, -9), c + V(0, 0.6, 10)) })
+		for k = 0, 4 do
+			local a = k * 1.3
+			addPerson({ zone = z.id, cf = CFrame.lookAt(c + V(math.cos(a) * 26, 0.6, math.sin(a) * 26), c) })
+		end
+	end
+	Lands.klTalker(f, z, CFrame.lookAt(P(-262, 0.6, -504), P(-280, 0.6, -520)), "tubai", "টুবাই", true)
+	for k = 0, 2 do
+		pcall(PROPS.cow, f, CFrame.new(P(-120 + k * 37, 0, -820 + k * 15)) * CFrame.Angles(0, k * 1.7, 0))
+	end
+	for k = 0, 9 do
+		tree(f, P(-460 + k * 100, 0, -930), C(58, 100, 46), 15)
+		tree(f, P(-440 + k * 96, 0, -430 - (k % 3) * 20), C(66, 112, 50), 12)
+	end
+	for k = 0, 5 do
+		addPerson({ zone = z.id, path = { P(-420 + k * 40, 0.6, -880), P(-300 + k * 60, 0.6, -700), P(-200 + k * 30, 0.6, -880) }, minY = o.Y - 20 })
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.maidan = CFrame.lookAt(P(-262, 3, -490), P(-280, 3, -520))
+end
+
+-- 🚋 one blue-and-white Kolkata tram car (cf: the middle at rail level, front = -Z)
+function Lands.klTramCar(f, cf, front, dest)
+	local nc = { CanCollide = false }
+	local blue, white, dark = C(40, 96, 176), C(242, 240, 232), C(34, 34, 38)
+	box(f, V(5.4, 2.6, 11), cf * CFrame.new(0, 2.1, 0), blue, M.Metal)
+	box(f, V(5.5, 0.4, 11.1), cf * CFrame.new(0, 3.3, 0), white, M.Metal)
+	local gl = box(f, V(5.2, 2.4, 10.6), cf * CFrame.new(0, 4.7, 0), C(50, 60, 70), M.Glass, nc)
+	gl.Transparency = 0.45
+	for zz = -5.2, 5.2, 2.6 do
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(0.3, 2.6, 0.4), cf * CFrame.new(sx * 2.65, 4.7, zz), white, M.Metal, nc)
+		end
+	end
+	box(f, V(5.4, 0.8, 11), cf * CFrame.new(0, 6.3, 0), white, M.Metal)
+	box(f, V(5.6, 0.4, 11.4), cf * CFrame.new(0, 6.9, 0), C(210, 204, 190), M.Metal)
+	for _, zz in ipairs({ -3.6, 3.6 }) do
+		for _, sx in ipairs({ -1, 1 }) do
+			local w = box(f, V(0.4, 1.3, 1.3), cf * CFrame.new(sx * 2, 0.65, zz), dark, M.Metal, nc)
+			w.Shape = Enum.PartType.Cylinder
+		end
+	end
+	if front then
+		local a = (cf * CFrame.new(0, 7.1, 2)).Position
+		Lands.klBeam(f, a, (cf * CFrame.new(0, 10.6, 6)).Position, 0.2, dark)
+		local d = sign(f, dest or "এসপ্ল্যানেড", cf * CFrame.new(0, 6.3, -5.55), V(3.6, 0.7, 0.1), C(20, 20, 20), C(255, 200, 60))
+		d.CanCollide = false
+		ball(f, 0.6, (cf * CFrame.new(0, 2.6, -5.5)).Position, C(255, 240, 200), M.Neon, nc)
+	end
+end
+
+-- 🚋 the tram line along the Maidan: rails, wires, stops and the ride
+function Lands.klTram(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	local X1, X2 = -498, 330
+	box(f, V(X2 - X1, 0.25, 22), CFrame.new(P((X1 + X2) / 2, LIFT + 0.04, -357)), C(130, 150, 90), M.Grass, nc)
+	for _, tz in ipairs({ -352, -362 }) do
+		box(f, V(X2 - X1, 0.25, 6), CFrame.new(P((X1 + X2) / 2, LIFT + 0.06, tz)), C(120, 112, 100), M.Ground, nc)
+		for _, rz in ipairs({ -1.6, 1.6 }) do
+			box(f, V(X2 - X1, 0.3, 0.3), CFrame.new(P((X1 + X2) / 2, LIFT + 0.2, tz + rz)), C(150, 140, 130), M.Metal, nc)
+		end
+		box(f, V(X2 - X1, 0.12, 0.12), CFrame.new(P((X1 + X2) / 2, 10.4, tz)), C(40, 40, 40), M.Metal, nc) -- the overhead wire
+	end
+	for x = X1 + 6, X2, 40 do
+		box(f, V(0.6, 12, 0.6), CFrame.new(P(x, 6, -370)), C(60, 74, 66), M.Metal)
+		box(f, V(0.3, 0.3, 22), CFrame.new(P(x, 11.2, -359)), C(60, 74, 66), M.Metal, nc)
+	end
+	-- a tram waiting on the other track
+	local tf = folder("Trams", f)
+	Lands.klTramCar(tf, CFrame.lookAt(P(80, LIFT, -362), P(90, LIFT, -362)), true, "শ্যামবাজার")
+	Lands.klTramCar(tf, CFrame.lookAt(P(68, LIFT, -362), P(78, LIFT, -362)), false)
+	-- the stops
+	local function stop(x, name, rideId, text, talk)
+		local c = P(x, 0, -343)
+		box(f, V(16, 0.6, 5), CFrame.new(c + V(0, 0.3, 0)), C(170, 164, 150), M.Concrete)
+		box(f, V(16, 0.4, 6), CFrame.new(c + V(0, 8.2, 0)), C(40, 96, 176), M.Metal)
+		for _, sx in ipairs({ -7, 7 }) do
+			box(f, V(0.4, 8, 0.4), CFrame.new(c + V(sx, 4.2, 2)), C(60, 60, 64), M.Metal)
+		end
+		box(f, V(10, 0.4, 1.4), CFrame.new(c + V(0, 1.6, 1.6)), C(120, 80, 50), M.Wood)
+		sign(f, "🚋 " .. name, CFrame.lookAt(c + V(0, 9.4, -2.6), c + V(0, 9.4, -10)), V(14, 1.6, 0.3), C(250, 250, 245), C(30, 60, 130))
+		local post = box(f, V(1, 4, 1), CFrame.new(c + V(6, 2.3, -1.4)), C(250, 200, 40), M.Metal)
+		prompt(post, text, "কলকাতার ট্রাম", "bjRide", rideId)
+		label(post, "🚋 " .. text, 4, C(255, 236, 170), 9, 1.5)
+		if talk then
+			Lands.klTalker(f, z, CFrame.lookAt(c + V(-4, 0.6, -2), c + V(-4, 0.6, 6)), "conductor", "কন্ডাক্টর কাকু")
+		end
+		for k = 0, 2 do
+			addPerson({ zone = z.id, cf = CFrame.lookAt(c + V(-2 + k * 2.5, 0.9, 1), c + V(-2 + k * 2.5, 0.9, -8)) })
+		end
+	end
+	stop(275, "কলেজ স্ট্রিট", "klTram", "ট্রামে চড়ো", true)
+	stop(-466, "প্রিন্সেপ ঘাট", "klTramBack", "ট্রামে ফেরো", false)
+	WB.bjRides = WB.bjRides or {}
+	local tipsW = {
+		{ V(150, 0, 0), "🔔 টুং টুং! কন্ডাক্টর ঘণ্টা বাজাল — টিকিট কাটো!" },
+		{ V(0, 0, 0), "🏛️ বাঁ দিকে ভিক্টোরিয়া মেমোরিয়াল — মাথায় কালো পরী!" },
+		{ V(-280, 0, 0), "🏏 ময়দানে সবাই ক্রিকেট খেলছে!" },
+		{ V(-440, 0, 0), "⛴️ সামনেই গঙ্গা আর প্রিন্সেপ ঘাট" },
+	}
+	local function ride(id, x1, x2, arrive, msg, post, first)
+		local pts = {}
+		local n = math.floor(math.abs(x2 - x1) / 4)
+		for k = 0, n do
+			local x = x1 + (x2 - x1) * k / n
+			table.insert(pts, P(x, LIFT, -352))
+		end
+		local t = {}
+		for _, q in ipairs(tipsW) do
+			table.insert(t, { o + q[1] + V(0, 0, -352), q[2] })
+		end
+		WB.bjRides[id] = { zone = z.id, kind = "kltram", name = "কলকাতার ট্রাম", pts = pts, arrive = arrive, xp = 35, msg = msg, post = post, tips = Lands.tipsAlong(pts, t, first), bn = true }
+	end
+	ride("klTram", 285, -470, CFrame.lookAt(P(-466, 3, -342), P(-500, 3, -342)),
+		"🚋 প্রিন্সেপ ঘাটে নামলে! গঙ্গার ধারে হেঁটে এসো 🌅",
+		"কলকাতার ট্রামে চড়লাম 🚋 টুং টুং! ১৮৭৩ সাল থেকে ট্রাম চলছে এই শহরে #কলকাতা",
+		"🚋 ট্রাম চলল! কলকাতার ট্রাম এশিয়ার সবচেয়ে পুরনো চালু ইলেকট্রিক ট্রাম")
+	ride("klTramBack", -476, 285, CFrame.lookAt(P(275, 3, -340), P(275, 3, -300)),
+		"🚋 কলেজ স্ট্রিটে নামলে! বইপাড়ায় ঘুরে দেখো 📚",
+		"ট্রামে চড়ে কলেজ স্ট্রিট গেলাম 📚🚋 #বইপাড়া",
+		"🚋 কলেজ স্ট্রিটের দিকে চললাম!")
+end
+
+-- 🏛️ the Indian Museum (ভারতীয় জাদুঘর), founded 1814: a colonnade on Chowringhee and a hall to walk into
+function Lands.klMuseum(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	local wall, trim = C(232, 220, 196), C(246, 240, 226)
+	local X1, X2, ZF, ZB, H = 15, 95, -312, -256, 22
+	-- walls (the front has a door in the middle)
+	box(f, V(X2 - X1, H, 1.4), CFrame.new(P((X1 + X2) / 2, H / 2, ZB)), wall, M.Concrete)
+	for _, sx in ipairs({ X1, X2 }) do
+		box(f, V(1.4, H, ZB - ZF), CFrame.new(P(sx, H / 2, (ZF + ZB) / 2)), wall, M.Concrete)
+	end
+	local DX, DW = 55, 10
+	box(f, V(DX - DW / 2 - X1, H, 1.4), CFrame.new(P((X1 + DX - DW / 2) / 2, H / 2, ZF)), wall, M.Concrete)
+	box(f, V(X2 - DX - DW / 2, H, 1.4), CFrame.new(P((X2 + DX + DW / 2) / 2, H / 2, ZF)), wall, M.Concrete)
+	box(f, V(DW, H - 11, 1.4), CFrame.new(P(DX, 11 + (H - 11) / 2, ZF)), wall, M.Concrete)
+	box(f, V(X2 - X1 + 2, 1.2, ZB - ZF + 2), CFrame.new(P((X1 + X2) / 2, H + 0.6, (ZF + ZB) / 2)), trim, M.Concrete)
+	box(f, V(X2 - X1 - 2, 0.3, ZB - ZF - 2), CFrame.new(P((X1 + X2) / 2, LIFT + 0.1, (ZF + ZB) / 2)), C(196, 186, 170), M.Marble, nc)
+	box(f, V(X2 - X1, 0.6, ZB - ZF), CFrame.new(P((X1 + X2) / 2, H - 0.4, (ZF + ZB) / 2)), C(240, 236, 226), SMOOTH)
+	-- the colonnade along the front
+	box(f, V(X2 - X1 + 4, 1, 7), CFrame.new(P((X1 + X2) / 2, 0.5, ZF - 3.5)), C(200, 194, 182), M.Concrete)
+	for x = X1 + 3, X2 - 3, 6.5 do
+		if math.abs(x - DX) > 3 then
+			vcyl(f, 18, 1.8, P(x, 10, ZF - 5), trim, M.Marble)
+			box(f, V(2.6, 1, 2.6), CFrame.new(P(x, 19.4, ZF - 5)), trim, M.Marble)
+		end
+	end
+	box(f, V(X2 - X1 + 2, 2, 7), CFrame.new(P((X1 + X2) / 2, 20.9, ZF - 3.5)), trim, M.Concrete)
+	for x = X1 + 6, X2 - 6, 10 do
+		box(f, V(4, 6, 0.4), CFrame.new(P(x, 15, ZF - 0.8)), C(70, 90, 80), M.Wood, nc) -- green shutters
+	end
+	sign(f, "🏛️ ভারতীয় জাদুঘর · ১৮১৪", CFrame.lookAt(P(DX, 23.4, ZF - 7.2), P(DX, 23.4, ZF - 20)), V(26, 2.6, 0.3), C(120, 30, 30), C(255, 240, 210))
+	-- inside: a fossil skeleton, a mummy, a meteorite and old stone carvings
+	local ex = folder("Exhibits", f)
+	local bone = C(226, 214, 186)
+	local sk = P(40, 0, -284)
+	box(ex, V(14, 1, 6), CFrame.new(sk + V(0, 0.5, 0)), C(80, 60, 50), M.Wood)
+	for k = 0, 7 do
+		Lands.klBeam(ex, sk + V(-6 + k * 1.6, 8, 0), sk + V(-6 + k * 1.6, 5.6, 2.2), 0.3, bone, M.SmoothPlastic)
+		Lands.klBeam(ex, sk + V(-6 + k * 1.6, 8, 0), sk + V(-6 + k * 1.6, 5.6, -2.2), 0.3, bone, M.SmoothPlastic)
+	end
+	Lands.klBeam(ex, sk + V(-9, 8.4, 0), sk + V(8, 8, 0), 0.6, bone, M.SmoothPlastic)
+	for _, lx in ipairs({ -5, 4 }) do
+		for _, lz in ipairs({ -1.6, 1.6 }) do
+			Lands.klBeam(ex, sk + V(lx, 8, lz * 0.5), sk + V(lx, 1, lz), 0.5, bone, M.SmoothPlastic)
+		end
+	end
+	Lands.blob(ex, V(1.6, 2, 3), CFrame.new(sk + V(-10, 9.4, 0)), bone, M.SmoothPlastic)
+	Lands.klBeam(ex, sk + V(-10.5, 9, 0.6), sk + V(-12, 5, 1.6), 0.3, C(240, 236, 220), M.SmoothPlastic) -- a tusk
+	Lands.klBeam(ex, sk + V(-10.5, 9, -0.6), sk + V(-12, 5, -1.6), 0.3, C(240, 236, 220), M.SmoothPlastic)
+	local sg1 = box(ex, V(4, 1.2, 0.3), CFrame.new(sk + V(0, 1.6, -3.2)), C(40, 40, 44), M.Wood)
+	label(sg1, "🦴 প্রাচীন হাতির কঙ্কাল", 2.4, C(255, 236, 190), 9, 1.4)
+	local mc = P(72, 0, -292)
+	box(ex, V(4, 1.4, 9), CFrame.new(mc + V(0, 0.7, 0)), C(70, 50, 40), M.Wood)
+	Lands.blob(ex, V(2.4, 1.6, 7), CFrame.new(mc + V(0, 2.2, 0)), C(200, 160, 70), M.SmoothPlastic)
+	box(ex, V(1.6, 0.2, 2), CFrame.new(mc + V(0, 3, -2.2)), C(40, 80, 150), M.SmoothPlastic, nc)
+	local gc = box(ex, V(4.4, 3, 9.4), CFrame.new(mc + V(0, 2.9, 0)), C(200, 220, 230), M.Glass, nc)
+	gc.Transparency = 0.8
+	label(gc, "⚱️ মিশরের মমি — ৩০০০ বছরেরও বেশি পুরনো", 2.5, C(255, 236, 190), 11, 1.4)
+	local rock = Lands.blob(ex, V(3, 2.4, 2.6), CFrame.new(P(72, 2.6, -270)), C(60, 56, 52), M.Basalt)
+	vcyl(ex, 1.4, 4, P(72, 0.7, -270), C(80, 60, 50), M.Wood)
+	label(rock, "☄️ আকাশ থেকে পড়া উল্কাপিণ্ড", 3, C(255, 236, 190), 10, 1.4)
+	for k = 0, 3 do
+		local sp = P(24 + k * 8, 0, -262)
+		box(ex, V(3, 2, 3), CFrame.new(sp + V(0, 1, 0)), C(150, 140, 126), M.Concrete)
+		Lands.blob(ex, V(2.2, 4, 1.6), CFrame.new(sp + V(0, 4, 0)), C(130, 112, 92), M.Sandstone)
+	end
+	local sg2 = box(ex, V(1, 1, 1), CFrame.new(P(36, 7, -262)), C(0, 0, 0), SMOOTH, { Transparency = 1, CanCollide = false })
+	label(sg2, "🗿 হাজার বছরের পুরনো পাথরের মূর্তি", 0, C(255, 236, 190), 11, 1.4)
+	for _, x in ipairs({ 30, 55, 80 }) do
+		local l = Instance.new("PointLight")
+		l.Range, l.Brightness, l.Color = 22, 0.8, C(255, 236, 210)
+		l.Parent = box(f, V(2, 0.4, 2), CFrame.new(P(x, H - 1, -284)), C(255, 240, 210), M.Neon, nc)
+	end
+	Lands.klTalker(f, z, CFrame.lookAt(P(55, 0.6, -300), P(55, 0.6, -310)), "museum", "গাইড দাদা")
+	for k = 0, 3 do
+		addPerson({ zone = z.id, path = { P(25 + k * 4, 0.6, -305), P(85 - k * 4, 0.6, -270), P(30 + k * 6, 0.6, -268) }, minY = o.Y - 20 })
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.museum = CFrame.lookAt(P(DX, 3, -300), P(DX, 3, -270))
+end
+
+-- 🛍️ New Market: the red-brick market with its clock tower, and lanes of little shops inside
+function Lands.klNewMarket(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	local brick, trim = C(170, 64, 48), C(236, 222, 196)
+	local X1, X2, ZF, ZB, H = -95, -15, -314, -238, 16
+	local doors = { -80, -55, -30 }
+	box(f, V(X2 - X1, H, 1.4), CFrame.new(P((X1 + X2) / 2, H / 2, ZB)), brick, M.Brick)
+	for _, sx in ipairs({ X1, X2 }) do
+		box(f, V(1.4, H, ZB - ZF), CFrame.new(P(sx, H / 2, (ZF + ZB) / 2)), brick, M.Brick)
+	end
+	local xa = X1
+	for _, dx in ipairs(doors) do
+		box(f, V(dx - 4 - xa, H, 1.4), CFrame.new(P((xa + dx - 4) / 2, H / 2, ZF)), brick, M.Brick)
+		box(f, V(8, H - 9, 1.4), CFrame.new(P(dx, 9 + (H - 9) / 2, ZF)), brick, M.Brick)
+		xa = dx + 4
+	end
+	box(f, V(X2 - xa, H, 1.4), CFrame.new(P((xa + X2) / 2, H / 2, ZF)), brick, M.Brick)
+	box(f, V(X2 - X1 + 2, 1, ZB - ZF + 2), CFrame.new(P((X1 + X2) / 2, H + 0.5, (ZF + ZB) / 2)), trim, M.Concrete)
+	box(f, V(X2 - X1, 0.6, ZB - ZF), CFrame.new(P((X1 + X2) / 2, H - 0.4, (ZF + ZB) / 2)), C(200, 190, 176), SMOOTH)
+	box(f, V(X2 - X1 - 2, 0.3, ZB - ZF - 2), CFrame.new(P((X1 + X2) / 2, LIFT + 0.1, (ZF + ZB) / 2)), C(150, 140, 126), M.Pavement, nc)
+	for x = X1 + 4, X2 - 4, 8 do
+		box(f, V(0.6, H, 0.6), CFrame.new(P(x, H / 2, ZF - 0.6)), trim, M.Concrete, nc)
+	end
+	sign(f, "🛍️ নিউ মার্কেট", CFrame.lookAt(P(-55, 14, ZF - 0.9), P(-55, 14, ZF - 10)), V(20, 2.4, 0.3), C(250, 240, 220), C(140, 30, 30))
+	-- the clock tower at the corner
+	local tc = P(-90, 0, ZF + 4)
+	box(f, V(11, 38, 11), CFrame.new(tc + V(0, 19, 0)), brick, M.Brick)
+	box(f, V(12, 1, 12), CFrame.new(tc + V(0, 38.5, 0)), trim, M.Concrete)
+	for _, q in ipairs({ { 0, -1 }, { 1, 0 }, { -1, 0 } }) do
+		local face = box(f, V(q[1] ~= 0 and 0.4 or 6, 6, q[2] ~= 0 and 0.4 or 6), CFrame.new(tc + V(q[1] * 5.6, 32, q[2] * 5.6)), C(250, 248, 238), SMOOTH)
+		face.CanCollide = false
+		box(f, V(q[1] ~= 0 and 0.2 or 0.3, 2.6, q[2] ~= 0 and 0.2 or 0.3), CFrame.new(tc + V(q[1] * 5.85, 32.8, q[2] * 5.85)), C(20, 20, 20), SMOOTH, nc)
+	end
+	for k = 0, 4 do
+		box(f, V(10 - k * 2.2, 2.6, 10 - k * 2.2), CFrame.new(tc + V(0, 40.3 + k * 2.4, 0)), C(70, 70, 76), M.Slate)
+	end
+	vcyl(f, 3, 0.3, tc + V(0, 52.5, 0), C(200, 170, 80), M.Metal)
+	-- the shops inside: clothes, toys, spices, shoes, bangles
+	local GOODS = { C(220, 60, 90), C(60, 140, 220), C(250, 190, 40), C(120, 70, 40), C(80, 180, 120), C(240, 120, 40), C(160, 80, 200) }
+	local k = 0
+	for _, dx in ipairs(doors) do
+		for _, sx in ipairs({ -1, 1 }) do
+			for zz = ZF + 16, ZB - 8, 9 do
+				k += 1
+				local cf = CFrame.lookAt(P(dx + sx * 7, 0, zz), P(dx, 0, zz))
+				box(f, V(7.6, 3, 2), cf * CFrame.new(0, 1.5, 1), C(110, 80, 54), M.Wood)
+				box(f, V(7.6, 7, 0.4), cf * CFrame.new(0, 3.5, 4.4), C(90, 70, 50), M.Wood)
+				for j = 0, 2 do
+					box(f, V(2, 1.4, 1.6), cf * CFrame.new(-2.4 + j * 2.4, 3.7, 1), GOODS[(k + j) % #GOODS + 1], M.Fabric, nc)
+					box(f, V(2, 2.2, 0.3), cf * CFrame.new(-2.4 + j * 2.4, 6, 4.1), GOODS[(k + j + 3) % #GOODS + 1], M.Fabric, nc)
+				end
+				box(f, V(8, 0.3, 3), cf * CFrame.new(0, 8.4, 2), GOODS[k % #GOODS + 1], M.Fabric, nc)
+				if k % 3 == 0 then
+					addPerson({ zone = z.id, cf = cf * CFrame.new(0, 0.6, 3) * CFrame.Angles(0, math.pi, 0) })
+				end
+			end
+		end
+	end
+	Lands.klTalker(f, z, CFrame.lookAt(P(-55, 0.6, -300), P(-55, 0.6, -310)), "shop", "দোকানদার কাকু")
+	for k2 = 0, 5 do
+		local dx = doors[k2 % 3 + 1]
+		addPerson({ zone = z.id, path = { P(dx, 0.6, ZF - 6), P(dx, 0.6, ZB - 6), P(dx, 0.6, ZF + 4) }, minY = o.Y - 20 })
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.newmarket = CFrame.lookAt(P(-55, 3, ZF - 8), P(-55, 3, ZF))
+end
+
+-- 🎄 Park Street: restaurants and bakeries, and the Christmas lights (বড়দিনের আলো)
+function Lands.klParkStreet(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false, CastShadow = false }
+	local X1, X2, ZC = -318, -122, -275
+	box(f, V(X2 - X1, 0.3, 14), CFrame.new(P((X1 + X2) / 2, LIFT + 0.08, ZC)), C(84, 84, 88), M.Asphalt, nc)
+	for _, sz in ipairs({ -1, 1 }) do
+		box(f, V(X2 - X1, 0.5, 5), CFrame.new(P((X1 + X2) / 2, LIFT + 0.12, ZC + sz * 9.5)), C(170, 160, 146), M.Pavement)
+	end
+	local NAMES = { "🌙 চাঁদের আলো রেস্তোরাঁ", "⭐ তারার দেশ কাফে", "🍰 মিষ্টিমুখ বেকারি", "🎷 সুরের আসর", "🍛 ভোজনবিলাস", "☕ আড্ডাখানা", "🍨 আইসক্রিম পরী", "🥘 রান্নাঘর" }
+	local NEON = { C(255, 90, 140), C(80, 200, 255), C(255, 200, 60), C(140, 255, 140), C(255, 140, 60) }
+	local k = 0
+	for _, side in ipairs({ -1, 1 }) do
+		for x = X1 + 11, X2 - 14, 25 do
+			k += 1
+			local front = P(x, 0, ZC + side * 12)
+			local cf = CFrame.lookAt(front, front + V(0, 0, -side))
+			local wall = Lands.KL_PASTEL[k % #Lands.KL_PASTEL + 1]
+			local h = 18 + (k % 3) * 5
+			box(f, V(21, h, 26), cf * CFrame.new(0, h / 2, 13), wall, M.Concrete)
+			local g = box(f, V(16, 7, 0.3), cf * CFrame.new(0, 4.4, 0), C(255, 214, 150), M.Glass, nc)
+			g.Transparency = 0.3
+			box(f, V(4, 7, 0.4), cf * CFrame.new(-8.5, 4.4, 0.1), C(70, 40, 30), M.Wood)
+			box(f, V(22, 0.4, 3), cf * CFrame.new(0, 8.6, -1.4) * CFrame.Angles(math.rad(-10), 0, 0), C(120, 30, 40), M.Fabric, nc)
+			local nm = NAMES[(k - 1) % #NAMES + 1]
+			local sp, st = sign(f, nm, cf * CFrame.new(0, 11, -0.3), V(18, 2.2, 0.3), C(30, 20, 24), NEON[k % #NEON + 1])
+			sp.CanCollide = false
+			for fl = 1, math.floor((h - 12) / 6) do
+				for wx = -7, 7, 7 do
+					box(f, V(3, 3.4, 0.3), cf * CFrame.new(wx, 10 + fl * 6, -0.05), C(56, 52, 50), M.Glass, nc)
+				end
+			end
+			if string.find(nm, "বেকারি") then
+				local counter = box(f, V(6, 3, 2), cf * CFrame.new(4, 1.5, -2.5), C(140, 90, 60), M.Wood)
+				for j = 0, 2 do
+					vcyl(f, 0.8, 1.4, (cf * CFrame.new(2.4 + j * 1.6, 3.4, -2.5)).Position, C(150, 80, 50), M.SmoothPlastic, nc)
+				end
+				prompt(counter, "কেক খাও 🍰", "বড়দিনের প্লাম কেক", "klFood", "cake")
+				label(counter, "🍰 বড়দিনের কেক", 4, C(255, 236, 170), 8, 1.4)
+				addPerson({ zone = z.id, cf = cf * CFrame.new(4, 0.6, 0.5) * CFrame.Angles(0, math.pi, 0) })
+			end
+		end
+	end
+	-- 🎄 the lights strung across the street, and a giant Christmas tree
+	local LC = { C(255, 60, 60), C(255, 220, 80), C(80, 220, 120), C(80, 160, 255), C(255, 255, 255) }
+	for x = X1 + 8, X2 - 8, 14 do
+		for j = 0, 9 do
+			local zz = ZC - 9 + j * 2
+			local sag = math.sin(j / 9 * math.pi) * 1.4
+			ball(f, 0.6, P(x, 12 - sag, zz), LC[(j + x) % #LC + 1], M.Neon, nc)
+		end
+		Lands.klBeam(f, P(x, 12, ZC - 10.5), P(x, 12, ZC + 10.5), 0.08, C(40, 40, 40), M.Metal, nc)
+		for _, sz in ipairs({ -1, 1 }) do
+			box(f, V(0.4, 12, 0.4), CFrame.new(P(x, 6, ZC + sz * 10.5)), C(50, 50, 54), M.Metal)
+		end
+	end
+	local tp = P(-214, 0, ZC)
+	box(f, V(3, 3, 3), CFrame.new(tp + V(0, 1.5, 0)), C(150, 40, 40), M.Fabric)
+	for k2 = 0, 5 do
+		Lands.blob(f, V(16 - k2 * 2.4, 5, 16 - k2 * 2.4), CFrame.new(tp + V(0, 5 + k2 * 3.6, 0)), C(28, 96, 50), M.Grass)
+		for j = 0, 7 do
+			local a = j / 8 * math.pi * 2 + k2
+			local r = (16 - k2 * 2.4) / 2 - 0.3
+			ball(f, 0.7, tp + V(math.cos(a) * r, 4.6 + k2 * 3.6, math.sin(a) * r), LC[(j + k2) % #LC + 1], M.Neon, nc)
+		end
+	end
+	ball(f, 2, tp + V(0, 27.6, 0), C(255, 220, 90), M.Neon, nc)
+	Lands.klTalker(f, z, CFrame.lookAt(P(-204, 0.6, ZC + 5), tp), "carol", "গানের দল")
+	for k2 = 0, 3 do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(P(-226 + k2 * 2, 0.6, ZC - 6 + k2 * 1.5), tp) })
+	end
+	for k2 = 0, 7 do
+		local sz = k2 % 2 == 0 and 9.5 or -9.5
+		addPerson({ zone = z.id, path = { P(X1 + 4, 0.8, ZC + sz), P(X2 - 4, 0.8, ZC + sz) }, minY = o.Y - 20 })
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.parkstreet = CFrame.lookAt(P(X2 - 10, 3, ZC), P(X1, 3, ZC))
+end
+
+-- 🏠 Jorasanko Thakur Bari: the red family mansion of Bengal's great poet, round a courtyard (now a museum)
+function Lands.klJorasanko(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	local red, white, green = C(176, 70, 56), C(240, 232, 216), C(50, 100, 70)
+	local X1, X2, Z1, Z2, H, T = -200, -130, -200, -130, 20, 14
+	local function wing(cx, cz, sx, sz)
+		box(f, V(sx, H, sz), CFrame.new(P(cx, H / 2, cz)), red, M.Concrete)
+		box(f, V(sx + 1, 1, sz + 1), CFrame.new(P(cx, H + 0.5, cz)), white, M.Concrete)
+		box(f, V(sx + 0.6, 0.8, sz + 0.6), CFrame.new(P(cx, 10, cz)), white, M.Concrete)
+	end
+	wing((X1 + X2) / 2, Z1 + T / 2, X2 - X1, T) -- back
+	wing(X1 + T / 2, (Z1 + Z2) / 2, T, Z2 - Z1 - 2 * T) -- west
+	wing(X2 - T / 2, (Z1 + Z2) / 2, T, Z2 - Z1 - 2 * T) -- east
+	wing(X1 + 14, Z2 - T / 2, 28, T) -- front, with the gate in the middle
+	wing(X2 - 14, Z2 - T / 2, 28, T)
+	box(f, V(14, H - 12, T), CFrame.new(P((X1 + X2) / 2, 12 + (H - 12) / 2, Z2 - T / 2)), red, M.Concrete)
+	box(f, V(X2 - X1 - 2 * T, 0.3, Z2 - Z1 - 2 * T), CFrame.new(P((X1 + X2) / 2, LIFT + 0.1, (Z1 + Z2) / 2)), C(200, 190, 170), M.Pavement, nc)
+	-- green shutters on every face, white columns round the courtyard verandah
+	local function shutters(x1, x2, zz, dz)
+		for x = x1 + 3, x2 - 3, 5 do
+			for _, y in ipairs({ 5, 15 }) do
+				box(f, V(2.6, 5, 0.3), CFrame.new(P(x, y, zz + dz * 0.2)), green, M.Wood, nc)
+			end
+		end
+	end
+	shutters(X1, X1 + 26, Z2, 1)
+	shutters(X2 - 26, X2, Z2, 1)
+	for _, sx in ipairs({ X1 + T + 2, X2 - T - 2 }) do
+		for zz = Z1 + T + 4, Z2 - T - 4, 7 do
+			vcyl(f, 9, 1.2, P(sx, 4.5, zz), white, M.Concrete)
+		end
+	end
+	for x = X1 + T + 4, X2 - T - 4, 7 do
+		vcyl(f, 9, 1.2, P(x, 4.5, Z1 + T + 2), white, M.Concrete)
+	end
+	box(f, V(X2 - X1 - 2 * T, 0.6, 4), CFrame.new(P((X1 + X2) / 2, 9.3, Z1 + T + 2)), white, M.Concrete)
+	-- the plaque in the courtyard, a pool of flowers and a tree
+	local plaque = sign(f, "জোড়াসাঁকো ঠাকুরবাড়ি\nকবিগুরুর জন্মভিটে ✍️\nতিনিই এশিয়ার প্রথম নোবেল পুরস্কার পান (১৯১৩)\nএখন এটা একটা জাদুঘর", CFrame.lookAt(P(-165, 4, -172), P(-165, 4, -150)), V(14, 6, 0.4), C(250, 244, 230), C(110, 40, 30))
+	plaque.CanCollide = true
+	tree(f, P(-180, 0, -170), C(60, 110, 50), 14)
+	vcyl(f, 1, 8, P(-150, 0.5, -165), C(200, 190, 170), M.Concrete)
+	for j = 0, 5 do
+		ball(f, 1, P(-150 + math.cos(j) * 2.4, 1.2, -165 + math.sin(j) * 2.4), j % 2 == 0 and C(255, 150, 30) or C(250, 245, 235), M.Fabric, { CanCollide = false })
+	end
+	sign(f, "🏠 জোড়াসাঁকো ঠাকুরবাড়ি", CFrame.lookAt(P(-165, 14, Z2 + 0.3), P(-165, 14, Z2 + 10)), V(14, 2, 0.3), C(250, 244, 230), C(110, 40, 30))
+	Lands.klTalker(f, z, CFrame.lookAt(P(-158, 0.6, -160), P(-165, 0.6, -172)), "poet", "গাইড দিদি")
+	for k = 0, 3 do
+		addPerson({ zone = z.id, path = { P(-165, 0.6, -122), P(-170 + k * 3, 0.6, -150), P(-160 - k * 3, 0.6, -180) }, minY = o.Y - 20 })
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.jorasanko = CFrame.lookAt(P(-165, 3, -146), P(-165, 3, -172))
+end
+
+-- 📚 a pavement book stall (cf at the lane side, the stall behind it towards +Z)
+function Lands.klBookStall(f, cf, k)
+	local nc = { CanCollide = false }
+	local BK = { C(180, 40, 40), C(40, 80, 150), C(230, 190, 60), C(40, 120, 70), C(120, 60, 140), C(230, 230, 220), C(200, 110, 40), C(60, 60, 64) }
+	box(f, V(8, 2.6, 3), cf * CFrame.new(0, 1.3, 1.5), C(110, 82, 56), M.Wood)
+	for j = 0, 3 do
+		local h = 0.6 + ((k + j) % 3) * 0.4
+		box(f, V(1.6, h, 2.2), cf * CFrame.new(-2.7 + j * 1.8, 2.6 + h / 2, 1.5), BK[(k + j) % #BK + 1], M.SmoothPlastic, nc)
+	end
+	box(f, V(8, 6.4, 1), cf * CFrame.new(0, 3.2, 3.8), C(96, 70, 48), M.Wood)
+	for r = 0, 2 do
+		for j = 0, 3 do
+			box(f, V(1.8, 1.3, 0.3), cf * CFrame.new(-2.85 + j * 1.9, 2 + r * 1.7, 3.2), BK[(k + j * 3 + r) % #BK + 1], M.SmoothPlastic, nc)
+		end
+	end
+	box(f, V(9, 0.3, 4.8), cf * CFrame.new(0, 7.2, 1.8) * CFrame.Angles(math.rad(-10), 0, 0), k % 2 == 0 and C(40, 90, 150) or C(160, 50, 40), M.Fabric, nc)
+end
+
+-- 📚 College Street (বইপাড়া): book stalls, the coffee house and the Bengali learning stall
+function Lands.klCollege(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	local LX = 275
+	box(f, V(14, 0.3, 194), CFrame.new(P(LX, LIFT + 0.08, -220)), C(150, 140, 128), M.Pavement, nc)
+	-- the old shop houses behind the stalls
+	local k = 0
+	for zz = -310, -130, 13 do
+		k += 1
+		Lands.dlShopHouse(f, CFrame.lookAt(P(259, 0, zz), P(260, 0, zz)), 12, 18, 18 + (k % 4) * 5, Lands.KL_PASTEL[k % #Lands.KL_PASTEL + 1], k)
+		if zz < -248 or zz > -202 then
+			Lands.dlShopHouse(f, CFrame.lookAt(P(291, 0, zz), P(290, 0, zz)), 12, 18, 18 + ((k + 2) % 4) * 5, Lands.KL_PASTEL[(k + 3) % #Lands.KL_PASTEL + 1], k + 5)
+		end
+	end
+	-- the stalls on both sides
+	local sk = 0
+	for zz = -308, -132, 10 do
+		sk += 1
+		if zz < -186 or zz > -156 then
+			Lands.klBookStall(f, CFrame.lookAt(P(LX - 9, 0, zz), P(LX, 0, zz)), sk)
+		end
+		if zz < -250 or zz > -200 then
+			Lands.klBookStall(f, CFrame.lookAt(P(LX + 9, 0, zz), P(LX, 0, zz)), sk + 3)
+		end
+		if sk % 3 == 0 then
+			addPerson({ zone = z.id, cf = CFrame.lookAt(P(LX - 6, 0.6, zz), P(LX - 9, 0.6, zz)) })
+		end
+	end
+	local SIGNS = { "📖 বইঘর", "📚 পুস্তক ভবন", "💡 জ্ঞানের আলো", "🧸 ছোটদের বই", "🔤 অভিধান", "📜 পুরনো বই কিনি-বেচি" }
+	for i, s in ipairs(SIGNS) do
+		local zz = -300 + (i - 1) * 32
+		local sp = sign(f, s, CFrame.lookAt(P(LX - 9, 8.6, zz), P(LX, 8.6, zz)), V(7, 1.2, 0.2), C(250, 244, 226), C(120, 30, 30))
+		sp.CanCollide = false
+	end
+	Lands.klTalker(f, z, CFrame.lookAt(P(LX + 5, 0.6, -280), P(LX + 9, 0.6, -280)), "books", "বইওয়ালা দাদা")
+	-- ☕ the coffee house (কফি আড্ডা): high ceiling, fans, little tables full of chatter
+	local X1, X2, Z1, Z2, H = 291, 315, -246, -204, 20
+	local cream, door = C(232, 220, 196), -225
+	box(f, V(1.4, H, Z2 - Z1), CFrame.new(P(X2, H / 2, (Z1 + Z2) / 2)), cream, M.Concrete)
+	for _, sz in ipairs({ Z1, Z2 }) do
+		box(f, V(X2 - X1, H, 1.4), CFrame.new(P((X1 + X2) / 2, H / 2, sz)), cream, M.Concrete)
+	end
+	box(f, V(1.4, H, door - 5 - Z1), CFrame.new(P(X1, H / 2, (Z1 + door - 5) / 2)), cream, M.Concrete)
+	box(f, V(1.4, H, Z2 - door - 5), CFrame.new(P(X1, H / 2, (Z2 + door + 5) / 2)), cream, M.Concrete)
+	box(f, V(1.4, H - 10, 10), CFrame.new(P(X1, 10 + (H - 10) / 2, door)), cream, M.Concrete)
+	box(f, V(X2 - X1 + 2, 1, Z2 - Z1 + 2), CFrame.new(P((X1 + X2) / 2, H + 0.5, (Z1 + Z2) / 2)), C(206, 196, 176), M.Concrete)
+	box(f, V(X2 - X1 - 2, 0.3, Z2 - Z1 - 2), CFrame.new(P((X1 + X2) / 2, LIFT + 0.1, (Z1 + Z2) / 2)), C(150, 120, 90), M.WoodPlanks, nc)
+	sign(f, "☕ কফি আড্ডা", CFrame.lookAt(P(X1 - 0.9, 12.5, door), P(X1 - 10, 12.5, door)), V(12, 2.2, 0.3), C(40, 60, 50), C(255, 236, 190))
+	for _, tx in ipairs({ 298, 308 }) do
+		for _, tz in ipairs({ -238, -226, -214 }) do
+			local tc = P(tx, 0, tz)
+			vcyl(f, 3, 0.6, tc + V(0, 1.5, 0), C(60, 50, 40), M.Wood)
+			box(f, V(4, 0.3, 3), CFrame.new(tc + V(0, 3.1, 0)), C(240, 236, 226), M.Marble)
+			vcyl(f, 0.6, 0.7, tc + V(0.6, 3.5, 0.3), C(250, 250, 245), SMOOTH, nc)
+			for _, cz in ipairs({ -2.4, 2.4 }) do
+				box(f, V(1.6, 1.8, 1.6), CFrame.new(tc + V(0, 0.9, cz)), C(90, 60, 40), M.Wood)
+				box(f, V(1.6, 2.2, 0.3), CFrame.new(tc + V(0, 2.6, cz * 1.4)), C(90, 60, 40), M.Wood)
+				addPerson({ zone = z.id, cf = CFrame.lookAt(tc + V(0, 1.4, cz), tc + V(0, 1.4, 0)) })
+			end
+			-- a slow ceiling fan
+			vcyl(f, 3, 0.3, tc + V(0, H - 2.5, 0), C(60, 60, 60), M.Metal, nc)
+			for b = 0, 2 do
+				box(f, V(0.6, 0.1, 4), CFrame.new(tc + V(0, H - 4, 0)) * CFrame.Angles(0, b * 2.094, 0) * CFrame.new(0, 0, 2), C(90, 70, 50), M.Wood, nc)
+			end
+		end
+	end
+	local counter = box(f, V(3, 3.4, 14), CFrame.new(P(X2 - 3, 1.7, -225)), C(110, 70, 44), M.Wood)
+	vcyl(f, 2.4, 1.6, P(X2 - 3, 4.6, -229), C(190, 190, 196), M.Metal, nc)
+	prompt(counter, "কফি খাও ☕", "কফি আড্ডা", "klFood", "coffee")
+	label(counter, "☕ গরম কফি", 4.6, C(255, 236, 170), 8, 1.4)
+	Lands.klTalker(f, z, CFrame.lookAt(P(X2 - 6, 0.6, -218), P(X1, 0.6, -218)), "waiter", "বেয়ারা দাদা")
+	local fl = Instance.new("PointLight")
+	fl.Range, fl.Brightness, fl.Color = 26, 0.9, C(255, 226, 180)
+	fl.Parent = box(f, V(1, 0.4, 1), CFrame.new(P(303, H - 1, -225)), C(255, 236, 200), M.Neon, nc)
+	-- ✏️ the Bengali learning stall (বাংলা পাঠশালা)
+	local pc = CFrame.lookAt(P(LX - 8, 0, -170), P(LX, 0, -170))
+	box(f, V(12, 0.4, 9), pc * CFrame.new(0, 0.2, 3), C(170, 120, 70), M.WoodPlanks)
+	local desk = box(f, V(6, 2.6, 2.4), pc * CFrame.new(0, 1.3, 0.8), C(120, 80, 50), M.Wood)
+	prompt(desk, "শেখো ✏️", "বাংলা পাঠশালা", "klLearn", nil)
+	label(desk, "✏️ বাংলা শেখো!", 5, C(255, 236, 170), 9, 1.5)
+	sign(f, "অ আ ই ঈ উ ঊ\nক খ গ ঘ ঙ\n১ ২ ৩ ৪ ৫", pc * CFrame.new(0, 4.8, 6.8), V(10, 5, 0.3), C(30, 70, 50), C(250, 250, 240))
+	sign(f, "✏️ বাংলা পাঠশালা", pc * CFrame.new(0, 8.6, 6.8), V(10, 1.6, 0.3), C(250, 200, 40), C(60, 30, 20))
+	for _, sx in ipairs({ -5.5, 5.5 }) do
+		box(f, V(0.4, 9, 0.4), pc * CFrame.new(sx, 4.5, 6.9), C(90, 60, 40), M.Wood)
+	end
+	box(f, V(12.4, 0.3, 9.4), pc * CFrame.new(0, 9.6, 3) * CFrame.Angles(math.rad(-6), 0, 0), C(220, 120, 40), M.Fabric, nc)
+	Lands.klTalker(f, z, pc * CFrame.new(-2.5, 0.6, 3) * CFrame.Angles(0, math.pi, 0), "teacher", "দিদিমণি")
+	for j = 0, 2 do
+		addPerson({ zone = z.id, cf = CFrame.lookAt((pc * CFrame.new(-3 + j * 2.4, 0.6, -2.5)).Position, (pc * CFrame.new(0, 0.6, 3)).Position) })
+	end
+	-- the gateways at each end
+	for _, g in ipairs({ { -125, 1 }, { -316, -1 } }) do
+		for _, sx in ipairs({ -7, 7 }) do
+			box(f, V(0.8, 11, 0.8), CFrame.new(P(LX + sx, 5.5, g[1])), C(90, 60, 40), M.Wood)
+		end
+		local sp = sign(f, "📚 কলেজ স্ট্রিট · বইপাড়া", CFrame.lookAt(P(LX, 10, g[1]), P(LX, 10, g[1] + g[2] * 10)), V(15, 2, 0.4), C(120, 30, 30), C(255, 240, 210))
+		sp.CanCollide = false
+	end
+	for k2 = 0, 7 do
+		local sx = k2 % 2 == 0 and -2.5 or 2.5
+		addPerson({ zone = z.id, path = { P(LX + sx, 0.6, -128), P(LX + sx, 0.6, -312) }, minY = o.Y - 20 })
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.college = CFrame.lookAt(P(LX, 3, -134), P(LX, 3, -200))
+end
+
+-- 😋 a street-food stall (cf at the customer side, the stall towards +Z); item = { id, title, shop name, colour }
+function Lands.klStall(f, z, cf, item)
+	local id, title, shop, col = item[1], item[2], item[3], item[4]
+	local nc = { CanCollide = false }
+	local steel = C(196, 198, 204)
+	local counter = box(f, V(7, 3.4, 2.6), cf * CFrame.new(0, 1.7, 1.6), C(120, 82, 52), M.Wood)
+	box(f, V(7.2, 0.25, 2.8), cf * CFrame.new(0, 3.5, 1.6), steel, M.Metal)
+	for _, q in ipairs({ { -3.4, 0.4 }, { 3.4, 0.4 }, { -3.4, 4.6 }, { 3.4, 4.6 } }) do
+		box(f, V(0.25, 8.4, 0.25), cf * CFrame.new(q[1], 4.2, q[2]), C(70, 70, 74), M.Metal, nc)
+	end
+	box(f, V(8, 0.3, 5.6), cf * CFrame.new(0, 8.5, 2.4) * CFrame.Angles(math.rad(-8), 0, 0), col, M.Fabric, nc)
+	local sg = sign(f, shop, cf * CFrame.new(0, 7.4, -0.3), V(7.4, 1.4, 0.2), col, C(255, 240, 210))
+	sg.CanCollide = false
+	box(f, V(7.4, 4, 0.3), cf * CFrame.new(0, 5.4, 4.7), col:Lerp(C(0, 0, 0), 0.35), M.Fabric, nc)
+	local top = cf * CFrame.new(0, 3.65, 1.6)
+	if id == "fuchka" then
+		vcyl(f, 0.6, 3.4, (top * CFrame.new(-1.4, 0.3, 0)).Position, C(170, 130, 70), M.Fabric, nc) -- the big basket
+		for j = 0, 8 do
+			ball(f, 0.55, (top * CFrame.new(-2.4 + (j % 3) * 0.9, 0.75, -0.8 + math.floor(j / 3) * 0.8)).Position, C(214, 168, 96), M.SmoothPlastic, nc)
+		end
+		vcyl(f, 1.6, 1.8, (top * CFrame.new(1.8, 0.8, 0)).Position, C(170, 86, 54), M.Brick, nc) -- tamarind water pot
+		vcyl(f, 0.1, 1.5, (top * CFrame.new(1.8, 1.6, 0)).Position, C(110, 70, 30), M.Glass, nc)
+	elseif id == "jhalmuri" then
+		vcyl(f, 2.4, 2.2, (top * CFrame.new(-1.8, 1.2, 0)).Position, C(196, 198, 204), M.Metal, nc) -- the tin
+		vcyl(f, 0.5, 2.3, (top * CFrame.new(-1.8, 1.6, 0)).Position, C(200, 40, 40), M.Metal, nc)
+		Lands.blob(f, V(2.6, 1.2, 2), top * CFrame.new(0.8, 0.4, 0), C(246, 236, 206), M.SmoothPlastic, nc) -- puffed rice
+		for j = 0, 3 do
+			box(f, V(0.6, 1, 0.6), top * CFrame.new(2.4, 0.5, -0.9 + j * 0.6), C(240, 230, 200), M.Fabric, nc) -- paper cones
+		end
+	elseif id == "roll" then
+		vcyl(f, 0.15, 3, (top * CFrame.new(-1.4, 0.15, 0)).Position, C(40, 40, 44), M.Metal, nc)
+		vcyl(f, 0.1, 1.6, (top * CFrame.new(-1.4, 0.28, 0)).Position, C(220, 170, 96), M.SmoothPlastic, nc)
+		for j = 0, 3 do
+			local r = box(f, V(0.5, 0.5, 1.8), top * CFrame.new(1 + j * 0.6, 0.3, 0), C(226, 186, 120), M.SmoothPlastic, nc)
+			r.Shape = Enum.PartType.Cylinder
+			box(f, V(0.55, 0.55, 0.6), top * CFrame.new(1 + j * 0.6, 0.3, 0.7), C(250, 250, 245), M.Fabric, nc)
+		end
+	elseif id == "rosogolla" then
+		vcyl(f, 1.4, 3, (top * CFrame.new(-1, 0.7, 0)).Position, C(190, 190, 196), M.Metal, nc)
+		local syrup = vcyl(f, 0.1, 2.8, (top * CFrame.new(-1, 1.35, 0)).Position, C(250, 240, 200), M.Glass, nc)
+		syrup.Transparency = 0.3
+		for j = 0, 4 do
+			ball(f, 0.8, (top * CFrame.new(-1.8 + (j % 3) * 0.8, 1.4, -0.4 + math.floor(j / 3) * 0.8)).Position, C(250, 248, 240), M.SmoothPlastic, nc)
+		end
+		for j = 0, 2 do
+			ball(f, 0.6, (top * CFrame.new(1.6 + j * 0.6, 0.3, 0)).Position, C(250, 248, 240), M.SmoothPlastic, nc)
+		end
+	elseif id == "doi" then
+		for j = 0, 5 do
+			local p = (top * CFrame.new(-2.2 + (j % 3) * 1.4, 0.5, -0.5 + math.floor(j / 3) * 1.2)).Position
+			vcyl(f, 1, 1.1, p, C(176, 90, 58), M.Brick, nc)
+			vcyl(f, 0.1, 0.95, p + V(0, 0.5, 0), C(226, 186, 140), M.SmoothPlastic, nc)
+		end
+	else -- sandesh on a tray
+		box(f, V(5, 0.2, 2.2), top * CFrame.new(0, 0.1, 0), C(190, 190, 196), M.Metal, nc)
+		for j = 0, 9 do
+			vcyl(f, 0.35, 0.7, (top * CFrame.new(-2 + (j % 5) * 1, 0.35, -0.5 + math.floor(j / 5) * 1)).Position, j % 2 == 0 and C(246, 236, 200) or C(240, 214, 150), M.SmoothPlastic, nc)
+		end
+	end
+	prompt(counter, "খাও 😋", shop, "klFood", id)
+	label(counter, title, 6.6, C(255, 230, 150), 10, 1.8)
+	addPerson({ zone = z.id, cf = cf * CFrame.new(1.8, 0.6, 3.4) })
+end
+
+-- 😋 the food lane (খাবারের গলি): fuchka, jhalmuri, kathi rolls and the famous sweets
+function Lands.klFoodLane(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	local LX = 165
+	box(f, V(14, 0.3, 194), CFrame.new(P(LX, LIFT + 0.08, -220)), C(146, 136, 124), M.Pavement, nc)
+	local k = 0
+	for zz = -310, -130, 13 do
+		k += 1
+		Lands.dlShopHouse(f, CFrame.lookAt(P(150, 0, zz), P(151, 0, zz)), 12, 18, 16 + (k % 3) * 5, Lands.KL_PASTEL[(k + 1) % #Lands.KL_PASTEL + 1], k + 2)
+		Lands.dlShopHouse(f, CFrame.lookAt(P(180, 0, zz), P(179, 0, zz)), 12, 18, 16 + ((k + 1) % 3) * 5, Lands.KL_PASTEL[(k + 4) % #Lands.KL_PASTEL + 1], k + 7)
+	end
+	local ITEMS = {
+		{ { "fuchka", "🥟 ফুচকা", "ফুচকা", C(200, 60, 40) }, 156, -290 },
+		{ { "jhalmuri", "🥜 ঝালমুড়ি", "ঝালমুড়ি", C(220, 140, 30) }, 156, -250 },
+		{ { "roll", "🌯 কাঠি রোল", "কাঠি রোল", C(150, 40, 60) }, 156, -210 },
+		{ { "rosogolla", "⚪ রসগোল্লা", "রসগোল্লা", C(40, 110, 150) }, 174, -280 },
+		{ { "doi", "🏺 মিষ্টি দই", "মিষ্টি দই", C(170, 80, 50) }, 174, -240 },
+		{ { "sandesh", "🟡 সন্দেশ", "সন্দেশ", C(60, 130, 70) }, 174, -200 },
+	}
+	for _, it in ipairs(ITEMS) do
+		Lands.klStall(f, z, CFrame.lookAt(P(it[2], 0, it[3]), P(LX, 0, it[3])), it[1])
+		for j = 0, 1 do
+			local side = it[2] < LX and 1 or -1
+			addPerson({ zone = z.id, cf = CFrame.lookAt(P(it[2] + side * (3 + j * 1.6), 0.6, it[3] - 1 + j * 2), P(it[2], 0.6, it[3])) })
+		end
+	end
+	pcall(PROPS.chai, f, CFrame.lookAt(P(157, 0, -160), P(LX, 0, -160)))
+	Lands.klTalker(f, z, CFrame.lookAt(P(156, 0.6, -166), P(LX, 0.6, -166)), "chai", "চা-ওয়ালা")
+	for _, g in ipairs({ { -125, 1 }, { -316, -1 } }) do
+		for _, sx in ipairs({ -7, 7 }) do
+			box(f, V(0.8, 11, 0.8), CFrame.new(P(LX + sx, 5.5, g[1])), C(90, 60, 40), M.Wood)
+		end
+		local sp = sign(f, "😋 খাবারের গলি", CFrame.lookAt(P(LX, 10, g[1]), P(LX, 10, g[1] + g[2] * 10)), V(15, 2, 0.4), C(220, 110, 30), C(255, 255, 255))
+		sp.CanCollide = false
+	end
+	for k2 = 0, 5 do
+		local sx = k2 % 2 == 0 and -2 or 2
+		addPerson({ zone = z.id, path = { P(LX + sx, 0.6, -128), P(LX + sx, 0.6, -312) }, minY = o.Y - 20 })
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.food = CFrame.lookAt(P(LX, 3, -134), P(LX, 3, -200))
+end
+
+-- a Bengal temple spire (ratna): stacked, narrowing blocks with red bands and a golden tip
+function Lands.klRatna(f, base, w, h, body, band)
+	local nc = { CanCollide = false }
+	local n = 4
+	for k = 0, n - 1 do
+		local s = w * (1 - k * 0.16)
+		box(f, V(s, h / n, s), CFrame.new(base + V(0, h / n * (k + 0.5), 0)), body, M.Concrete)
+		box(f, V(s + 0.4, 0.4, s + 0.4), CFrame.new(base + V(0, h / n * (k + 1) - 0.2, 0)), band, M.Concrete, nc)
+	end
+	local top = base + V(0, h, 0)
+	Lands.blob(f, V(w * 0.5, w * 0.5, w * 0.5), CFrame.new(top + V(0, w * 0.15, 0)), body, M.Concrete)
+	vcyl(f, w * 0.35, w * 0.08, top + V(0, w * 0.5, 0), C(220, 176, 60), M.Metal, nc)
+	ball(f, w * 0.14, top + V(0, w * 0.7, 0), C(230, 186, 60), M.Metal, nc)
+end
+
+-- 🛕 Dakshineswar: the nine-spired temple by the river, the twelve small temples along the bank and the ghat
+function Lands.klDakshineswar(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	local cream, red = C(244, 234, 210), C(176, 52, 40)
+	box(f, V(180, 1, 150), CFrame.new(P(-420, 0.5, -1150)), C(206, 192, 172), M.Pavement)
+	-- the walls, with a gate where the Strand comes in
+	box(f, V(1.4, 7, 150), CFrame.new(P(-330, 4, -1150)), C(196, 120, 96), M.Concrete)
+	box(f, V(180, 7, 1.4), CFrame.new(P(-420, 4, -1225)), C(196, 120, 96), M.Concrete)
+	box(f, V(160, 7, 1.4), CFrame.new(P(-410, 4, -1075)), C(196, 120, 96), M.Concrete)
+	sign(f, "🛕 দক্ষিণেশ্বর মন্দির · ১৮৫৫", CFrame.lookAt(P(-502, 9, -1074), P(-502, 9, -1060)), V(16, 2.4, 0.4), C(176, 52, 40), C(255, 240, 210))
+	for _, sx in ipairs({ -510, -494 }) do
+		box(f, V(2, 11, 2), CFrame.new(P(sx, 5.5, -1074)), C(196, 120, 96), M.Concrete)
+	end
+	-- the main temple, looking west over the river
+	local c = P(-400, 1, -1150)
+	box(f, V(40, 4, 40), CFrame.new(c + V(0, 2, 0)), C(220, 206, 186), M.Concrete)
+	for k = 0, 3 do
+		box(f, V(4, 1, 16), CFrame.new(c + V(-21 - k * 2, 3.5 - k, 0)), C(214, 200, 180), M.Concrete)
+	end
+	box(f, V(30, 12, 30), CFrame.new(c + V(0, 10, 0)), cream, M.Concrete)
+	for _, y in ipairs({ 4.4, 15.6 }) do
+		box(f, V(31, 0.8, 31), CFrame.new(c + V(0, y, 0)), red, M.Concrete)
+	end
+	box(f, V(34, 1.4, 34), CFrame.new(c + V(0, 16.7, 0)), red, M.Concrete)
+	for _, dz in ipairs({ -7, 0, 7 }) do
+		box(f, V(0.4, 7, 4), CFrame.new(c + V(-15.1, 8.5, dz)), C(60, 34, 26), M.Wood, nc)
+		ball(f, 4, c + V(-15.1, 12, dz), red, M.Concrete, nc)
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			Lands.klRatna(f, c + V(sx * 11, 17.4, sz * 11), 5.4, 7, cream, red)
+		end
+	end
+	box(f, V(20, 9, 20), CFrame.new(c + V(0, 21.9, 0)), cream, M.Concrete)
+	box(f, V(23, 1.2, 23), CFrame.new(c + V(0, 27, 0)), red, M.Concrete)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			Lands.klRatna(f, c + V(sx * 7.5, 27.6, sz * 7.5), 4, 6, cream, red)
+		end
+	end
+	Lands.klRatna(f, c + V(0, 27.6, 0), 8, 13, cream, red)
+	-- the twelve small temples in a row along the river
+	local zs = { -1222, -1213, -1204, -1195, -1186, -1177, -1123, -1114, -1105, -1096, -1087, -1078 }
+	for _, zz in ipairs(zs) do
+		local s = P(-492, 1, zz)
+		box(f, V(7.4, 1.6, 7.4), CFrame.new(s + V(0, 0.8, 0)), C(214, 200, 180), M.Concrete)
+		box(f, V(6, 6, 6), CFrame.new(s + V(0, 4.6, 0)), cream, M.Concrete)
+		box(f, V(0.3, 3.6, 2), CFrame.new(s + V(-3.05, 3.4, 0)), C(60, 34, 26), M.Wood, nc)
+		box(f, V(7.6, 0.8, 7.6), CFrame.new(s + V(0, 8, 0)), red, M.Concrete)
+		box(f, V(5, 2, 5), CFrame.new(s + V(0, 9.4, 0)), cream, M.Concrete)
+		Lands.blob(f, V(5.4, 3.6, 5.4), CFrame.new(s + V(0, 10.6, 0)), C(196, 70, 54), M.Concrete)
+		ball(f, 0.7, s + V(0, 12.6, 0), C(230, 186, 60), M.Metal, nc)
+	end
+	-- a pillared hall, two great banyan trees, garland sellers
+	local nm = P(-400, 1, -1100)
+	for x = -8, 8, 4 do
+		for _, sz in ipairs({ -6, 6 }) do
+			vcyl(f, 9, 1, nm + V(x, 4.5, sz), cream, M.Concrete)
+		end
+	end
+	box(f, V(20, 1, 14), CFrame.new(nm + V(0, 9.5, 0)), red, M.Concrete)
+	box(f, V(16, 1, 10), CFrame.new(nm + V(0, 10.5, 0)), cream, M.Concrete)
+	for _, q in ipairs({ { -360, -1205 }, { -350, -1095 } }) do
+		tree(f, P(q[1], 1, q[2]), C(52, 100, 44), 20)
+		tree(f, P(q[1] + 6, 1, q[2] + 4), C(58, 106, 48), 16)
+	end
+	for k = 0, 3 do
+		local g = P(-470 + k * 8, 1, -1082)
+		box(f, V(5, 2.4, 2.4), CFrame.new(g + V(0, 1.2, 0)), C(120, 84, 56), M.Wood)
+		for j = 0, 2 do
+			Lands.blob(f, V(1.4, 0.8, 1.4), CFrame.new(g + V(-1.5 + j * 1.5, 2.8, 0)), j % 2 == 0 and C(255, 150, 20) or C(255, 205, 30), M.Fabric, nc)
+		end
+	end
+	Lands.klTalker(f, z, CFrame.lookAt(P(-470, 1.6, -1089), P(-470, 1.6, -1100)), "temple", "মন্দিরের দারোয়ান")
+	-- the ghat and the ferry back to Babughat
+	for k = 0, 5 do
+		box(f, V(3, 1, 40), CFrame.new(P(-512 - k * 3, 0.5 - k * 0.8, -1150)), C(200, 188, 166):Lerp(C(120, 110, 96), k / 7), M.Concrete)
+	end
+	box(f, V(44, 1.4, 12), CFrame.new(P(-544, 0.1, -1150)), C(110, 112, 116), M.Metal)
+	box(f, V(44, 0.2, 12), CFrame.new(P(-544, 0.9, -1150)), C(140, 110, 80), M.WoodPlanks)
+	local hut = box(f, V(6, 7, 6), CFrame.new(P(-500, 4.5, -1140)), C(214, 120, 70), M.Concrete)
+	box(f, V(7.4, 0.6, 7.4), CFrame.new(P(-500, 8.3, -1140)), C(90, 60, 40), M.Wood)
+	prompt(hut, "ফেরিতে ফেরো ⛴️", "বাবুঘাটের ফেরি", "bjRide", "klFerryBack")
+	label(hut, "⛴️ ফেরি → বাবুঘাট", 6.5, C(255, 236, 170), 10, 1.6)
+	for k = 0, 9 do
+		addPerson({ zone = z.id, path = { P(-500, 1.6, -1082), P(-440 + (k % 3) * 6, 1.6, -1120 - k * 3), P(-430, 1.6, -1180 + k * 2), P(-470, 1.6, -1150) }, minY = o.Y - 20 })
+	end
+	for k = 0, 5 do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(P(-440 + (k % 2) * 3, 1.6, -1160 + k * 4), c + V(0, 0.6, 0)) })
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.dakshineswar = CFrame.lookAt(P(-470, 4, -1150), P(-400, 4, -1150))
+end
+
+-- 🛕 Birla Mandir: white marble, three carved spires
+function Lands.klBirla(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	local W_, W2 = Lands.KL_MARBLE, C(226, 220, 210)
+	local c = P(40, 0, -1080)
+	box(f, V(64, 4, 74), CFrame.new(c + V(0, 2, 0)), W2, M.Marble)
+	for k = 0, 3 do
+		box(f, V(20, 1, 3), CFrame.new(c + V(0, 0.5 + k, 37 + 9 - k * 3)), W_, M.Marble)
+	end
+	-- the hall in front, with its pillared porch
+	box(f, V(30, 12, 26), CFrame.new(c + V(0, 10, 12)), W_, M.Marble)
+	for _, sx in ipairs({ -12, -6, 6, 12 }) do
+		vcyl(f, 11, 1.6, c + V(sx, 9.5, 27), W_, M.Marble)
+	end
+	box(f, V(32, 1.4, 6), CFrame.new(c + V(0, 15.6, 26)), W2, M.Marble)
+	box(f, V(6, 8, 0.4), CFrame.new(c + V(0, 8, 25.1)), C(150, 110, 70), M.Wood, nc)
+	for k = 0, 3 do
+		box(f, V(30 - k * 6, 1.6, 26 - k * 5), CFrame.new(c + V(0, 16.8 + k * 1.6, 12)), k % 2 == 0 and W_ or W2, M.Marble)
+	end
+	-- the three spires
+	local function shikhara(base, w, h)
+		local n = 8
+		for k = 0, n - 1 do
+			local s = w * (1 - k * 0.08)
+			box(f, V(s, h / n, s), CFrame.new(base + V(0, h / n * (k + 0.5), 0)), k % 2 == 0 and W_ or W2, M.Marble)
+			box(f, V(s * 0.3, h / n, s + 0.6), CFrame.new(base + V(0, h / n * (k + 0.5), 0)), W_, M.Marble, nc)
+			box(f, V(s + 0.6, h / n, s * 0.3), CFrame.new(base + V(0, h / n * (k + 0.5), 0)), W_, M.Marble, nc)
+		end
+		local top = base + V(0, h, 0)
+		vcyl(f, w * 0.12, w * 0.42, top + V(0, w * 0.06, 0), W2, M.Marble)
+		vcyl(f, w * 0.12, w * 0.12, top + V(0, w * 0.18, 0), W_, M.Marble)
+		ball(f, w * 0.16, top + V(0, w * 0.3, 0), C(230, 186, 60), M.Metal)
+	end
+	box(f, V(36, 12, 22), CFrame.new(c + V(0, 10, -14)), W_, M.Marble)
+	shikhara(c + V(0, 16, -14), 14, 32)
+	for _, sx in ipairs({ -12, 12 }) do
+		shikhara(c + V(sx, 16, -14), 9, 18)
+	end
+	sign(f, "🛕 বিড়লা মন্দির", CFrame.lookAt(c + V(0, 3, 42), c + V(0, 3, 60)), V(14, 2, 0.4), C(250, 246, 236), C(150, 60, 40))
+	for k = 0, 5 do
+		addPerson({ zone = z.id, path = { c + V(-8 + k * 3, 0.6, 50), c + V(-8 + k * 3, 4.6, 30), c + V(-20 + k * 2, 4.6, 34) }, minY = o.Y - 20 })
+	end
+	for _, sx in ipairs({ -40, 40 }) do
+		for zz = -30, 30, 20 do
+			tree(f, c + V(sx, 0, zz), C(60, 108, 48), 12)
+		end
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.birla = CFrame.lookAt(c + V(0, 3, 52), c)
+end
+
+-- 🛕 Kalighat: the old Bengal temple with its curved, hut-shaped roofs
+function Lands.klKalighat(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	local cream, red = C(240, 232, 214), C(186, 60, 48)
+	local c = P(300, 0, -1080)
+	box(f, V(70, 0.6, 70), CFrame.new(c + V(0, 0.3, 0)), C(190, 170, 150), M.Pavement)
+	box(f, V(24, 3, 24), CFrame.new(c + V(0, 2, 0)), C(214, 200, 180), M.Concrete)
+	box(f, V(20, 10, 20), CFrame.new(c + V(0, 8.5, 0)), cream, M.Concrete)
+	for _, sx in ipairs({ -6, 0, 6 }) do
+		box(f, V(4, 6, 0.4), CFrame.new(c + V(sx, 6.5, 10.1)), C(60, 34, 26), M.Wood, nc)
+		box(f, V(4.6, 0.6, 0.6), CFrame.new(c + V(sx, 9.8, 10.3)), red, M.Concrete, nc)
+	end
+	box(f, V(21, 0.8, 21), CFrame.new(c + V(0, 13.6, 0)), red, M.Concrete)
+	Lands.blob(f, V(28, 10, 28), CFrame.new(c + V(0, 15, 0)), cream, M.Concrete)
+	box(f, V(12, 5, 12), CFrame.new(c + V(0, 21, 0)), cream, M.Concrete)
+	box(f, V(12.6, 0.6, 12.6), CFrame.new(c + V(0, 23.6, 0)), red, M.Concrete)
+	Lands.blob(f, V(16, 7, 16), CFrame.new(c + V(0, 25, 0)), cream, M.Concrete)
+	for k = 0, 2 do
+		ball(f, 1.6 - k * 0.4, c + V(0, 29.4 + k * 1.4, 0), C(230, 186, 60), M.Metal)
+	end
+	-- red stripes down the curved roof
+	for a = 0, 7 do
+		local ang = a * math.pi / 4
+		box(f, V(0.6, 0.5, 12), CFrame.new(c + V(0, 18.6, 0)) * CFrame.Angles(0, ang, 0) * CFrame.new(0, 0, 7) * CFrame.Angles(math.rad(-28), 0, 0), red, M.Concrete, nc)
+	end
+	sign(f, "🛕 কালীঘাট মন্দির", CFrame.lookAt(c + V(0, 3, 35), c + V(0, 3, 50)), V(12, 2, 0.4), C(186, 60, 48), C(255, 240, 210))
+	for k = 0, 4 do
+		local g = c + V(-26 + k * 8, 0, 30)
+		box(f, V(5, 2.4, 2.4), CFrame.new(g + V(0, 1.2, 0)), C(120, 84, 56), M.Wood)
+		Lands.blob(f, V(3, 1, 1.6), CFrame.new(g + V(0, 2.8, 0)), k % 2 == 0 and C(255, 150, 20) or C(230, 50, 50), M.Fabric, nc)
+		box(f, V(5.6, 0.3, 3.4), CFrame.new(g + V(0, 6, 0.4)), k % 2 == 0 and C(220, 120, 30) or C(180, 50, 40), M.Fabric, nc)
+		for _, sx in ipairs({ -2.6, 2.6 }) do
+			box(f, V(0.2, 6, 0.2), CFrame.new(g + V(sx, 3, 1.8)), C(90, 60, 40), M.Wood, nc)
+		end
+	end
+	for k = 0, 7 do
+		addPerson({ zone = z.id, path = { c + V(-20 + k * 5, 0.9, 34), c + V(-10 + k * 3, 0.9, 16), c + V(14, 0.9, 20 - k) }, minY = o.Y - 20 })
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.kalighat = CFrame.lookAt(c + V(0, 3, 40), c)
+end
+
+-- 🔭 Science City: the giant white space-theatre dome, the planets in a row and a dinosaur
+function Lands.klScience(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	box(f, V(190, 0.3, 140), CFrame.new(P(770, LIFT + 0.06, -25)), C(176, 170, 160), M.Pavement, nc)
+	local dc = P(790, 0, 0)
+	vcyl(f, 8, 58, dc + V(0, 4, 0), C(206, 210, 216), M.Concrete)
+	Lands.blob(f, V(56, 48, 56), CFrame.new(dc + V(0, 8, 0)), C(238, 240, 244), SMOOTH)
+	for k = 0, 11 do
+		local a = k / 12 * math.pi * 2
+		box(f, V(0.4, 20, 1), CFrame.new(dc + V(0, 18, 0)) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, 25.6) * CFrame.Angles(math.rad(-30), 0, 0), C(200, 206, 214), M.Metal, nc)
+	end
+	box(f, V(14, 9, 4), CFrame.new(dc + V(-24, 4.5, -18)), C(60, 70, 90), M.Glass)
+	sign(f, "🔭 সায়েন্স সিটি · বিজ্ঞান নগরী", CFrame.lookAt(P(720, 7, -84), P(720, 7, -100)), V(22, 3, 0.4), C(30, 50, 110), C(255, 255, 255))
+	for _, sx in ipairs({ -10, 10 }) do
+		box(f, V(0.6, 9, 0.6), CFrame.new(P(720 + sx, 4.5, -83.6)), C(60, 60, 64), M.Metal)
+	end
+	-- ☀️ the Sun and its planets, each on a post with its Bengali name
+	local sun = ball(f, 9, P(700, 8, 20), C(255, 170, 40), M.Neon, nc)
+	vcyl(f, 4, 1, P(700, 2, 20), C(80, 80, 84), M.Metal)
+	label(sun, "☀️ সূর্য", 6, C(255, 236, 170), 6, 1.4)
+	local PL = { { "বুধ", 1.2, C(160, 150, 140) }, { "শুক্র", 1.8, C(230, 200, 140) }, { "পৃথিবী", 2, C(60, 120, 200) }, { "মঙ্গল", 1.5, C(200, 90, 50) },
+		{ "বৃহস্পতি", 5, C(210, 170, 130) }, { "শনি", 4.2, C(230, 210, 150) }, { "ইউরেনাস", 3, C(150, 220, 230) }, { "নেপচুন", 3, C(70, 110, 220) } }
+	for i, p in ipairs(PL) do
+		local x = 708 + i * 9
+		vcyl(f, 5, 0.3, P(x, 2.5, 30), C(80, 80, 84), M.Metal, nc)
+		local b = ball(f, p[2], P(x, 5.5 + p[2] / 2, 30), p[3], SMOOTH)
+		if p[1] == "শনি" then
+			local ring = box(f, V(0.2, p[2] * 2, p[2] * 2), CFrame.new(b.Position) * CFrame.Angles(0, 0, math.rad(90)) * CFrame.Angles(math.rad(20), 0, 0), C(220, 200, 150), SMOOTH, nc)
+			ring.Shape = Enum.PartType.Cylinder
+		end
+		label(b, p[1], p[2] / 2 + 1.4, C(255, 255, 255), 5, 1.2)
+	end
+	-- 🦖 the dinosaur park
+	local dn = P(860, 0, -60)
+	local green = C(70, 110, 60)
+	Lands.blob(f, V(5, 6, 12), CFrame.new(dn + V(0, 9, 0)) * CFrame.Angles(math.rad(-10), 0, 0), green, M.SmoothPlastic)
+	Lands.klBeam(f, dn + V(0, 9, 5), dn + V(0, 6, 16), 2.6, green, M.SmoothPlastic)
+	Lands.klBeam(f, dn + V(0, 6, 16), dn + V(0, 4, 22), 1.4, green, M.SmoothPlastic)
+	Lands.blob(f, V(3.4, 3.6, 6), CFrame.new(dn + V(0, 14, -6.5)), green, M.SmoothPlastic)
+	box(f, V(2.8, 0.8, 4), CFrame.new(dn + V(0, 12.6, -7.4)), C(60, 96, 52), M.SmoothPlastic)
+	for _, sx in ipairs({ -1, 1 }) do
+		Lands.klBeam(f, dn + V(sx * 2, 8, 1), dn + V(sx * 2.2, 0.5, 0), 1.6, green, M.SmoothPlastic)
+		Lands.klBeam(f, dn + V(sx * 2, 10, -4), dn + V(sx * 2.4, 8.4, -6), 0.5, green, M.SmoothPlastic)
+		ball(f, 0.5, dn + V(sx * 1.4, 15, -8.6), C(250, 220, 60), M.Neon, nc)
+	end
+	local dsg = box(f, V(5, 1.4, 0.3), CFrame.new(dn + V(0, 1.6, -10)), C(40, 40, 44), M.Wood)
+	label(dsg, "🦖 ডাইনোসর পার্ক — ৬ কোটি বছর আগের রাজা!", 2.4, C(255, 236, 190), 12, 1.4)
+	Lands.klTalker(f, z, CFrame.lookAt(P(712, 0.6, 6), P(700, 0.6, 20)), "science", "বিজ্ঞানী দিদি")
+	for k = 0, 7 do
+		addPerson({ zone = z.id, path = { P(700 + k * 6, 0.6, -70), P(760, 0.6, -40 + k * 3), P(830, 0.6, -70 + k * 4) }, minY = o.Y - 20 })
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.science = CFrame.lookAt(P(720, 3, -70), P(780, 3, 0))
+end
+
+-- a little paddle boat that goes round the lake (tag SeoulSwim)
+function Lands.klPaddle(f, center, r, i)
+	local m = Instance.new("Model")
+	m.Name = "PaddleBoat"
+	local nc = { CanCollide = false, CanQuery = false, CanTouch = false }
+	local cf = CFrame.new(center + V(r, 0, 0))
+	local COLS = { C(230, 60, 60), C(250, 200, 40), C(60, 140, 230), C(60, 180, 100) }
+	local hull = box(m, V(4, 1.2, 6), cf, COLS[i % #COLS + 1], SMOOTH, nc)
+	box(m, V(3.6, 0.8, 1.4), cf * CFrame.new(0, 0.9, 0.6), C(250, 250, 245), SMOOTH, nc)
+	box(m, V(4.2, 0.2, 3.4), cf * CFrame.new(0, 3, 0.4), COLS[(i + 1) % #COLS + 1], M.Fabric, nc)
+	for _, sx in ipairs({ -1.9, 1.9 }) do
+		box(m, V(0.2, 2.2, 0.2), cf * CFrame.new(sx, 1.9, -1), C(200, 200, 204), M.Metal, nc)
+		box(m, V(0.2, 2.2, 0.2), cf * CFrame.new(sx, 1.9, 1.8), C(200, 200, 204), M.Metal, nc)
+	end
+	m.PrimaryPart = hull
+	m:SetAttribute("Center", center)
+	m:SetAttribute("R", r)
+	m:SetAttribute("Phase", i * 1.6)
+	m:SetAttribute("Speed", (0.05 + (i % 3) * 0.01) * (i % 2 == 0 and 1 or -1))
+	m.Parent = f
+	CollectionService:AddTag(m, "SeoulSwim")
+end
+
+-- 🌳 Eco Park: a big lake with paddle boats, a cycling path, flower gardens and the "7 Wonders" in miniature
+function Lands.klEcoPark(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	waterRect(z, 720, -690, 880, -500, { "x1", "x2", "z1", "z2" })
+	-- the gate
+	for _, sx in ipairs({ -10, 10 }) do
+		box(f, V(3, 12, 3), CFrame.new(P(760 + sx, 6, -310)), C(90, 140, 70), M.Concrete)
+	end
+	sign(f, "🌳 ইকো পার্ক", CFrame.lookAt(P(760, 12, -310), P(760, 12, -290)), V(22, 3, 0.6), C(40, 110, 60), C(255, 255, 230))
+	-- the cycling path round the lake
+	local ring = {}
+	for k = 0, 23 do
+		local a = k / 24 * math.pi * 2
+		table.insert(ring, P(800 + math.cos(a) * 104, LIFT + 0.08, -595 + math.sin(a) * 118))
+	end
+	for k = 1, #ring do
+		local a, b = ring[k], ring[k % #ring + 1]
+		box(f, V(7, 0.3, (b - a).Magnitude + 1), CFrame.lookAt((a + b) / 2, b), C(176, 110, 90), M.Pavement, nc)
+		if k % 2 == 0 then
+			local out = V(a.X - (o.X + 800), 0, a.Z - (o.Z - 595)).Unit
+			tree(f, a + out * 9, k % 4 == 0 and C(70, 120, 50) or C(200, 90, 120), 11)
+			box(f, V(4, 0.5, 6), CFrame.lookAt(a + out * 16 + V(0, 0.25, 0), a), ({ C(240, 80, 90), C(250, 200, 40), C(160, 90, 220) })[k % 3 + 1], M.Grass, nc)
+		end
+	end
+	box(f, V(7, 0.3, 190), CFrame.new(P(760, LIFT + 0.08, -405)), C(176, 110, 90), M.Pavement, nc)
+	local bf = folder("Boats", f)
+	for i = 1, 5 do
+		Lands.klPaddle(bf, P(800 + (i % 2) * 10, 0.5, -595 + (i - 3) * 10), 16 + i * 7, i)
+	end
+	for k = 0, 7 do
+		local path = {}
+		for j = 0, 3 do
+			table.insert(path, ring[(k * 3 + j * 6) % #ring + 1] + V(0, 0.4, 0))
+		end
+		addPerson({ zone = z.id, path = path, minY = o.Y - 20 })
+	end
+	Lands.klTalker(f, z, CFrame.lookAt(P(770, 0.6, -330), P(760, 0.6, -310)), "gardener", "মালি কাকু")
+	-- 🌍 the 7 Wonders, small enough to walk round
+	local wf = folder("SevenWonders", f)
+	local function plaque(pos, text)
+		local p = sign(wf, text, CFrame.lookAt(pos + V(0, 1.6, 0), pos + V(10, 1.6, 0)), V(7, 1.4, 0.3), C(250, 244, 226), C(60, 40, 30))
+		box(wf, V(0.3, 1.2, 0.3), CFrame.new(pos + V(0, 0.6, 0)), C(60, 60, 64), M.Metal)
+		return p
+	end
+	box(f, V(6, 0.3, 360), CFrame.new(P(668, LIFT + 0.08, -540)), C(176, 110, 90), M.Pavement, nc)
+	local W = {}
+	W.taj = function(c)
+		box(wf, V(16, 1, 16), CFrame.new(c + V(0, 0.5, 0)), C(240, 236, 228), M.Marble)
+		box(wf, V(8, 6, 8), CFrame.new(c + V(0, 4, 0)), C(246, 244, 238), M.Marble)
+		vcyl(wf, 2, 4, c + V(0, 8, 0), C(246, 244, 238), M.Marble)
+		Lands.blob(wf, V(5, 6, 5), CFrame.new(c + V(0, 10, 0)), C(246, 244, 238), M.Marble)
+		ball(wf, 0.6, c + V(0, 13.2, 0), C(220, 180, 70), M.Metal)
+		for _, q in ipairs({ { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } }) do
+			vcyl(wf, 9, 0.9, c + V(q[1] * 6.5, 5.5, q[2] * 6.5), C(246, 244, 238), M.Marble)
+			Lands.blob(wf, V(1.2, 1.2, 1.2), CFrame.new(c + V(q[1] * 6.5, 10.2, q[2] * 6.5)), C(246, 244, 238), M.Marble)
+		end
+	end
+	W.wall = function(c)
+		local pts = { c + V(-4, 0, -12), c + V(2, 0, -5), c + V(-2, 0, 3), c + V(3, 0, 12) }
+		for i = 1, #pts - 1 do
+			local a, b = pts[i], pts[i + 1]
+			local cf = CFrame.lookAt((a + b) / 2 + V(0, 2, 0), b + V(0, 2, 0))
+			box(wf, V(2.4, 4, (b - a).Magnitude + 1), cf, C(170, 150, 120), M.Brick)
+			for k = -2, 2 do
+				box(wf, V(0.5, 0.8, 0.8), cf * CFrame.new(1, 2.4, k * 2), C(160, 140, 110), M.Brick)
+			end
+		end
+		box(wf, V(4, 7, 4), CFrame.new(pts[2] + V(0, 3.5, 0)), C(160, 140, 112), M.Brick)
+	end
+	W.colosseum = function(c)
+		for k = 0, 15 do
+			local a = k / 16 * math.pi * 2
+			local cf = CFrame.new(c) * CFrame.Angles(0, a, 0) * CFrame.new(0, 3.5, 7)
+			if k ~= 4 then
+				box(wf, V(3, 7, 1), cf, C(214, 190, 150), M.Limestone)
+				box(wf, V(1.2, 2, 1.1), cf * CFrame.new(0, -1.6, 0), C(120, 100, 80), M.Limestone, nc)
+				box(wf, V(1.2, 2, 1.1), cf * CFrame.new(0, 1.8, 0), C(120, 100, 80), M.Limestone, nc)
+			end
+		end
+	end
+	W.chichen = function(c)
+		for k = 0, 4 do
+			box(wf, V(16 - k * 3, 2, 16 - k * 3), CFrame.new(c + V(0, 1 + k * 2, 0)), C(196, 180, 150), M.Limestone)
+		end
+		box(wf, V(3, 3, 3), CFrame.new(c + V(0, 11.5, 0)), C(186, 170, 140), M.Limestone)
+		box(wf, V(3, 0.3, 11), CFrame.new(c + V(5.5, 5, 0)) * CFrame.Angles(0, 0, math.rad(-38)), C(176, 160, 132), M.Limestone)
+	end
+	W.petra = function(c)
+		box(wf, V(6, 14, 16), CFrame.new(c + V(-2, 7, 0)), C(196, 120, 96), M.Sandstone)
+		for _, sz in ipairs({ -4.5, -1.5, 1.5, 4.5 }) do
+			vcyl(wf, 6, 0.8, c + V(1.2, 3.5, sz), C(212, 140, 112), M.Sandstone)
+			vcyl(wf, 4, 0.7, c + V(1.2, 9.5, sz * 0.8), C(212, 140, 112), M.Sandstone)
+		end
+		box(wf, V(1, 1, 12), CFrame.new(c + V(1.2, 7, 0)), C(212, 140, 112), M.Sandstone)
+		box(wf, V(0.3, 3, 2), CFrame.new(c + V(1.05, 1.5, 0)), C(60, 30, 24), M.Sandstone, nc)
+	end
+	W.machu = function(c)
+		for k = 0, 3 do
+			box(wf, V(14 - k * 3, 1.6, 16 - k * 2), CFrame.new(c + V(-k * 0.6, 0.8 + k * 1.6, 0)), C(80, 130, 60), M.Grass)
+		end
+		for _, q in ipairs({ { -2, -3 }, { 1, 2 }, { -3, 4 } }) do
+			box(wf, V(2.4, 1.6, 2.4), CFrame.new(c + V(q[1], 7.6, q[2])), C(150, 140, 126), M.Slate)
+		end
+		Lands.blob(wf, V(6, 12, 6), CFrame.new(c + V(-6, 6, -5)), C(70, 110, 60), M.Grass)
+	end
+	W.statue = function(c)
+		box(wf, V(5, 6, 5), CFrame.new(c + V(0, 3, 0)), C(150, 146, 140), M.Concrete)
+		Lands.blob(wf, V(2, 8, 1.6), CFrame.new(c + V(0, 10, 0)), C(236, 234, 226), M.Concrete)
+		box(wf, V(10, 1, 1), CFrame.new(c + V(0, 12.2, 0)), C(236, 234, 226), M.Concrete)
+		ball(wf, 1.3, c + V(0, 14.6, 0), C(236, 234, 226), M.Concrete)
+	end
+	local LIST = {
+		{ "taj", "🕌 তাজমহল (ভারত)" }, { "wall", "🧱 চীনের প্রাচীর" }, { "colosseum", "🏟️ কলোসিয়াম (রোম)" }, { "chichen", "🔺 চিচেন ইৎজা (মেক্সিকো)" },
+		{ "petra", "🏜️ পেত্রা (জর্ডান)" }, { "machu", "⛰️ মাচু পিচু (পেরু)" }, { "statue", "🙌 রিও-র বিশাল মূর্তি (ব্রাজিল)" },
+	}
+	for i, w in ipairs(LIST) do
+		local c = P(650, 0, -380 - (i - 1) * 50)
+		local ok, err = pcall(W[w[1]], c)
+		if not ok then
+			warn("[WorldBuilder] eco park wonder " .. w[1] .. ": " .. tostring(err))
+		end
+		plaque(P(662, 0, -380 - (i - 1) * 50 - 12), w[2])
+		addPerson({ zone = z.id, cf = CFrame.lookAt(P(664, 0.6, -380 - (i - 1) * 50 + 4), c) })
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.ecopark = CFrame.lookAt(P(760, 3, -318), P(760, 3, -400))
+end
+
+-- the roads out to the south (the temples) and the east (Science City, Eco Park)
+function Lands.klRoads(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	local function rd(a, b, w)
+		box(f, V(w, 0.4, (b - a).Magnitude + w), CFrame.lookAt((a + b) / 2, b), C(88, 88, 92), M.Asphalt, nc)
+		box(f, V(0.4, 0.42, (b - a).Magnitude - 4), CFrame.lookAt((a + b) / 2, b), C(235, 235, 225), SMOOTH, nc)
+	end
+	rd(P(-494, LIFT - 0.05, -985), P(360, LIFT - 0.05, -985), 16)
+	rd(P(40, LIFT - 0.05, -985), P(40, LIFT - 0.05, -1040), 12)
+	rd(P(300, LIFT - 0.05, -985), P(300, LIFT - 0.05, -1040), 12)
+	rd(P(342, LIFT - 0.05, -110), P(770, LIFT - 0.05, -110), 18)
+	rd(P(760, LIFT - 0.05, -110), P(760, LIFT - 0.05, -300), 14)
+	for x = -470, 340, 45 do
+		streetLamp(f, P(x, 0, -975), V(0, 0, -1))
+		tree(f, P(x + 20, 0, -997), C(62, 108, 48), 12)
+	end
+	for x = 370, 740, 40 do
+		streetLamp(f, P(x, 0, -100), V(0, 0, -1))
+		tree(f, P(x + 20, 0, -122), C(62, 108, 48), 12)
+	end
+	-- the Howrah side of the river: a paved town in front of the station
+	fillRect(z, -1100, -320, -762, 120, M.Pavement)
+	local k = 0
+	for zz = -300, 100, 26 do
+		if zz < -200 or zz > -20 then
+			k += 1
+			Lands.dlShopHouse(f, CFrame.lookAt(P(-790, 0, zz), P(-780, 0, zz)), 16, 20, 20 + (k % 4) * 6, Lands.KL_PASTEL[k % #Lands.KL_PASTEL + 1], k)
+		end
+	end
+end
+
+-- 🌺 a flowering tree: red gulmohar (কৃষ্ণচূড়া), yellow radhachura (রাধাচূড়া) or purple jarul (জারুল)
+function Lands.klBloomTree(f, pos, kind, h)
+	h = h or 12
+	local nc = { CanCollide = false, CastShadow = true }
+	local FL = { C(232, 72, 40), C(246, 196, 40), C(170, 110, 210) }
+	local fl = FL[((kind or 1) - 1) % #FL + 1]
+	vcyl(f, h * 0.6, 1.1, pos + V(0, h * 0.3, 0), C(96, 72, 56), M.Wood)
+	Lands.klBeam(f, pos + V(0, h * 0.5, 0), pos + V(2.2, h * 0.72, 1), 0.6, C(96, 72, 56), M.Wood, nc)
+	Lands.klBeam(f, pos + V(0, h * 0.5, 0), pos + V(-2, h * 0.7, -1.4), 0.6, C(96, 72, 56), M.Wood, nc)
+	local green = C(70, 112, 50)
+	Lands.blob(f, V(h * 0.95, h * 0.42, h * 0.95), CFrame.new(pos + V(0, h * 0.74, 0)), green, M.Grass, nc)
+	for k = 0, 4 do
+		local a = k * 1.26
+		local r = h * 0.28
+		Lands.blob(f, V(h * 0.42, h * 0.22, h * 0.42), CFrame.new(pos + V(math.cos(a) * r, h * 0.84 + (k % 2) * 0.6, math.sin(a) * r)), fl, M.Grass, nc)
+	end
+	Lands.blob(f, V(h * 0.5, h * 0.25, h * 0.5), CFrame.new(pos + V(0, h * 0.95, 0)), fl, M.Grass, nc)
+end
+
+-- 🏢 one apartment block, like the modern Kolkata housing societies:
+-- open stilt parking on the ground, cream walls with chocolate-brown cladding, white fins, balconies, ACs
+-- (cf: the middle of the ground floor, the front (towards the courtyard) = -Z)
+function Lands.klTower(f, z, cf, w, d, floors, num, k)
+	local nc = { CanCollide = false }
+	local cream, white, brown = C(236, 226, 200), C(246, 244, 238), C(122, 82, 66)
+	local glass, rail = C(52, 62, 70), C(40, 40, 44)
+	local G, FH = 9, 7
+	local H = G + floors * FH
+	-- the stilts and the first-floor slab
+	for _, px in ipairs({ -w / 2 + 1, -w / 6, w / 6, w / 2 - 1 }) do
+		for _, pz in ipairs({ -d / 2 + 1, 0, d / 2 - 1 }) do
+			box(f, V(1.8, G, 1.8), cf * CFrame.new(px, G / 2, pz), white, M.Concrete)
+		end
+	end
+	box(f, V(w, 1, d), cf * CFrame.new(0, G + 0.5, 0), cream, M.Concrete)
+	box(f, V(w - 2, 0.2, d - 2), cf * CFrame.new(0, LIFT + 0.05, 0), C(150, 148, 144), M.Concrete, nc)
+	box(f, V(w / 3, G, 1), cf * CFrame.new(0, G / 2, d / 2 - 0.5), C(190, 180, 160), M.Concrete) -- the lift and stairs at the back
+	local lamp = Instance.new("PointLight")
+	lamp.Range, lamp.Brightness, lamp.Color = 18, 0.7, C(255, 236, 200)
+	lamp.Parent = box(f, V(2, 0.2, 2), cf * CFrame.new(0, G - 0.1, 0), C(255, 244, 220), M.Neon, nc)
+	-- the block number painted on the front pillar
+	local ns = sign(f, "ব্লক-" .. num, cf * CFrame.new(-w / 6, 4.6, -0.95 - 0.05), V(1.7, 0.9, 0.1), C(246, 244, 238), C(150, 50, 40))
+	ns.CanCollide = false
+	local ns2 = sign(f, "ব্লক-" .. num, cf * CFrame.new(-w / 6, 4.6, -d / 2 + 1 - 0.95), V(1.7, 0.9, 0.1), C(246, 244, 238), C(150, 50, 40))
+	ns2.CanCollide = false
+	-- the body: a cream middle, two brown-clad wings set back a little, white fins between
+	local body = H - G - 1
+	local yb = G + 1 + body / 2
+	box(f, V(w * 0.36, body, d - 3), cf * CFrame.new(0, yb, 1.5), cream, M.Concrete)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(w * 0.32, body, d - 5), cf * CFrame.new(sx * w * 0.34, yb, 2.5), brown, M.WoodPlanks)
+		box(f, V(1.4, body + 2, 2), cf * CFrame.new(sx * w * 0.18, yb + 1, -d / 2 + 0.2), white, M.Concrete)
+		box(f, V(1.2, body + 1, 1.6), cf * CFrame.new(sx * (w / 2 - 0.5), yb + 0.5, -d / 2 + 4.6), white, M.Concrete)
+	end
+	local LIGHTS = { C(200, 80, 255), C(255, 140, 40), C(80, 160, 255), C(255, 70, 120), C(255, 220, 90) }
+	for fl = 0, floors - 1 do
+		local y = G + 1 + fl * FH
+		-- white floor bands
+		box(f, V(w * 0.36 + 0.2, 0.6, 0.6), cf * CFrame.new(0, y + 0.1, -d / 2 - 0.2), white, M.Concrete, nc)
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(w * 0.32, 0.5, 0.5), cf * CFrame.new(sx * w * 0.34, y + 0.1, -d / 2 + 4.8), C(236, 232, 222), M.Concrete, nc)
+		end
+		-- the middle balcony (recessed, black railing, clothes drying now and then)
+		box(f, V(w * 0.28, FH - 2, 0.3), cf * CFrame.new(0, y + FH / 2 + 0.4, -d / 2 + 2.9), glass, M.Glass, nc)
+		box(f, V(w * 0.3, 0.3, 3), cf * CFrame.new(0, y + 0.4, -d / 2 + 1.5), cream, M.Concrete)
+		box(f, V(w * 0.3, 2.4, 0.15), cf * CFrame.new(0, y + 1.6, -d / 2 - 0.1), rail, M.Metal, nc)
+		for b = -2, 2 do
+			box(f, V(0.12, 2.4, 0.12), cf * CFrame.new(b * w * 0.06, y + 1.6, -d / 2 - 0.1), rail, M.Metal, nc)
+		end
+		if (fl + k) % 3 == 1 then
+			for j = 0, 2 do
+				box(f, V(1, 1.6, 0.08), cf * CFrame.new(-2 + j * 1.6, y + 4.4, -d / 2 + 2.3), LIGHTS[(j + fl) % #LIGHTS + 1]:Lerp(C(255, 255, 255), 0.4), M.Fabric, nc)
+			end
+		end
+		-- the wing windows: dark glass, white frame, grills, an AC unit
+		for _, sx in ipairs({ -1, 1 }) do
+			local wcf = cf * CFrame.new(sx * w * 0.34, y + FH / 2, -d / 2 + 4.9)
+			box(f, V(5, 3.6, 0.2), wcf, glass, M.Glass, nc)
+			box(f, V(5.6, 0.4, 0.5), wcf * CFrame.new(0, 2, -0.1), white, M.Concrete, nc)
+			box(f, V(5.6, 0.4, 0.5), wcf * CFrame.new(0, -2, -0.1), white, M.Concrete, nc)
+			for g = -1, 1 do
+				box(f, V(0.1, 3.6, 0.1), wcf * CFrame.new(g * 1.6, 0, -0.2), rail, M.Metal, nc)
+			end
+			if (fl + k + (sx > 0 and 1 or 0)) % 2 == 0 then
+				box(f, V(2.6, 1.6, 1.2), wcf * CFrame.new(sx * 4.2, -1, -0.5), C(240, 240, 238), SMOOTH, nc)
+			end
+			-- festive lights in some windows (they glow at night)
+			if (fl * 3 + k + (sx > 0 and 2 or 0)) % 5 == 0 then
+				box(f, V(4.4, 3, 0.1), wcf * CFrame.new(0, 0, -0.12), LIGHTS[(fl + k) % #LIGHTS + 1], M.Neon, { CanCollide = false, Transparency = 0.35 })
+			end
+		end
+		-- the back and the ends get windows too
+		for _, wx in ipairs({ -w * 0.3, 0, w * 0.3 }) do
+			box(f, V(4, 3.4, 0.2), cf * CFrame.new(wx, y + FH / 2, d / 2 + 0.05), glass, M.Glass, nc)
+		end
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(0.2, 3.4, 4), cf * CFrame.new(sx * (w / 2 + 0.05), y + FH / 2, 3), glass, M.Glass, nc)
+		end
+	end
+	-- the roof: parapet, water tank and the glassy stair-head room on top
+	box(f, V(w, 1.4, d), cf * CFrame.new(0, H + 0.7, 0), white, M.Concrete)
+	box(f, V(w * 0.3, 7, 8), cf * CFrame.new(0, H + 4.9, 0), white, M.Concrete)
+	box(f, V(w * 0.24, 5, 0.2), cf * CFrame.new(0, H + 4.9, -4.05), C(150, 190, 210), M.Glass, nc)
+	box(f, V(w * 0.32, 0.6, 9), cf * CFrame.new(0, H + 8.7, 0), cream, M.Concrete)
+	box(f, V(6, 3, 4), cf * CFrame.new(w * 0.3, H + 2.9, 4), C(70, 74, 80), M.Concrete)
+	return H
+end
+
+-- 🏡 সবুজ ছায়া আবাসন: a housing society of six blocks round a garden courtyard with a swimming pool
+-- (block ৫ is "our home")
+function Lands.klSociety(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	local X1, X2, Z1, Z2 = 358, 558, -338, -128
+	-- the boundary wall with a hedge, and the gate on the road
+	local wallC = C(236, 228, 210)
+	box(f, V(X2 - X1, 5, 1), CFrame.new(P((X1 + X2) / 2, 2.5, Z1)), wallC, M.Concrete)
+	for _, sx in ipairs({ X1, X2 }) do
+		box(f, V(1, 5, Z2 - Z1), CFrame.new(P(sx, 2.5, (Z1 + Z2) / 2)), wallC, M.Concrete)
+	end
+	for _, seg in ipairs({ { X1, 430 }, { 486, X2 } }) do
+		box(f, V(seg[2] - seg[1], 5, 1), CFrame.new(P((seg[1] + seg[2]) / 2, 2.5, Z2)), wallC, M.Concrete)
+		box(f, V(seg[2] - seg[1], 2.4, 2.4), CFrame.new(P((seg[1] + seg[2]) / 2, 6.2, Z2)), C(60, 110, 50), M.Grass)
+	end
+	for _, gx in ipairs({ 430, 486 }) do
+		box(f, V(3, 12, 3), CFrame.new(P(gx, 6, Z2)), C(122, 82, 66), M.WoodPlanks)
+		ball(f, 2, P(gx, 13, Z2), C(255, 232, 170), M.Neon, nc)
+	end
+	sign(f, "🏡 সবুজ ছায়া আবাসন", CFrame.lookAt(P(458, 13, Z2 + 0.2), P(458, 13, Z2 + 20)), V(40, 3.6, 0.6), C(122, 82, 66), C(255, 244, 220))
+	box(f, V(56, 0.6, 1), CFrame.new(P(458, 11, Z2)), C(122, 82, 66), M.Wood)
+	-- the security cabin
+	box(f, V(7, 8, 6), CFrame.new(P(495, 4, Z2 - 6)), C(240, 236, 226), M.Concrete)
+	box(f, V(0.2, 3, 4), CFrame.new(P(491.4, 5, Z2 - 6)), C(60, 80, 90), M.Glass, nc)
+	box(f, V(8, 0.6, 7), CFrame.new(P(495, 8.3, Z2 - 6)), C(122, 82, 66), M.Wood)
+	addPerson({ zone = z.id, cf = CFrame.lookAt(P(488, 0.6, Z2 - 4), P(458, 0.6, Z2 - 4)), guard = true })
+	Lands.klTalker(f, z, CFrame.lookAt(P(478, 0.6, Z2 - 10), P(458, 0.6, Z2 - 10)), "society", "দারোয়ান কাকু")
+	box(f, V(56, 0.3, 10), CFrame.new(P(458, LIFT + 0.06, -123)), C(110, 110, 114), M.Asphalt, nc) -- the drive in from the road
+	-- the six blocks
+	local BLOCKS = {
+		{ 1, P(390, 0, -150), V(0, 0, -1), 40, 26 },
+		{ 2, P(526, 0, -150), V(0, 0, -1), 40, 26 },
+		{ 3, P(538, 0, -233), V(-1, 0, 0), 40, 26 },
+		{ 4, P(500, 0, -316), V(0, 0, 1), 40, 26 },
+		{ 5, P(420, 0, -316), V(0, 0, 1), 40, 26 },
+		{ 6, P(378, 0, -233), V(1, 0, 0), 40, 26 },
+	}
+	local bnd = { "১", "২", "৩", "৪", "৫", "৬" }
+	local home
+	for i, b in ipairs(BLOCKS) do
+		local cf = CFrame.lookAt(b[2], b[2] + b[3])
+		local H = Lands.klTower(f, z, cf, b[4], b[5], 5, bnd[i], i)
+		-- two cars parked under the stilts
+		for j, cx in ipairs({ -8, 8 }) do
+			local ok, car = pcall(WB.buildCar, { name = "Car", color = ({ C(200, 60, 40), C(240, 240, 240), C(60, 60, 66), C(200, 120, 60), C(80, 110, 160) })[(i + j) % 5 + 1], style = (i + j) % 2 == 0 and "suv" or "hatch" }, CFrame.new(), true)
+			if ok and car then
+				local p = (cf * CFrame.new(cx, 0.6 + LIFT, 2)).Position
+				car:PivotTo(CFrame.lookAt(p, p + cf.LookVector))
+				for _, dd in ipairs(car:GetDescendants()) do
+					if dd:IsA("BasePart") then
+						dd.Anchored = true
+					end
+				end
+				car.Parent = f
+			end
+		end
+		if b[1] == 5 then
+			home = { cf = cf, H = H }
+		end
+	end
+	-- 🏠 block ৫: our home — a welcome mat, a nameplate and a little garden by the door
+	if home then
+		local cf = home.cf
+		local door = box(f, V(6, 0.2, 4), cf * CFrame.new(0, LIFT + 0.12, -2), C(160, 60, 50), M.Fabric, nc)
+		door.Name = "WelcomeMat"
+		local hs = box(f, V(5, 2, 0.4), cf * CFrame.new(0, 6, -13.3), C(122, 82, 66), M.Wood)
+		label(hs, "🏠 ব্লক-৫ · আমাদের বাড়ি", 2.5, C(255, 236, 170), 12, 1.8)
+		for _, sx in ipairs({ -1, 1 }) do
+			vcyl(f, 2, 2.6, (cf * CFrame.new(sx * 5, 1, -12)).Position, C(176, 90, 58), M.Brick)
+			Lands.blob(f, V(3, 2.6, 3), cf * CFrame.new(sx * 5, 3, -12), C(70, 130, 60), M.Grass)
+			ball(f, 0.8, (cf * CFrame.new(sx * 5 + 0.6, 4, -12.4)).Position, C(250, 120, 40), M.Fabric, nc)
+		end
+		WB.kl = WB.kl or {}
+		WB.kl.home = cf * CFrame.new(0, 3, -16) * CFrame.Angles(0, math.pi, 0)
+	end
+	-- the courtyard: paving, parking lines, a lawn garden and the swimming pool
+	local CX1, CX2, CZ1, CZ2 = 392, 524, -302, -164
+	box(f, V(CX2 - CX1, 0.3, CZ2 - CZ1), CFrame.new(P((CX1 + CX2) / 2, LIFT + 0.05, (CZ1 + CZ2) / 2)), C(150, 148, 146), M.Concrete, nc)
+	for x = CX1 + 6, CX2 - 6, 8 do
+		box(f, V(0.3, 0.32, 9), CFrame.new(P(x, LIFT + 0.08, CZ2 - 6)), C(240, 240, 236), SMOOTH, nc)
+	end
+	box(f, V(66, 0.4, 26), CFrame.new(P(458, LIFT + 0.1, -205)), C(84, 140, 60), M.Grass, nc)
+	box(f, V(68, 1, 1), CFrame.new(P(458, 0.5, -218.5)), C(186, 60, 50), M.Brick)
+	box(f, V(68, 1, 1), CFrame.new(P(458, 0.5, -191.5)), C(186, 60, 50), M.Brick)
+	-- shrubs and small trees with fairy lights wound round them
+	local FAIRY = { C(255, 210, 80), C(140, 255, 120), C(255, 240, 200) }
+	for k = 0, 7 do
+		local p = P(430 + k * 8, 0, -207 + (k % 2) * 6)
+		Lands.blob(f, V(4, 3.4, 4), CFrame.new(p + V(0, 1.7, 0)), C(56, 110, 50), M.Grass, nc)
+		if k % 2 == 0 then
+			vcyl(f, 5, 0.5, p + V(0, 2.5, 0), C(96, 72, 56), M.Wood, nc)
+			Lands.blob(f, V(6, 5, 6), CFrame.new(p + V(0, 6.5, 0)), C(64, 120, 52), M.Grass, nc)
+			for j = 0, 9 do
+				local a = j * 1.1
+				ball(f, 0.35, p + V(math.cos(a) * 2.8, 4.6 + (j % 4) * 1, math.sin(a) * 2.8), FAIRY[(j + k) % #FAIRY + 1], M.Neon, { CanCollide = false, CastShadow = false })
+			end
+		end
+	end
+	-- the pool: real water to swim in, blue mosaic tiles, steel ladders and lights under the water
+	local PX1, PX2, PZ1, PZ2 = 436, 480, -262, -238
+	Terrain:FillBlock(CFrame.new(P((PX1 + PX2) / 2, -3.5, (PZ1 + PZ2) / 2)), V(PX2 - PX1, 7, PZ2 - PZ1), M.Air)
+	Terrain:FillBlock(CFrame.new(P((PX1 + PX2) / 2, -3.2, (PZ1 + PZ2) / 2)), V(PX2 - PX1, 5.6, PZ2 - PZ1), M.Water)
+	local tile, tile2 = C(40, 130, 210), C(30, 100, 190)
+	box(f, V(PX2 - PX1, 0.6, PZ2 - PZ1), CFrame.new(P((PX1 + PX2) / 2, -6.3, (PZ1 + PZ2) / 2)), tile2, SMOOTH)
+	for _, sz in ipairs({ PZ1, PZ2 }) do
+		box(f, V(PX2 - PX1 + 4, 7, 2), CFrame.new(P((PX1 + PX2) / 2, -3, sz + (sz == PZ1 and -1 or 1))), tile, SMOOTH)
+		box(f, V(PX2 - PX1 + 4, 1.2, 3), CFrame.new(P((PX1 + PX2) / 2, 0.6, sz + (sz == PZ1 and -1.5 or 1.5))), C(70, 150, 220), M.Glass)
+	end
+	for _, sx in ipairs({ PX1, PX2 }) do
+		box(f, V(2, 7, PZ2 - PZ1), CFrame.new(P(sx + (sx == PX1 and -1 or 1), -3, (PZ1 + PZ2) / 2)), tile, SMOOTH)
+		box(f, V(3, 1.2, PZ2 - PZ1), CFrame.new(P(sx + (sx == PX1 and -1.5 or 1.5), 0.6, (PZ1 + PZ2) / 2)), C(70, 150, 220), M.Glass)
+	end
+	local tint = box(f, V(PX2 - PX1, 0.2, PZ2 - PZ1), CFrame.new(P((PX1 + PX2) / 2, -0.35, (PZ1 + PZ2) / 2)), C(60, 180, 230), M.Glass, { CanCollide = false, CanQuery = false, Transparency = 0.45, CastShadow = false })
+	tint.Name = "PoolWater"
+	for _, lx in ipairs({ 446, 458, 470 }) do
+		local l = Instance.new("PointLight")
+		l.Range, l.Brightness, l.Color = 12, 1.2, C(150, 220, 255)
+		l.Parent = ball(f, 0.8, P(lx, -2.5, PZ1 + 0.1), C(200, 240, 255), M.Neon, nc)
+	end
+	for _, lx in ipairs({ 442, 445 }) do
+		local a, b = P(lx, 0.4, PZ2 + 1.6), P(lx, 3, PZ2 + 1)
+		Lands.klBeam(f, a, b, 0.3, C(200, 204, 210), M.Metal, nc)
+		Lands.klBeam(f, b, P(lx, 2.4, PZ2 - 0.6), 0.3, C(200, 204, 210), M.Metal, nc)
+		Lands.klBeam(f, P(lx, 2.4, PZ2 - 0.6), P(lx, -3, PZ2 - 0.6), 0.3, C(200, 204, 210), M.Metal, nc)
+	end
+	-- tall ashoka trees standing in a line beside the pool, and loungers
+	for x = 434, 482, 8 do
+		local p = P(x, 0, PZ1 - 6)
+		vcyl(f, 8, 0.4, p + V(0, 4, 0), C(90, 70, 50), M.Wood, nc)
+		Lands.blob(f, V(2.6, 11, 2.6), CFrame.new(p + V(0, 7, 0)), C(46, 96, 44), M.Grass, nc)
+	end
+	for k = 0, 3 do
+		local p = P(440 + k * 10, 0, PZ2 + 9)
+		box(f, V(2.4, 0.6, 6), CFrame.new(p + V(0, 1, 0)), C(250, 250, 248), SMOOTH)
+		box(f, V(2.4, 2, 0.4), CFrame.new(p + V(0, 2, 3)) * CFrame.Angles(math.rad(-25), 0, 0), C(250, 250, 248), SMOOTH)
+	end
+	-- a children's corner: swing and slide
+	local pg = P(410, 0, -180)
+	for _, sx in ipairs({ -3, 3 }) do
+		Lands.klBeam(f, pg + V(sx, 0, -2), pg + V(sx, 7, 0), 0.4, C(240, 70, 60))
+		Lands.klBeam(f, pg + V(sx, 0, 2), pg + V(sx, 7, 0), 0.4, C(240, 70, 60))
+	end
+	Lands.klBeam(f, pg + V(-3.4, 7, 0), pg + V(3.4, 7, 0), 0.4, C(240, 70, 60))
+	box(f, V(2.4, 0.3, 1), CFrame.new(pg + V(0, 2, 0)), C(250, 200, 40), SMOOTH)
+	local sl = pg + V(0, 0, -12)
+	box(f, V(3, 6, 3), CFrame.new(sl + V(0, 3, 0)), C(60, 140, 220), SMOOTH)
+	local sa, sb = sl + V(0, 6, 1.5), sl + V(0, 0.5, 10)
+	box(f, V(2.4, 0.3, (sb - sa).Magnitude), CFrame.lookAt((sa + sb) / 2, sb), C(250, 200, 40), SMOOTH)
+	-- neighbours: kids by the pool, people chatting, someone walking the dog round the courtyard
+	for k = 0, 3 do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(P(441 + k * 10, 1.8, PZ2 + 1.6), P(441 + k * 10, 1.8, PZ1)) })
+	end
+	for k = 0, 2 do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(P(408 + k * 2.4, 0.6, -196 + k * 1.2), P(410, 0.6, -190)) })
+	end
+	for k = 0, 3 do
+		addPerson({ zone = z.id, path = { P(CX1 + 4, 0.6, CZ1 + 4 + k * 3), P(CX2 - 4, 0.6, CZ1 + 4 + k * 3), P(CX2 - 4, 0.6, CZ2 - 14), P(CX1 + 4, 0.6, CZ2 - 14) }, minY = o.Y - 20 })
+	end
+	-- flowering trees round the edge of the courtyard
+	for k = 0, 5 do
+		Lands.klBloomTree(f, P(CX1 + 6 + k * 24, 0, -184), k % 3 + 1, 12)
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.society = CFrame.lookAt(P(458, 3, -136), P(458, 3, -200))
+end
+
+-- 🌺 a more picturesque Kolkata: flowering trees on the avenues, a village pond with palms and ducks, garden lamps
+function Lands.klGreenery(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	local k = 0
+	-- the tram avenue along the Maidan
+	for x = -470, 320, 34 do
+		k += 1
+		if math.abs(x) > 20 and math.abs(math.abs(x) - 60) > 8 then
+			Lands.klBloomTree(f, P(x, 0, -390), k % 3 + 1, 13 + (k % 2) * 2)
+		end
+	end
+	-- the avenue to Victoria Memorial
+	for zz = -420, -580, -40 do
+		for _, sx in ipairs({ -88, 88 }) do
+			k += 1
+			Lands.klBloomTree(f, P(sx, 0, zz), k % 2 + 1, 14)
+		end
+	end
+	-- the south road and the east road
+	for x = -440, 320, 60 do
+		k += 1
+		if math.abs(x - 40) > 12 and math.abs(x - 300) > 12 then
+			Lands.klBloomTree(f, P(x, 0, -1005), k % 3 + 1, 12)
+		end
+	end
+	for x = 390, 730, 50 do
+		k += 1
+		Lands.klBloomTree(f, P(x + 10, 0, -95), k % 3 + 1, 12)
+	end
+	-- a village pond (পুকুর) on the Maidan: steps down to the water, coconut palms, ducks
+	local pc = P(250, 0, -790)
+	Terrain:FillBlock(CFrame.new(pc + V(0, -3, 0)), V(56, 6, 40), M.Air)
+	Terrain:FillBlock(CFrame.new(pc + V(0, -3.2, 0)), V(56, 5.6, 40), M.Water)
+	Terrain:FillBlock(CFrame.new(pc + V(0, -7, 0)), V(56, 2, 40), M.Mud)
+	for kk = 0, 3 do
+		box(f, V(12, 1, 2.4), CFrame.new(pc + V(0, -0.5 - kk * 0.8, 21 - kk * 2.2)), C(176, 110, 90), M.Brick)
+	end
+	for _, q in ipairs({ { -30, -16 }, { -32, 8 }, { 30, -10 }, { 31, 14 }, { -12, -24 }, { 16, -23 } }) do
+		palm(f, pc + V(q[1], 0, q[2]))
+	end
+	local df = folder("Ducks", f)
+	for i = 1, 4 do
+		pcall(Lands.koDuck, df, pc + V((i % 2) * 6 - 3, 0.1, (i - 2) * 4), 6 + i * 2.5, i)
+	end
+	for kk = 0, 2 do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(pc + V(-4 + kk * 4, 0.6, 24), pc) })
+	end
+	-- garden lamps along the Victoria approach (warm, not too bright)
+	for zz = -400, -580, -30 do
+		for _, sx in ipairs({ -8, 8 }) do
+			vcyl(f, 6, 0.4, P(sx, 3, zz), C(40, 40, 44), M.Metal)
+			local b = ball(f, 1.2, P(sx, 6.4, zz), C(255, 236, 190), M.Neon, nc)
+			if zz % 60 == 0 then
+				local l = Instance.new("PointLight")
+				l.Range, l.Brightness, l.Color = 14, 0.6, C(255, 220, 170)
+				l.Parent = b
+			end
+		end
+	end
+	WB.kl = WB.kl or {}
+	WB.kl.pond = CFrame.lookAt(pc + V(0, 3, 28), pc)
+end
+
+function Lands.buildKolkata(z)
+	baseZone(z, M.Grass)
+	local o, f = z.origin, z.folder
+	cityGrid(z, {
+		style = "kolkata",
+		reserved = {
+			R(-500, -950, 500, -344, M.Grass), -- the Maidan, Victoria Memorial and the tram line
+			R(122, -318, 318, -122), -- College Street and the food lane
+			R(12, -318, 98, -232), -- the Indian Museum
+			R(-98, -318, -12, -232), -- New Market
+			R(-318, -318, -122, -232), -- Park Street
+			R(-208, -208, -122, -122), -- Jorasanko
+			R(-516, -130, -342, -90), -- the bridge approach
+			R(-516, -190, -354, -131), -- the flower market
+			R(-516, -1300, -490, 124), -- the Strand
+			R(342, -122, 560, -98), -- the road east to Science City
+			R(356, -340, 560, -126), -- the housing society
+		},
+		pave = { -516, -560, 560, 124 },
+		water = { { -760, -1450, -520, 1450, { "x1", "x2" } } },
+		noSkyline = { R(-600, -1500, -490, 200) },
+		trafficLines = 8,
+		walkers = 16,
+	})
+	for _, b in ipairs({
+		{ "klRiver", "Hooghly" }, { "klHowrahBridge", "HowrahBridge" }, { "klFlowerMarket", "FlowerMarket" }, { "klHowrahStation", "HowrahStation" },
+		{ "klVictoria", "VictoriaMemorial" }, { "klMaidan", "Maidan" }, { "klTram", "Tram" }, { "klMuseum", "IndianMuseum" },
+		{ "klNewMarket", "NewMarket" }, { "klParkStreet", "ParkStreet" }, { "klJorasanko", "Jorasanko" }, { "klCollege", "CollegeStreet" },
+		{ "klFoodLane", "FoodLane" }, { "klDakshineswar", "Dakshineswar" }, { "klBirla", "BirlaMandir" }, { "klKalighat", "Kalighat" },
+		{ "klScience", "ScienceCity" }, { "klEcoPark", "EcoPark" }, { "klRoads", "Roads" }, { "klSociety", "Society" }, { "klGreenery", "Greenery" }, { "klFerries" },
+	}) do
+		local okB, errB
+		if b[2] then
+			okB, errB = pcall(Lands[b[1]], z, folder(b[2], f))
+		else
+			okB, errB = pcall(Lands[b[1]], z)
+		end
+		if not okB then
+			warn("[WorldBuilder] " .. b[1] .. " failed: " .. tostring(errB))
+		end
+		task.wait()
+	end
+	local sky = folder("Kites", f)
+	for k = 0, 3 do
+		Lands.dlKite(sky, o + V(-200 + k * 150, 70 + k * 6, -150 + (k % 2) * 100), 28 + k * 5, k + 11)
+	end
+end
+
 ---------------- 🕌 THE TAJ MAHAL (Agra) ----------------
 -- white marble mausoleum you can walk inside: pointed-arch iwans, an onion dome, four minarets,
 -- the red sandstone great gate, mosque and guest house, and the long garden pools lined with cypress trees
@@ -35507,7 +37633,7 @@ function WB.build(catalog)
 		home = buildHome, spain = buildSpain, usa = buildUSA, japan = Lands.buildTokyo,
 		france = buildFrance, dubai = buildDubai, brazil = buildBrazil, space = buildMoon,
 		london = buildLondon, egypt = buildEgypt, india = buildIndia, delhi = Lands.buildDelhi,
-		saudi = buildSaudi, china = Lands.buildChina, australia = Lands.buildAustralia, singapore = Lands.buildSingapore, thailand = Lands.buildThailand, kenya = Lands.buildKenya, mexico = Lands.buildMexico, italy = Lands.buildItaly, korea = Lands.buildKorea,
+		saudi = buildSaudi, china = Lands.buildChina, australia = Lands.buildAustralia, singapore = Lands.buildSingapore, thailand = Lands.buildThailand, kenya = Lands.buildKenya, mexico = Lands.buildMexico, italy = Lands.buildItaly, korea = Lands.buildKorea, kolkata = Lands.buildKolkata,
 	}
 	for zi, z in ipairs(WB.ZONE_LIST) do
 		local ok, err = pcall(builders[z.id], z, catalog)
@@ -35684,6 +37810,29 @@ function WB.build(catalog)
 			{ "🗼 Qutub Minar", V(620, 0, -590), "An 800-year-old tower and the Iron Pillar that never rusts" },
 			{ "🕌 Humayun's Tomb", V(560, 0, -200), "The garden tomb that inspired the Taj Mahal" },
 			{ "🛕 Akshardham", V(1045, 0, -200), "Over the Yamuna: domes and 148 stone elephants" },
+		},
+		kolkata = {
+			{ "🌉 হাওড়া ব্রিজ", V(-372, 0, -96), "গঙ্গার উপর বিশাল লোহার সেতু — হেঁটে পার হও!" },
+			{ "🚉 হাওড়া স্টেশন", V(-856, 0, -110), "লাল ইটের বিরাট রেলস্টেশন" },
+			{ "🌼 মল্লিকঘাট ফুলবাজার", V(-420, 0, -158), "গাঁদা ফুলের পাহাড়!" },
+			{ "🏛️ ভিক্টোরিয়া মেমোরিয়াল", V(0, 0, -392), "সাদা মার্বেলের প্রাসাদ, মাথায় কালো পরী" },
+			{ "🏛️ প্রিন্সেপ ঘাট", V(-470, 0, -420), "নদীর ধারে সাদা থামের ঘাট — সূর্যাস্ত দেখো" },
+			{ "🏛️ ভারতীয় জাদুঘর", V(55, 0, -324), "কঙ্কাল, মমি আর উল্কাপিণ্ড" },
+			{ "🛍️ নিউ মার্কেট", V(-55, 0, -324), "লাল ইটের বাজার আর ঘড়িঘর" },
+			{ "🎄 পার্ক স্ট্রিট", V(-200, 0, -275), "রেস্তোরাঁ, কেক আর বড়দিনের আলো" },
+			{ "🏠 জোড়াসাঁকো ঠাকুরবাড়ি", V(-165, 0, -146), "কবিগুরুর জন্মভিটে" },
+			{ "📚 কলেজ স্ট্রিট (বইপাড়া)", V(275, 0, -128), "পুরনো বই, কফি আড্ডা আর বাংলা পাঠশালা" },
+			{ "😋 খাবারের গলি", V(165, 0, -128), "ফুচকা, ঝালমুড়ি, রোল আর মিষ্টি" },
+			{ "🚋 ট্রাম স্টপ", V(275, 0, -338), "কলকাতার ট্রামে চড়ো" },
+			{ "⛴️ বাবুঘাট (ফেরি)", V(-490, 0, -40), "গঙ্গায় ফেরি করে দক্ষিণেশ্বর" },
+			{ "🛕 দক্ষিণেশ্বর মন্দির", V(-470, 1, -1150), "নদীর ধারে নবরত্ন মন্দির" },
+			{ "🛕 বিড়লা মন্দির", V(40, 0, -1028), "সাদা মার্বেলের মন্দির" },
+			{ "🛕 কালীঘাট মন্দির", V(300, 0, -1036), "বাংলার পুরনো মন্দির" },
+			{ "🏏 ময়দান", V(-262, 0, -490), "বিশাল সবুজ মাঠ — ক্রিকেট খেলা চলছে" },
+			{ "🔭 সায়েন্স সিটি", V(720, 0, -72), "বিশাল গম্বুজ, গ্রহ-নক্ষত্র আর ডাইনোসর" },
+			{ "🌳 ইকো পার্ক", V(760, 0, -318), "লেক, নৌকা আর পৃথিবীর ৭ আশ্চর্য" },
+			{ "🏡 সবুজ ছায়া আবাসন", V(458, 0, -136), "আমাদের আবাসন — সুইমিং পুল আর বাগান" },
+			{ "🦆 পুকুরপাড়", V(250, 0, -762), "নারকেল গাছ আর হাঁস" },
 		},
 		usa = { { "🗽 Harbour & Statue view", V(0, 0, -313), "Look out over the water to the statue" }, { "🏖️ Atlantic beach & lighthouse", V(626, 2, 120), "Boardwalk, sandy beach and the open Atlantic Ocean" },
 			{ "🌃 Times Square", V(-55, 0, 92), "Giant glowing screens, the red steps and Broadway shows" },
@@ -35976,6 +38125,16 @@ function WB.build(catalog)
 		}) do
 			if WB.dl[e[1]] then
 				table.insert(WB.zones.delhi.taxi, { name = e[2], cf = WB.dl[e[1]], desc = e[3] })
+			end
+		end
+	end
+	if WB.kl and WB.zones.kolkata and WB.zones.kolkata.taxi then
+		for _, e in ipairs({
+			{ "deck", "🌉 হাওড়া ব্রিজের মাঝখানে", "নদীর ঠিক উপরে" },
+			{ "home", "🏠 ব্লক-৫ · আমাদের বাড়ি", "সবুজ ছায়া আবাসন" },
+		}) do
+			if WB.kl[e[1]] then
+				table.insert(WB.zones.kolkata.taxi, { name = e[2], cf = WB.kl[e[1]], desc = e[3] })
 			end
 		end
 	end

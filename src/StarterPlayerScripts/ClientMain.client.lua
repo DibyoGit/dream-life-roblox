@@ -1959,6 +1959,8 @@ local SKY = {
 	-- Sydney: a bright, clear harbour afternoon — crisp shadows, blue water, white sails that don't glare
 	australia = { clock = 15, density = 0.2, haze = 0.5, color = RGB(196, 214, 236), decay = RGB(110, 140, 180), tint = RGB(255, 250, 244), sat = 0.2, cover = 0.25, ambient = RGB(118, 116, 114), bright = 2.5 },
 	-- Singapore: warm tropical evening — golden sky, the city lights and the Supertrees just coming on
+	-- Kolkata: a warm, humid afternoon by the river — soft haze, golden light, never glaring
+	kolkata = { clock = 16.6, density = 0.3, haze = 1.3, color = RGB(232, 216, 196), decay = RGB(180, 140, 110), tint = RGB(255, 242, 226), sat = 0.16, cover = 0.35, ambient = RGB(120, 114, 108), bright = 2.6 },
 	korea = { clock = 15.8, density = 0.2, haze = 0.6, color = RGB(222, 216, 206), decay = RGB(160, 140, 120), tint = RGB(250, 246, 240), sat = 0.15, cover = 0.3, ambient = RGB(115, 112, 110), bright = 2.5 },
 	italy = { clock = 17.0, density = 0.22, haze = 0.9, color = RGB(238, 210, 172), decay = RGB(186, 130, 92), tint = RGB(255, 240, 222), sat = 0.2, cover = 0.25, ambient = RGB(120, 110, 100), bright = 2.6 },
 	mexico = { clock = 15.6, density = 0.24, haze = 1.1, color = RGB(225, 210, 190), decay = RGB(150, 120, 100), tint = RGB(255, 245, 232), sat = 0.2, cover = 0.35, ambient = RGB(118, 112, 108), bright = 2.7 },
@@ -1988,6 +1990,7 @@ local WATER = {
 	thailand = { RGB(118, 104, 66), 0.06, 0.1, 5, 0.3 },
 	kenya = { RGB(96, 92, 62), 0.08, 0.12, 4, 0.25 }, -- the muddy hippo pool
 	mexico = { RGB(70, 98, 66), 0.1, 0.1, 3, 0.2 }, -- the green canals of Xochimilco and the Chapultepec lake -- the Chao Phraya and the canals: muddy green-brown -- Marina Bay: green-blue, calm
+	kolkata = { RGB(108, 104, 80), 0.12, 0.1, 5, 0.28 }, -- the Hooghly: wide, slow and silty brown-green
 	korea = { RGB(52, 98, 108), 0.3, 0.12, 6, 0.3 }, -- the Han River: green-blue grey
 	japan = { RGB(48, 92, 104), 0.35, 0.12, 6, 0.3 }, -- the Sumida River and the palace moat
 	-- murky Amazon: dark tea-brown, gentle ripples, a little reflective
@@ -2662,12 +2665,22 @@ local function closeQuiz()
 	end
 	GuiService.SelectedObject = nil
 end
+local BN_DIGITS = { "০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯" }
+local function bnNum(n)
+	return (string.gsub(tostring(n), "%d", function(dg)
+		return BN_DIGITS[tonumber(dg) + 1]
+	end))
+end
 local function showQuestion(q)
 	local frame = quizUI
 	if not frame then
 		return
 	end
-	frame.Q.Text = "Question " .. q.n .. " of " .. q.total .. "\n" .. q.q
+	if frame:GetAttribute("Bn") then
+		frame.Q.Text = "প্রশ্ন " .. bnNum(q.n) .. " / " .. bnNum(q.total) .. "\n" .. q.q
+	else
+		frame.Q.Text = "Question " .. q.n .. " of " .. q.total .. "\n" .. q.q
+	end
 	for _, b in ipairs(frame.Opts:GetChildren()) do
 		if b:IsA("TextButton") then
 			b:Destroy()
@@ -2704,6 +2717,7 @@ local function schoolQuiz(data)
 		closeQuiz()
 	end)
 	quizUI = frame
+	frame:SetAttribute("Bn", data.bn == true)
 	showQuestion({ n = data.n, total = data.total, q = data.q, options = data.options })
 end
 -- choose your grade and subject before class starts
@@ -2772,7 +2786,12 @@ local function schoolResult(r)
 			end
 		end
 	end
-	frame.Q.Text = r.ok and "✅ Correct! Well done!" or "❌ Not quite — the green one is right."
+	local bn = frame:GetAttribute("Bn")
+	if bn then
+		frame.Q.Text = r.ok and "✅ ঠিক! দারুণ!" or "❌ হলো না — সবুজটা ঠিক।"
+	else
+		frame.Q.Text = r.ok and "✅ Correct! Well done!" or "❌ Not quite — the green one is right."
+	end
 	task.delay(1.5, function()
 		if quizUI ~= frame then
 			return
@@ -2785,7 +2804,11 @@ local function schoolResult(r)
 					b:Destroy()
 				end
 			end
-			frame.Q.Text = (r.done.star and "⭐ STAR STUDENT! ⭐\n" or "Class finished!\n") .. r.done.score .. " / " .. (r.done.total or 3) .. " correct  •  +$" .. r.done.cash .. (r.done.newStar and "\n🌟 New gold star!" or "")
+			if bn then
+				frame.Q.Text = (r.done.star and "⭐ দারুণ! সব ঠিক! ⭐\n" or "পড়া শেষ!\n") .. bnNum(r.done.score) .. " / " .. bnNum(r.done.total or 5) .. " ঠিক  •  +$" .. bnNum(r.done.cash) .. (r.done.newStar and "\n🌟 নতুন সোনার তারা!" or "")
+			else
+				frame.Q.Text = (r.done.star and "⭐ STAR STUDENT! ⭐\n" or "Class finished!\n") .. r.done.score .. " / " .. (r.done.total or 3) .. " correct  •  +$" .. r.done.cash .. (r.done.newStar and "\n🌟 New gold star!" or "")
+			end
 			task.delay(3.5, function()
 				if quizUI == frame then
 					closeQuiz()

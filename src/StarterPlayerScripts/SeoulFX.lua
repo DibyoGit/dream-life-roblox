@@ -47,7 +47,7 @@ function SFX.init(g)
 	local swimmers, swimAt = {}, -10
 	RunService.Heartbeat:Connect(function()
 		local zn = player:GetAttribute("Zone")
-		if zn ~= "korea" and zn ~= "japan" and zn ~= "australia" and zn ~= "delhi" then
+		if zn ~= "korea" and zn ~= "japan" and zn ~= "australia" and zn ~= "delhi" and zn ~= "kolkata" then
 			return
 		end
 		local t = os.clock()

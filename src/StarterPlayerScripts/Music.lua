@@ -5,7 +5,7 @@
 -- Quick way for testing in Studio:
 --   1. Make a Folder called  ZoneMusic  inside SoundService (or ReplicatedStorage).
 --   2. Toolbox → Audio → pick a track → it is inserted as a Sound. Drag the Sound into ZoneMusic.
---   3. Rename the Sound to the city id:  home, spain, delhi, usa, japan, france, dubai, brazil, london, egypt, india, saudi, china, australia, space, stadium, amazon,
+--   3. Rename the Sound to the city id:  home, spain, delhi, kolkata, usa, japan, france, dubai, brazil, london, egypt, india, saudi, china, australia, space, stadium, amazon,
 --      arena (inside the wrestling arena), entrance_dark (The Phantom's entrance), entrance_hero (Blaze Thunder's entrance)
 --      More songs for one city: spain1, spain2, spain_party ... they play as a shuffled playlist.
 --   A city without music is simply quiet. Players can mute with the 🔊 button (or the N key / L3 on a controller).

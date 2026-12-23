@@ -386,7 +386,7 @@ local function defaults()
 		followers = 0, autographs = {}, collectorBonus = false, footballWins = 0, haircutsDone = 0,
 		pets = {}, pet = "", outfits = { "default" }, outfit = "default", accs = {}, accOn = {},
 		pilotFlights = 0, trainings = 0, penaltyWins = 0,
-		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, romeCoins = {}, treviWish = false, clawWins = 0, seoulPhoto = false, hoopsBest = 0, omikuji = 0, emaWish = false, syPhoto = false, syEcho = false, syFeed = false, dlPhoto = false, dlFood = {}, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
+		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, romeCoins = {}, treviWish = false, clawWins = 0, seoulPhoto = false, hoopsBest = 0, omikuji = 0, emaWish = false, syPhoto = false, syEcho = false, syFeed = false, dlPhoto = false, dlFood = {}, klFood = {}, klTalk = {}, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
 		homeCity = "home", -- the city you start in when you join (pick it in 📱 Travel)
 		stamps = {}, badges = {}, daily = {}, -- 🛂 World Passport stamps / city badges, today's challenges
 	}
@@ -947,7 +947,7 @@ finishArrival = function(plr, walked)
 		if not (walked and root and (root.Position - zone.spawn.Position).Magnitude < 25) then
 			teleport(plr, zone.spawn)
 		end
-		notify(plr, zone.emoji .. " Welcome to " .. zone.name .. "!", "good")
+		notify(plr, zone.welcome or (zone.emoji .. " Welcome to " .. zone.name .. "!"), "good")
 	end
 	s.traveling = false
 	addXP(plr, 20, "Travel")
@@ -985,7 +985,7 @@ local function doTravel(plr, zoneId, mode, show)
 		teleport(plr, zone.spawn)
 		setZone(plr, zoneId)
 		s.traveling = false
-		notify(plr, zone.emoji .. " Welcome to " .. zone.name .. "!", "good")
+		notify(plr, zone.welcome or (zone.emoji .. " Welcome to " .. zone.name .. "!"), "good")
 		addXP(plr, 20, "Travel")
 	end)
 end
@@ -2944,6 +2944,25 @@ actions.schoolAnswer = function(plr, choice)
 	else
 		s.quiz = nil
 		s.lastClass = os.clock()
+		if qz.bn then
+			-- 🇧🇩 the Bengali lesson at College Street's পাঠশালা
+			local star = qz.score == qz.total
+			local cash = qz.score * 8 + (star and 30 or 0)
+			d.cash += cash
+			addXP(plr, 6 + qz.score * 3, "বাংলা শেখা ✏️")
+			d.quizStars = d.quizStars or {}
+			local newStar = star and not d.quizStars.bn
+			if star then
+				d.quizStars.bn = true
+				if newStar then
+					createPost(plr, "বাংলা পাঠশালায় সব উত্তর ঠিক! ⭐ আমি বাংলা শিখছি ✏️ #কলকাতা")
+				end
+			end
+			payload.done = { score = qz.score, total = qz.total, cash = cash, star = star, newStar = newStar }
+			sendState(plr)
+			ClientRE:FireClient(plr, "schoolResult", payload)
+			return
+		end
 		-- harder grades pay more; all right = a gold star for that grade and subject
 		local g = qz.grade or 1
 		local star = qz.score == qz.total
@@ -3648,7 +3667,7 @@ promptHandlers.bjRide = function(plr, arg)
 	local ride = { id = arg }
 	s.bjRide = ride
 	s.lift = true
-	ClientRE:FireClient(plr, "bjRide", { id = arg, kind = R.kind, pts = R.pts, arrive = R.arrive, tips = R.tips, face = R.face })
+	ClientRE:FireClient(plr, "bjRide", { id = arg, kind = R.kind, pts = R.pts, arrive = R.arrive, tips = R.tips, face = R.face, bn = R.bn })
 	task.delay(240, function()
 		if s.bjRide == ride then
 			s.bjRide = nil
@@ -4037,6 +4056,147 @@ promptHandlers.dlFood = function(plr, arg)
 			createPost(plr, "Tasted ALL SIX street foods of Chandni Chowk 😋 jalebi, chole bhature, paratha, chaat, kulfi and lassi! #OldDelhi")
 		end
 	end
+end
+
+-- 🚋 Kolkata: everything here speaks Bengali (বাংলা) — street food, people to chat with, and the Bengali lesson
+local function bnNum(n)
+	local D = { "০", "১", "২", "৩", "৪", "৫", "৬", "৭", "৮", "৯" }
+	return (string.gsub(tostring(n), "%d", function(dg)
+		return D[tonumber(dg) + 1]
+	end))
+end
+local KL_FOOD = {
+	fuchka = { "ফুচকা", 4, "🥟 টক-ঝাল জল ভরা ফুচকা — মুখে দিলেই ফটাস! দারুণ!" },
+	jhalmuri = { "ঝালমুড়ি", 3, "🥜 মুড়ি, চানাচুর, পেঁয়াজ আর সরষের তেল — ঝালমুড়ি জমে গেল!" },
+	roll = { "কাঠি রোল", 6, "🌯 গরম পরোটায় মোড়া কাঠি রোল — এটা কলকাতারই আবিষ্কার!" },
+	rosogolla = { "রসগোল্লা", 4, "⚪ নরম, রসে টইটম্বুর রসগোল্লা — একটায় কি মন ভরে?" },
+	doi = { "মিষ্টি দই", 4, "🏺 মাটির ভাঁড়ে ঠান্ডা মিষ্টি দই — আহা!" },
+	sandesh = { "সন্দেশ", 4, "🟡 ছানার সন্দেশ — মুখে দিলেই গলে যায়!" },
+	coffee = { "কফি", 3, "☕ এক কাপ গরম কফি — এবার জমিয়ে আড্ডা!" },
+	cake = { "কেক", 5, "🍰 বড়দিনের প্লাম কেক — কিশমিশ আর বাদামে ভরা! শুভ বড়দিন 🎄" },
+}
+local KL_FOOD_N = 8
+promptHandlers.klFood = function(plr, arg)
+	local s, d = Session[plr], Data[plr]
+	local it = type(arg) == "string" and KL_FOOD[arg]
+	if not (s and d and it) or s.zone ~= "kolkata" then
+		return
+	end
+	if s.klFoodT and os.clock() - s.klFoodT < 3 then
+		return
+	end
+	if not trySpend(plr, it[2]) then
+		return
+	end
+	s.klFoodT = os.clock()
+	if type(d.klFood) ~= "table" then
+		d.klFood = {}
+	end
+	local new = not d.klFood[arg]
+	d.klFood[arg] = true
+	local n = 0
+	for k in pairs(KL_FOOD) do
+		if d.klFood[k] then
+			n += 1
+		end
+	end
+	notify(plr, it[3] .. (new and ("  (" .. bnNum(n) .. "/" .. bnNum(KL_FOOD_N) .. " চাখা হলো)") or ""), "good")
+	if new then
+		addXP(plr, 5, it[1] .. " চাখলে")
+		if n == KL_FOOD_N then
+			addXP(plr, 50, "কলকাতার খাবার")
+			addCash(plr, 40)
+			notify(plr, "🏆 সব খাবার চাখা শেষ! তুমি কলকাতার আসল খাদ্যরসিক! +$৪০", "good")
+			createPost(plr, "কলকাতার সব খাবার চাখলাম 😋 ফুচকা, ঝালমুড়ি, রোল, রসগোল্লা, মিষ্টি দই, সন্দেশ, কফি আর কেক! #কলকাতা")
+		end
+	end
+end
+
+-- 💬 the people of Kolkata: each says something different every time
+local KL_TALK = {
+	chai = { "চা-ওয়ালা", "☕ গরম গরম চা! মাটির ভাঁড়ে খাও — ভাঁড়টা আবার মাটিতেই মিশে যায় 🏺", "☕ এক ভাঁড় চা? চিনি কম না বেশি? 😄", "🌧️ বৃষ্টির দিনে চা আর তেলেভাজা — দারুণ জমে!" },
+	books = { "বইওয়ালা দাদা", "📚 সব বই পাবে এখানে! গল্প, ছড়া, অভিধান…", "📖 ছোটদের ছড়ার বই আছে — 'আয় রে আয় টিয়ে…' পড়বে?", "🤓 এই রাস্তাটা পৃথিবীর সবচেয়ে বড় পুরনো বইয়ের বাজারগুলোর একটা!" },
+	majhi = { "মাঝি ভাই", "🚣 গঙ্গা খুব লম্বা নদী — হিমালয় থেকে সাগর পর্যন্ত!", "⛴️ ফেরিতে চড়ো — হাওড়া ব্রিজের নিচ দিয়ে দক্ষিণেশ্বর যাওয়া যায়!", "🐟 এই নদীতে ইলিশ মাছ পাওয়া যায় — বাঙালির প্রিয় মাছ!" },
+	flowers = { "ফুলওয়ালি মাসি", "🌼 গাঁদা ফুলের মালা! কমলা আর হলুদ — কী সুন্দর না?", "🌺 জবা ফুল লাল টুকটুকে!", "🌅 ভোরবেলা এই বাজারে ফুলের পাহাড় জমে যায়!" },
+	tubai = { "টুবাই", "🏏 আমি টুবাই! আমাদের সঙ্গে ক্রিকেট খেলবে? ছক্কা মারো!", "⚽ কলকাতার লোকেরা ফুটবলও খুব ভালোবাসে!", "🪁 শীতকালে আমরা ছাদে ঘুড়ি ওড়াই!" },
+	conductor = { "কন্ডাক্টর কাকু", "🎫 টিকিট! টিকিট! ট্রাম ছাড়ছে!", "🚋 টুং টুং! কলকাতার ট্রাম এশিয়ার সবচেয়ে পুরনো চালু ইলেকট্রিক ট্রাম!", "🔔 সাবধানে ওঠো, হাতল ধরে দাঁড়াও!" },
+	guard = { "রক্ষী কাকু", "💂 নমস্কার! ভিক্টোরিয়া মেমোরিয়াল সাদা মার্বেলে তৈরি, খোলে ১৯২১ সালে।", "👼 গম্বুজের মাথায় কালো পরীটা দেখেছ? হাওয়ায় ঘোরে!", "🌳 বাগানে ঘুরে দেখো — পুকুরের জলে ছায়া পড়ে কী সুন্দর!" },
+	porter = { "কুলি দাদা", "🧳 মাল বইব? হাওড়া ভারতের সবচেয়ে ব্যস্ত স্টেশনগুলোর একটা!", "🚂 এখান থেকে সারা দেশে ট্রেন যায়!", "🌉 ওই দেখো হাওড়া ব্রিজ — প্রতিদিন লাখ লাখ মানুষ পার হয়!" },
+	waiter = { "বেয়ারা দাদা", "☕ কফি আড্ডায় স্বাগতম! এখানে বসে সবাই গল্প করে — একে বলে 'আড্ডা'!", "🍪 কফির সাথে বিস্কুট চলবে?", "🪑 এই টেবিলগুলোয় কত কবি আর লেখক বসে গল্প করেছেন!" },
+	teacher = { "দিদিমণি", "✏️ এসো, বাংলা শিখি! টেবিলে 'শেখো' টিপে পরীক্ষা দাও!", "🔤 'অ' দিয়ে অজগর, 'আ' দিয়ে আম!", "🔢 এক, দুই, তিন — ১, ২, ৩! বাংলায় সংখ্যাগুলো অন্যরকম দেখতে!" },
+	museum = { "গাইড দাদা", "🏛️ এটা ভারতের সবচেয়ে পুরনো জাদুঘর — শুরু হয় ১৮১৪ সালে!", "🦴 প্রাচীন হাতির কঙ্কালটা দেখেছ? কত বড়!", "⚱️ মিশরের মমিও আছে এখানে — হাজার হাজার বছরের পুরনো!" },
+	shop = { "দোকানদার কাকু", "🛍️ নিউ মার্কেটে সব পাওয়া যায় — জামা, জুতো, খেলনা, মশলা!", "💸 দরদাম করতে জানো? এখানে সবাই দরদাম করে! 😄", "🕰️ ঘড়িঘরটা দেখেছ? এই বাজার একশো বছরেরও বেশি পুরনো!" },
+	carol = { "গানের দল", "🎄 শুভ বড়দিন! পার্ক স্ট্রিটে বড়দিনে আলোর মেলা বসে!", "🎶 জিঙ্গল বেল, জিঙ্গল বেল… আমাদের সঙ্গে গাইবে?", "⭐ রাতের বেলা সব আলো জ্বলে ওঠে — দারুণ দেখায়!" },
+	poet = { "গাইড দিদি", "✍️ এই বাড়িতেই কবিগুরুর জন্ম — তিনি অনেক গান আর কবিতা লিখেছেন!", "🎶 ভারত আর বাংলাদেশ — দুই দেশের জাতীয় সংগীতই তাঁর লেখা!", "🏅 ১৯১৩ সালে তিনি নোবেল পুরস্কার পান — এশিয়ায় প্রথম!" },
+	temple = { "মন্দিরের দারোয়ান", "🙏 নমস্কার! মন্দিরে ঢোকার আগে জুতো খুলে রাখতে হয়।", "🛕 এই মন্দির তৈরি হয় ১৮৫৫ সালে — চূড়া গুনে দেখো, নয়টা!", "🌊 নদীর ধারে বারোটা ছোট মন্দির সারি দিয়ে দাঁড়িয়ে!" },
+	science = { "বিজ্ঞানী দিদি", "🪐 সবচেয়ে বড় গ্রহ বৃহস্পতি — তার ভেতরে ১৩০০টা পৃথিবী এঁটে যাবে!", "☀️ সূর্য একটা তারা! রাতের তারাগুলোও আসলে দূরের সূর্য।", "🦖 ডাইনোসররা পৃথিবীতে ছিল প্রায় ১৬ কোটি বছর ধরে!" },
+	society = { "দারোয়ান কাকু", "🏡 সবুজ ছায়া আবাসনে স্বাগতম! ব্লক-৫ ওই দিকে, পুলের পাশে।", "🏊 বিকেলে সবাই সুইমিং পুলে সাঁতার কাটে — তুমিও নামো!", "🎆 পুজোর সময় সব বাড়িতে আলো জ্বলে — কী সুন্দর লাগে!" },
+	gardener = { "মালি কাকু", "🌳 ইকো পার্কে নৌকা চড়ো, সাইকেল চালাও!", "🌍 ওদিকে পৃথিবীর সাত আশ্চর্য — ছোট্ট করে বানানো!", "🌸 গাছে জল দিতে ভুলো না — গাছ আমাদের বন্ধু!" },
+}
+promptHandlers.klTalk = function(plr, arg)
+	local s, d = Session[plr], Data[plr]
+	local t = type(arg) == "string" and KL_TALK[arg]
+	if not (s and d and t) or s.zone ~= "kolkata" then
+		return
+	end
+	if s.klTalkT and os.clock() - s.klTalkT < 1.5 then
+		return
+	end
+	s.klTalkT = os.clock()
+	s.klTalkI = s.klTalkI or {}
+	local i = (s.klTalkI[arg] or math.random(0, #t - 2)) % (#t - 1) + 1
+	s.klTalkI[arg] = i
+	notify(plr, "💬 " .. t[1] .. ": " .. t[i + 1], "good")
+	if type(d.klTalk) ~= "table" then
+		d.klTalk = {}
+	end
+	if not d.klTalk[arg] then
+		d.klTalk[arg] = true
+		addXP(plr, 5, "নতুন বন্ধু: " .. t[1])
+	end
+end
+
+-- ✏️ the Bengali lesson (বাংলা পাঠশালা): 5 picture questions, all in Bengali
+local KL_QUIZ = {
+	{ "কোনটা আম?", "🥭", "🍌", "🍎", "🍇" }, { "কোনটা কলা?", "🍌", "🥭", "🍉", "🍓" },
+	{ "কোনটা বাঘ?", "🐯", "🦁", "🐱", "🐶" }, { "কোনটা হাতি?", "🐘", "🐄", "🐎", "🐒" },
+	{ "কোনটা মাছ?", "🐟", "🐦", "🐍", "🐸" }, { "কোনটা পাখি?", "🐦", "🐟", "🐢", "🐛" },
+	{ "লাল রং কোনটা?", "🟥", "🟦", "🟩", "🟨" }, { "নীল রং কোনটা?", "🟦", "🟥", "🟨", "🟩" },
+	{ "সবুজ রং কোনটা?", "🟩", "🟦", "🟥", "🟨" }, { "হলুদ রং কোনটা?", "🟨", "🟩", "🟦", "🟥" },
+	{ "সূর্য কোনটা?", "☀️", "🌙", "⭐", "☁️" }, { "চাঁদ কোনটা?", "🌙", "☀️", "🌧️", "⭐" },
+	{ "পাঁচ কোনটা?", "5", "2", "7", "9" }, { "তিন কোনটা?", "3", "8", "6", "1" },
+	{ "'৪' মানে কত?", "4", "8", "3", "9" }, { "'৭' মানে কত?", "7", "1", "9", "4" }, { "'২' মানে কত?", "2", "5", "6", "3" },
+	{ "২ + ৩ = কত?", "৫", "৪", "৬", "৩" }, { "১০ − ৪ = কত?", "৬", "৫", "৭", "৪" },
+	{ "কোনটা দুধ?", "🥛", "☕", "🧃", "💧" }, { "কোনটা ভাত?", "🍚", "🍞", "🍕", "🍰" },
+	{ "কোনটা বই?", "📚", "✏️", "🎒", "🖍️" }, { "কোনটা ট্রাম?", "🚋", "🚌", "🚗", "🚲" },
+	{ "কোনটা নৌকা?", "⛵", "✈️", "🚂", "🚕" }, { "কোনটা হাত?", "✋", "🦶", "👂", "👃" },
+	{ "কোনটা চোখ?", "👁️", "👂", "👃", "👄" }, { "কোনটা বাড়ি?", "🏠", "🌳", "⛰️", "🏫" },
+	{ "কোনটা ফুল?", "🌸", "🍃", "🌵", "🍄" },
+	{ "'অ' দিয়ে কোনটা শুরু?", "অজগর 🐍", "আম 🥭", "ইঁদুর 🐭", "উট 🐪" },
+	{ "'আ' দিয়ে কোনটা শুরু?", "আম 🥭", "অজগর 🐍", "ইলিশ 🐟", "ঘড়ি ⏰" },
+	{ "'ক' দিয়ে কোনটা শুরু?", "কলা 🍌", "গরু 🐄", "মাছ 🐟", "পাখি 🐦" },
+	{ "'ম' দিয়ে কোনটা শুরু?", "মাছ 🐟", "কলা 🍌", "বই 📚", "হাতি 🐘" },
+}
+promptHandlers.klLearn = function(plr)
+	local s = Session[plr]
+	if not s or s.zone ~= "kolkata" or s.quiz then
+		return
+	end
+	if s.lastClass and os.clock() - s.lastClass < 4 then
+		return
+	end
+	local idx = {}
+	for i = 1, #KL_QUIZ do
+		idx[i] = i
+	end
+	local qs = {}
+	for k = 1, 5 do
+		local j = math.random(k, #idx)
+		idx[k], idx[j] = idx[j], idx[k]
+		table.insert(qs, shuffledQ(KL_QUIZ[idx[k]]))
+	end
+	s.quiz = { qs = qs, i = 1, score = 0, school = "বাংলা পাঠশালা", zone = s.zone, t = os.clock(), grade = 1, subject = "bangla", total = #qs, bn = true }
+	ClientRE:FireClient(plr, "schoolQuiz", { school = "বাংলা পাঠশালা", title = "বাংলা শিখি ✏️", n = 1, total = #qs, q = qs[1].q, options = qs[1].options, bn = true })
 end
 
 -- 🏛️ Rome: the treasure hunt (7 gold coins hidden at the landmarks) and the Trevi Fountain coin toss
