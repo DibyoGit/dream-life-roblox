@@ -351,7 +351,21 @@ local function hookPrompt(pp)
 end
 CollectionService:GetInstanceAddedSignal("ActionPrompt"):Connect(hookPrompt)
 
-WB.build(CATALOG)
+-- ⚡ build the world in the background: as soon as the first city stands, players can come in and play,
+-- and the other cities are finished around them (a few seconds instead of a long wait)
+task.spawn(function()
+	local ok, err = pcall(WB.build, CATALOG)
+	if not ok then
+		warn("[GameServer] world build: " .. tostring(err))
+		WB.built = true
+	end
+end)
+do
+	local t0 = os.clock()
+	while not WB.homeReady and not WB.built and os.clock() - t0 < 300 do
+		task.wait()
+	end
+end
 for _, pp in ipairs(CollectionService:GetTagged("ActionPrompt")) do
 	hookPrompt(pp)
 end
@@ -3341,6 +3355,10 @@ actions.travel = function(plr, zoneId)
 	if type(zoneId) ~= "string" or not zone or not root or s.traveling or s.parasail then
 		return
 	end
+	if not WB.built then
+		notify(plr, "🏗️ " .. zone.name .. " is still being built — ready in a moment! (" .. math.floor((workspace:GetAttribute("WorldProgress") or 0) * 100) .. "%)", "bad")
+		return
+	end
 	releaseCamel(plr)
 	if s.zone == zoneId then
 		notify(plr, "You're already in " .. zone.name .. "!")
@@ -4353,6 +4371,10 @@ actions.spaceFlight = function(plr, id)
 	if type(id) ~= "string" or not (d and s and root) or s.traveling or s.parasail then
 		return
 	end
+	if not WB.built then
+		notify(plr, "🏗️ The planets are still being built — ready in a moment!", "bad")
+		return
+	end
 	if not s.astro then
 		notify(plr, "👨‍🚀 Turn on ASTRONAUT MODE first (📱 Phone → Space)!", "bad")
 		return
@@ -4928,6 +4950,13 @@ local function onCharacter(plr, char)
 		task.spawn(function()
 			local hrp = char:WaitForChild("HumanoidRootPart", 10)
 			task.wait(0.3)
+			if not WB.built then
+				notify(plr, "🏗️ Your home city " .. hz.name .. " is being built — we'll take you there in a moment!")
+				local t0 = os.clock()
+				while not WB.built and os.clock() - t0 < 300 do
+					task.wait(1)
+				end
+			end
 			local ss = Session[plr]
 			if hrp and plr.Character == char and Data[plr] and ss and not ss.traveling then
 				teleport(plr, hz.spawn)
@@ -5020,8 +5049,18 @@ Players.PlayerAdded:Connect(onPlayerAdded)
 for _, p in ipairs(Players:GetPlayers()) do
 	task.spawn(onPlayerAdded, p)
 end
-workspace:SetAttribute("WorldProgress", 1)
 workspace:SetAttribute("WorldReady", true)
+task.spawn(function()
+	while not WB.built do
+		task.wait(1)
+	end
+	workspace:SetAttribute("WorldProgress", 1)
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if Data[plr] then
+			pcall(actions.ready, plr)
+		end
+	end
+end)
 
 Players.PlayerRemoving:Connect(function(plr)
 	saveData(plr)

@@ -357,7 +357,21 @@ local function hookPrompt(pp)
 end
 CollectionService:GetInstanceAddedSignal("ActionPrompt"):Connect(hookPrompt)
 
-WB.build(CATALOG)
+-- ⚡ build the world in the background: as soon as the first city stands, players can come in and play,
+-- and the other cities are finished around them (a few seconds instead of a long wait)
+task.spawn(function()
+	local ok, err = pcall(WB.build, CATALOG)
+	if not ok then
+		warn("[GameServer] world build: " .. tostring(err))
+		WB.built = true
+	end
+end)
+do
+	local t0 = os.clock()
+	while not WB.homeReady and not WB.built and os.clock() - t0 < 300 do
+		task.wait()
+	end
+end
 for _, pp in ipairs(CollectionService:GetTagged("ActionPrompt")) do
 	hookPrompt(pp)
 end
@@ -3347,6 +3361,10 @@ actions.travel = function(plr, zoneId)
 	if type(zoneId) ~= "string" or not zone or not root or s.traveling or s.parasail then
 		return
 	end
+	if not WB.built then
+		notify(plr, "🏗️ " .. zone.name .. " is still being built — ready in a moment! (" .. math.floor((workspace:GetAttribute("WorldProgress") or 0) * 100) .. "%)", "bad")
+		return
+	end
 	releaseCamel(plr)
 	if s.zone == zoneId then
 		notify(plr, "You're already in " .. zone.name .. "!")
@@ -4359,6 +4377,10 @@ actions.spaceFlight = function(plr, id)
 	if type(id) ~= "string" or not (d and s and root) or s.traveling or s.parasail then
 		return
 	end
+	if not WB.built then
+		notify(plr, "🏗️ The planets are still being built — ready in a moment!", "bad")
+		return
+	end
 	if not s.astro then
 		notify(plr, "👨‍🚀 Turn on ASTRONAUT MODE first (📱 Phone → Space)!", "bad")
 		return
@@ -4934,6 +4956,13 @@ local function onCharacter(plr, char)
 		task.spawn(function()
 			local hrp = char:WaitForChild("HumanoidRootPart", 10)
 			task.wait(0.3)
+			if not WB.built then
+				notify(plr, "🏗️ Your home city " .. hz.name .. " is being built — we'll take you there in a moment!")
+				local t0 = os.clock()
+				while not WB.built and os.clock() - t0 < 300 do
+					task.wait(1)
+				end
+			end
 			local ss = Session[plr]
 			if hrp and plr.Character == char and Data[plr] and ss and not ss.traveling then
 				teleport(plr, hz.spawn)
@@ -5026,8 +5055,18 @@ Players.PlayerAdded:Connect(onPlayerAdded)
 for _, p in ipairs(Players:GetPlayers()) do
 	task.spawn(onPlayerAdded, p)
 end
-workspace:SetAttribute("WorldProgress", 1)
 workspace:SetAttribute("WorldReady", true)
+task.spawn(function()
+	while not WB.built do
+		task.wait(1)
+	end
+	workspace:SetAttribute("WorldProgress", 1)
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if Data[plr] then
+			pcall(actions.ready, plr)
+		end
+	end
+end)
 
 Players.PlayerRemoving:Connect(function(plr)
 	saveData(plr)
@@ -5436,6 +5475,14 @@ end
 -- Basic shape helpers
 ------------------------------------------------------------------
 local function box(parent, size, cf, color, mat, extra)
+	-- ⚡ while the other cities are built in the background, take a short break every few hundred parts
+	if WB.slicing then
+		WB.sliceN = (WB.sliceN or 0) + 1
+		if WB.sliceN >= 250 then
+			WB.sliceN = 0
+			task.wait()
+		end
+	end
 	local p = Instance.new("Part")
 	p.Anchored = true
 	p.Size = size
@@ -6902,12 +6949,44 @@ function WB.spawnPeople()
 						sg.Parent = vest
 					end
 				end
+				if spec.honorGuard then
+					-- ceremonial guard: long red tunic, gold sash and belt, white breeches, black boots, a tall red-and-gold turban
+					local red, goldC = C(178, 26, 34), C(222, 180, 60)
+					attach(model, "UpperTorso", V(2.2, 2.05, 1.2), CFrame.new(), red, M.Fabric)
+					attach(model, "LowerTorso", V(2.2, 1.2, 1.2), CFrame.new(0, -0.2, 0), red, M.Fabric)
+					attach(model, "UpperTorso", V(2.24, 0.32, 1.24), CFrame.new(0, -0.8, 0), goldC, M.Fabric)
+					attach(model, "UpperTorso", V(0.35, 2.3, 1.26), CFrame.new(0.3, 0, 0) * CFrame.Angles(0, 0, math.rad(35)), goldC, M.Fabric)
+					for _, arm in ipairs({ "LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm" }) do
+						local ap = model:FindFirstChild(arm)
+						if ap then
+							attach(model, arm, ap.Size + V(0.06, 0, 0.06), CFrame.new(), red, M.Fabric)
+						end
+					end
+					for _, leg in ipairs({ "LeftUpperLeg", "RightUpperLeg" }) do
+						local lp = model:FindFirstChild(leg)
+						if lp then
+							attach(model, leg, lp.Size + V(0.05, 0, 0.05), CFrame.new(), C(240, 238, 230), M.Fabric)
+						end
+					end
+					for _, leg in ipairs({ "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" }) do
+						local lp = model:FindFirstChild(leg)
+						if lp then
+							attach(model, leg, lp.Size + V(0.06, 0, 0.06), CFrame.new(), C(18, 16, 16), M.Leather)
+						end
+					end
+					attach(model, "Head", V(1.5, 0.9, 1.5), CFrame.new(0, 0.7, 0), red, M.Fabric)
+					attach(model, "Head", V(1.54, 0.2, 1.54), CFrame.new(0, 0.45, 0), goldC, M.Fabric)
+					attach(model, "Head", V(0.25, 1.2, 0.9), CFrame.new(0, 1.5, 0.1), goldC, M.Fabric) -- the fan on the turban
+				end
 				if spec.photographer then
 					local dark = C(25, 25, 28)
 					attach(model, "Head", V(0.9, 0.75, 0.8), CFrame.new(0, 0, -1.05), dark, M.Metal)
 					attach(model, "Head", V(0.9, 0.5, 0.5), CFrame.new(0, 0, -1.9) * CFrame.Angles(0, math.rad(90), 0), dark, M.Metal, Enum.PartType.Cylinder)
 					attach(model, "UpperTorso", V(2.1, 1.7, 1.1), CFrame.new(), C(255, 140, 20), M.Fabric)
 				end
+				pcall(function()
+					hum.EvaluateStateMachine = false -- they only stand, wave and look around
+				end)
 				-- only the root is anchored, so the idle / wave animations can move the body
 				for _, p in ipairs(model:GetDescendants()) do
 					if p:IsA("BasePart") then
@@ -7306,7 +7385,7 @@ local function cityGrid(z, opts)
 			local k = rng:NextInteger(1, n)
 			lines[n], lines[k] = lines[k], lines[n]
 		end
-		for n = 1, math.min(#lines, opts.trafficLines or 6) do
+		for n = 1, math.min(#lines, (opts.trafficLines or 6) + 2) do
 			for dirSign = 1, 2 do
 				local A, B = lines[n][1], lines[n][2]
 				if dirSign == 2 then
@@ -7316,7 +7395,7 @@ local function cityGrid(z, opts)
 				local dir = (B - A).Unit
 				local right = dir:Cross(V(0, 1, 0))
 				local off = right * (st.leftHand and -6 or 6)
-				for _ = 1, 2 do
+				for _ = 1, 3 do
 					local m = trafficVehicle(st)
 					for _, p in ipairs(m:GetDescendants()) do
 						if p:IsA("BasePart") then
@@ -36026,6 +36105,11 @@ function Lands.dlIndiaGate(z, f)
 	for k = 0, 9 do
 		Lands.tkPigeon(f, CFrame.new(P(-12 + (k % 5) * 2.4, LIFT + 0.4, -414 - math.floor(k / 5) * 2.2)) * CFrame.Angles(0, k * 1.3, 0))
 	end
+	-- 💂 guards of honour at the memorial
+	for _, sx in ipairs({ -1, 1 }) do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(G + V(sx * 8, 0.6, 14), G + V(sx * 8, 0.6, 40)), honorGuard = true })
+		addPerson({ zone = z.id, cf = CFrame.lookAt(G + V(sx * 26, 0.6, 12), G + V(sx * 26, 0.6, 40)), guard = true })
+	end
 	for k = 0, 5 do
 		local sx = k % 2 == 0 and 1 or -1
 		local x = sx * (28 + math.floor(k / 2) * 7)
@@ -36241,6 +36325,22 @@ function Lands.dlRaisina(z, f)
 	end
 	for k = 0, 3 do
 		addPerson({ zone = z.id, path = { P(-50 + k * 30, 4.8, -888), P(-40 + k * 26, 4.8, -948), P(-36 + k * 24, 4.8, -935) }, minY = o.Y - 20 })
+	end
+	-- 💂 the President's ceremonial guards: a line at the foot of the portico steps and a pair at the top of the ramp,
+	-- each pair by a red-and-white sentry box; security officers at the forecourt
+	for _, x in ipairs({ -34, -22, -10, 10, 22, 34 }) do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(B + V(x, 0.6, 62), B + V(x, 0.6, 90)), honorGuard = true })
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		addPerson({ zone = z.id, cf = CFrame.lookAt(P(sx * 20, 4.7, -889), P(sx * 20, 4.7, -860)), honorGuard = true })
+		local sb = P(sx * 25, 4.1, -890)
+		box(f, V(3.4, 7, 3.4), CFrame.new(sb + V(0, 3.5, 0)), C(240, 236, 228), M.Wood)
+		for k = 0, 2 do
+			box(f, V(3.5, 0.6, 3.5), CFrame.new(sb + V(0, 1 + k * 2.2, 0)), red, M.Wood, nc)
+		end
+		wedge(f, V(4, 1.6, 2), CFrame.new(sb + V(0, 7.8, -1)) * CFrame.Angles(0, math.pi, 0), red, M.Wood)
+		wedge(f, V(4, 1.6, 2), CFrame.new(sb + V(0, 7.8, 1)), red, M.Wood)
+		addPerson({ zone = z.id, cf = CFrame.lookAt(P(sx * 60, 4.7, -905), P(0, 4.7, -905)), guard = true })
 	end
 	WB.dl = WB.dl or {}
 	WB.dl.raisina = CFrame.lookAt(P(0, 7, -890), P(0, 20, -998))
@@ -36708,6 +36808,7 @@ function Lands.dlRedFort(z, f)
 	end
 	for _, sz in ipairs({ -1, 1 }) do
 		addPerson({ zone = z.id, cf = CFrame.lookAt(P(-577, 0.6, -200 + sz * 7), P(-540, 0.6, -200 + sz * 7)), guard = true })
+		addPerson({ zone = z.id, cf = CFrame.lookAt(P(-574, 0.6, -200 + sz * 16), P(-540, 0.6, -200 + sz * 16)), honorGuard = true })
 	end
 	WB.dl = WB.dl or {}
 	WB.dl.fort = CFrame.lookAt(P(-560, 3, -200), P(-600, 8, -200))
@@ -40767,6 +40868,73 @@ end
 ------------------------------------------------------------------
 -- Build everything
 ------------------------------------------------------------------
+-- 👫 VISITORS at every famous place: little groups of tourists chatting and taking photos, and someone strolling by.
+-- Each one is put on open ground near the spot (never on a roof, in water or inside a wall).
+function WB.visitors(z, list)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { TrafficFolder }
+	local function ground(p, baseY)
+		local hit = workspace:Raycast(p + V(0, 40, 0), V(0, -90, 0), params)
+		if not hit or hit.Material == M.Water then
+			return nil
+		end
+		if baseY and math.abs(hit.Position.Y - baseY) > 2.5 then
+			return nil
+		end
+		-- room to stand: nothing just overhead
+		if workspace:Raycast(hit.Position + V(0, 0.4, 0), V(0, 7, 0), params) then
+			return nil
+		end
+		return hit.Position
+	end
+	local function clear(a, b)
+		local d = b - a
+		return workspace:Raycast(a + V(0, 2.5, 0), d, params) == nil
+	end
+	for i, t in ipairs(list) do
+		local base = z.origin + t[2]
+		local g0 = ground(base)
+		if g0 then
+			-- a group of two or three, facing each other
+			local gc
+			for _ = 1, 8 do
+				local a, d = rng:NextNumber(0, math.pi * 2), rng:NextNumber(5, 14)
+				gc = ground(V(g0.X + math.cos(a) * d, g0.Y, g0.Z + math.sin(a) * d), g0.Y)
+				if gc then
+					break
+				end
+			end
+			if gc then
+				local n = rng:NextInteger(2, 3)
+				for k = 1, n do
+					local a = (k / n) * math.pi * 2 + rng:NextNumber(-0.3, 0.3)
+					local p = ground(gc + V(math.cos(a) * 2.2, 0, math.sin(a) * 2.2), gc.Y)
+					if p then
+						addPerson({ zone = z.id, cf = CFrame.lookAt(p + V(0, 0.6, 0), V(gc.X, p.Y + 0.6, gc.Z)), wave = k == 2 and rng:NextNumber() < 0.3, photographer = k == 1 and (i % 3 == 0) })
+					end
+				end
+			end
+			-- someone strolling between two open spots
+			if i % 2 == 0 then
+				local a1, a2
+				for _ = 1, 8 do
+					local ang = rng:NextNumber(0, math.pi * 2)
+					a1 = ground(V(g0.X + math.cos(ang) * 10, g0.Y, g0.Z + math.sin(ang) * 10), g0.Y)
+					a2 = ground(V(g0.X - math.cos(ang) * 10, g0.Y, g0.Z - math.sin(ang) * 10), g0.Y)
+					if a1 and a2 and clear(a1, a2) then
+						break
+					end
+					a1, a2 = nil, nil
+				end
+				if a1 and a2 then
+					addPerson({ zone = z.id, path = { a1 + V(0, 0.6, 0), a2 + V(0, 0.6, 0) }, minY = z.origin.Y - 20 })
+				end
+			end
+		end
+	end
+end
+
 function WB.build(catalog)
 	CAT = catalog
 	setupLighting()
@@ -40794,6 +40962,11 @@ function WB.build(catalog)
 			print("[WorldBuilder] built " .. z.name)
 		end
 		workspace:SetAttribute("WorldProgress", zi / #WB.ZONE_LIST * 0.95)
+		if zi == 1 then
+			-- the first city is ready: players can come in now, everything else is built around them
+			WB.homeReady = true
+			WB.slicing = true
+		end
 		task.wait()
 	end
 	-- ⛲ every fountain / waterfall spray gets the soft water look
@@ -41133,6 +41306,7 @@ function WB.build(catalog)
 			for _, t in ipairs(list) do
 				table.insert(z.taxi, { name = t[1], pos = z.origin + t[2], desc = t[3] })
 			end
+			pcall(WB.visitors, z, list)
 		end
 	end
 	-- exact spots high up (no ground search)
@@ -41360,6 +41534,9 @@ function WB.build(catalog)
 		end
 	end
 	print("[WorldBuilder] ✅ World ready!")
+	WB.slicing = false
+	WB.built = true
+	workspace:SetAttribute("AllCitiesReady", true)
 	task.spawn(function()
 		WB.spawnPeople()
 		WB.spawnMatches()
