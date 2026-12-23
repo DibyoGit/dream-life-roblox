@@ -377,6 +377,43 @@ local function makeTukTuk(parent)
 	return m
 end
 
+-- a Delhi cycle rickshaw: the rider pedalling in front, a padded bench under a folding hood (same seat place as the tuk-tuk)
+local function makeRickshaw(parent)
+	local m = Instance.new("Model")
+	m.Name = "CycleRickshaw"
+	local col, dark, steel = C(30, 110, 160), C(30, 30, 34), C(150, 150, 156)
+	for _, q in ipairs({ { 0, -4.6 }, { -1.9, 2.2 }, { 1.9, 2.2 } }) do
+		local w = part(m, V(0.3, 2.6, 2.6), CFrame.new(q[1], 1.3, q[2]), dark, Enum.Material.Rubber)
+		w.Shape = Enum.PartType.Cylinder
+	end
+	part(m, V(0.25, 0.25, 6.2), CFrame.new(0, 2.1, -1.6), dark, Enum.Material.Metal)
+	part(m, V(0.25, 2.4, 0.25), CFrame.new(0, 3.1, -4.4) * CFrame.Angles(math.rad(-15), 0, 0), dark, Enum.Material.Metal)
+	part(m, V(1.9, 0.15, 0.15), CFrame.new(0, 4.3, -4.1), steel, Enum.Material.Metal)
+	part(m, V(0.8, 0.3, 1.1), CFrame.new(0, 3.6, -2.3), C(40, 30, 26), Enum.Material.Fabric)
+	part(m, V(4.0, 0.3, 2.8), CFrame.new(0, 1.6, 2.2), col)
+	part(m, V(3.2, 0.2, 1.1), CFrame.new(0, 1.4, 0.2), C(120, 90, 60), Enum.Material.Wood)
+	part(m, V(3.6, 0.7, 1.8), CFrame.new(0, 2.4, 2.2), C(170, 30, 60), Enum.Material.Fabric)
+	part(m, V(3.6, 1.8, 0.4), CFrame.new(0, 3.5, 3.2), C(170, 30, 60), Enum.Material.Fabric)
+	for _, sx in ipairs({ -1, 1 }) do
+		part(m, V(0.2, 1.1, 2.6), CFrame.new(sx * 2, 2.3, 2.2), C(90, 160, 200))
+		part(m, V(0.15, 3.3, 0.15), CFrame.new(sx * 1.95, 4.9, 3.3), dark, Enum.Material.Metal)
+	end
+	part(m, V(4.2, 0.2, 2.8), CFrame.new(0, 6.5, 2.4), C(30, 40, 90), Enum.Material.Fabric)
+	part(m, V(4.2, 2.6, 0.2), CFrame.new(0, 5.3, 3.75), C(30, 40, 90), Enum.Material.Fabric)
+	part(m, V(4.2, 0.6, 0.2), CFrame.new(0, 6.2, 1.0), C(250, 200, 40), Enum.Material.Fabric)
+	-- the rider
+	part(m, V(1.4, 1.8, 0.8), CFrame.new(0, 4.7, -2.4) * CFrame.Angles(math.rad(-12), 0, 0), C(240, 236, 226), Enum.Material.Fabric)
+	local hd = part(m, V(1, 1, 1), CFrame.new(0, 6.0, -2.6), C(150, 100, 70))
+	hd.Shape = Enum.PartType.Ball
+	part(m, V(1.1, 0.3, 1.1), CFrame.new(0, 6.45, -2.6), C(200, 60, 40), Enum.Material.Fabric)
+	for _, sx in ipairs({ -1, 1 }) do
+		part(m, V(0.4, 2.2, 0.4), CFrame.new(sx * 0.4, 2.8, -2.9) * CFrame.Angles(math.rad(-20 + sx * 25), 0, 0), C(90, 90, 110), Enum.Material.Fabric)
+		part(m, V(0.3, 1.7, 0.3), CFrame.new(sx * 0.75, 4.8, -3.3) * CFrame.Angles(math.rad(60), 0, 0), C(150, 100, 70))
+	end
+	m.Parent = parent
+	return m
+end
+
 -- an open-top safari jeep with a ranger at the wheel and a pop-up roof
 local function makeJeep(parent)
 	local m = Instance.new("Model")
@@ -495,7 +532,7 @@ function BJ.ride(info)
 	local kind = info.kind
 	local sled = kind == "toboggan"
 	local isTram = kind == "tram"
-	local isTuk = kind == "tuktuk"
+	local isTuk = kind == "tuktuk" or kind == "rickshaw"
 	local isJeep = kind == "jeep"
 	local isLand = isTram or isTuk or isJeep
 	local isCap = kind == "capsule"
@@ -540,7 +577,7 @@ function BJ.ride(info)
 	elseif isBal then
 		veh = makeBalloon(fx())
 	elseif isTuk then
-		veh = makeTukTuk(fx())
+		veh = kind == "rickshaw" and makeRickshaw(fx()) or makeTukTuk(fx())
 	elseif isJeep then
 		veh = makeJeep(fx())
 	elseif longtail then
@@ -556,8 +593,8 @@ function BJ.ride(info)
 	local flame = isBal and veh:FindFirstChild("Flame")
 	-- speed: the toboggan has 3 modes (brake / normal / fast), the boat 4 rowing speeds
 	local MODES = sled and { 0.45, 1, 1.5 } or (isCap or isBal) and { 0.5, 1, 2, 3 } or (isTuk or isJeep) and { 0.75, 1, 1.5, 2 } or { 0.5, 1, 1.6, 2.4 }
-	local BASE = isCap and 4 or isBal and 9 or isTram and 6 or isJeep and 22 or (isTuk or longtail) and 15 or (kind == "cruise" or kind == "waterbus" or kind == "sydferry") and 14 or (kind == "bumboat") and 7 or 6
-	local ICON = isCap and "🎡 Speed " or isBal and "🎈 Speed " or isTram and "🚋 Speed " or isTuk and "🛺 Speed " or isJeep and "🚙 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or (kind == "cruise" or kind == "waterbus" or kind == "sydferry") and "⛴️ Speed " or "🛶 Speed "
+	local BASE = isCap and 4 or isBal and 9 or isTram and 6 or isJeep and 22 or kind == "rickshaw" and 8 or (isTuk or longtail) and 15 or (kind == "cruise" or kind == "waterbus" or kind == "sydferry") and 14 or (kind == "bumboat") and 7 or 6
+	local ICON = isCap and "🎡 Speed " or isBal and "🎈 Speed " or isTram and "🚋 Speed " or kind == "rickshaw" and "🚲 Speed " or isTuk and "🛺 Speed " or isJeep and "🚙 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or (kind == "cruise" or kind == "waterbus" or kind == "sydferry") and "⛴️ Speed " or "🛶 Speed "
 	local NAMES = sled and { "🐢 Brake", "🛷 Normal", "🚀 Fast" } or nil
 	local si = 2
 	local fr, lab, minus, plus = speedUI()

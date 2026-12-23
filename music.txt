@@ -5,7 +5,7 @@
 
 home = 122579935042258, 9042463088, 131462771348426        # Summer Pop, Glowing Love, Happy Days
 spain = 77384076678067, 1841111692                          # Fiery Flamenco Strings, Flamenco Fire
-madrid = 92769288094598, 116599214852476, 80457147537061    # Spanish Fiesta Dance, Madrid Flamenco Fiesta, Calm Spanish Guitar
+delhi = 121397093991347, 135991578988547, 72657878629715, 81026377963913   # Tabla Tranquility, Sitar Scenery, Tabla Sitar Melody of Nature, Sitar and tabla (New Delhi)
 usa = 134680858099744, 102819340393732, 9043887091          # 1950s Jazz Lounge sax, After Midnight piano, Lo-fi Chill
 japan = 76684747203407, 125696053946372, 117314599439697    # Japanese Koto, Tokyo Night Rush, Legend in Action
 france = 111370034910668, 126958558484139, 137870540778845  # Paris In The Rain, Lovely Parisienne, French Kiss Cafe

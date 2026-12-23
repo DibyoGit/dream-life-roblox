@@ -1863,7 +1863,8 @@ local SKY = {
 	london = { clock = 12, density = 0.42, haze = 2.3, color = RGB(188, 193, 203), decay = RGB(115, 120, 132), tint = RGB(232, 238, 250), sat = -0.12, cover = 0.9 },
 	-- clear blue sky over the desert, warm golden light on the stone
 	egypt = { clock = 15.2, density = 0.26, haze = 1.0, color = RGB(222, 214, 200), decay = RGB(205, 165, 115), tint = RGB(255, 240, 214), sat = 0.22, cover = 0.3 },
-	madrid = { clock = 16.4, density = 0.28, haze = 1.3, color = RGB(240, 200, 175), decay = RGB(170, 110, 120), tint = RGB(255, 236, 222), sat = 0.14, cover = 0.2 },
+	-- Delhi: a warm, golden late afternoon — soft haze, long shadows on red sandstone, white marble that doesn't glare
+	delhi = { clock = 16.2, density = 0.26, haze = 1.0, color = RGB(236, 214, 186), decay = RGB(190, 140, 100), tint = RGB(255, 244, 228), sat = 0.18, cover = 0.2, ambient = RGB(120, 112, 104), bright = 2.6 },
 	-- Agra: warm, bright late-morning sun so the Taj's white marble glows (clear air, rich colours)
 	india = { clock = 10.2, density = 0.3, haze = 1.4, color = RGB(236, 220, 200), decay = RGB(200, 160, 120), tint = RGB(255, 244, 228), sat = 0.22, cover = 0.25 },
 	-- Beijing: soft hazy morning light over the mountains; Sydney: bright clear harbour sky
@@ -1891,6 +1892,7 @@ local WATER = {
 	brazil = { RGB(22, 130, 150), 0.6, 0.2, 9, 0.3 }, dubai = { RGB(30, 150, 160), 0.65, 0.15, 8, 0.25 },
 	usa = { RGB(22, 76, 108), 0.4, 0.32, 12, 0.3 }, -- the open Atlantic: deep navy with bigger waves
 	india = { RGB(78, 112, 100), 0.3, 0.06, 4, 0.35 }, -- the calm green-grey Yamuna mirrors the Taj
+	delhi = { RGB(70, 104, 96), 0.3, 0.08, 4, 0.32 }, -- the Yamuna again, and the long canals of Kartavya Path
 	london = { RGB(60, 82, 74), 0.35, 0.1, 6, 0.3 },
 	egypt = { RGB(58, 100, 86), 0.25, 0.08, 5, 0.32 }, -- the Nile: green-blue, slow and a little murky
 	-- the Yellow River: thick yellow-brown mud water; Sydney harbour: deep blue

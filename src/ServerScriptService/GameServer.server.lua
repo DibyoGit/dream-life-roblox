@@ -61,13 +61,6 @@ local CATALOG = {
 			lines = { "Welcome to the stadium! 🏟", "Pass, move, pass! That's the secret.", "Sign your shirt? Of course! ✍" } },
 		{ name = "Kai Silva", number = 9, role = "Goal machine striker", skin = Color3.fromRGB(190, 140, 100),
 			lines = { "GOOOOL! 🙌", "Have you played Football 27 on GameStation? 🎮", "Follow me on Chirp! 🐦" } },
-		-- Madrid Royal Arena stars (also made up)
-		{ name = "Dani Ortega", number = 7, role = "Lightning-fast winger", skin = Color3.fromRGB(200, 150, 110), club = "madrid",
-			lines = { "¡Hola! Welcome to Madrid! 👑", "I ran past three defenders today! ⚡", "Selfie time! 📸" } },
-		{ name = "Theo Bastian", number = 5, role = "Rock-solid captain", skin = Color3.fromRGB(240, 200, 170), club = "madrid",
-			lines = { "Defence wins trophies! 🏆", "Did you try the bocadillos outside? 🥖", "Hala Madrid Royal! 👑" } },
-		{ name = "Yusuf Adeyemi", number = 9, role = "Powerful striker", skin = Color3.fromRGB(110, 70, 45), club = "madrid",
-			lines = { "Header or volley, I score them all! ⚽", "Practise your penalties in Barcelona! 🎯", "Follow me on Chirp! 🐦" } },
 		-- Riyadh Falcons Arena stars (also made up)
 		{ name = "Bruno Estrela", number = 7, role = "Legendary goal-scoring captain", skin = Color3.fromRGB(205, 160, 120), club = "riyadh",
 			lines = { "What a GOAL! The Falcons fly high! 🦅", "Train hard every day — even at 40! 💪", "Welcome to Riyadh, my friend! ☕" } },
@@ -88,10 +81,10 @@ local CATALOG = {
 			{ name = "Paella", emoji = "🥘", price = 18, shape = "bowl", color = Color3.fromRGB(240, 180, 40) },
 			{ name = "Orange Juice", emoji = "🍊", price = 5, shape = "cup", color = Color3.fromRGB(255, 150, 30) },
 		},
-		madrid = {
-			{ name = "Bocadillo", emoji = "🥖", price = 10, shape = "hotdog", color = Color3.fromRGB(170, 60, 50) },
-			{ name = "Hot Chocolate", emoji = "☕", price = 6, shape = "cup", color = Color3.fromRGB(90, 50, 30) },
-			{ name = "Tortilla", emoji = "🍳", price = 12, shape = "slice", color = Color3.fromRGB(240, 200, 90) },
+		delhi = {
+			{ name = "Chole Kulche", emoji = "🍛", price = 9, shape = "bowl", color = Color3.fromRGB(190, 120, 50) },
+			{ name = "Kulfi", emoji = "🍡", price = 5, shape = "stick", color = Color3.fromRGB(240, 222, 170) },
+			{ name = "Nimbu Pani", emoji = "🍋", price = 3, shape = "cup", color = Color3.fromRGB(230, 240, 150) },
 		},
 		usa = {
 			{ name = "Hot Dog", emoji = "🌭", price = 8, shape = "hotdog", color = Color3.fromRGB(190, 70, 50) },
@@ -376,7 +369,7 @@ local function defaults()
 		followers = 0, autographs = {}, collectorBonus = false, footballWins = 0, haircutsDone = 0,
 		pets = {}, pet = "", outfits = { "default" }, outfit = "default", accs = {}, accOn = {},
 		pilotFlights = 0, trainings = 0, penaltyWins = 0,
-		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, romeCoins = {}, treviWish = false, clawWins = 0, seoulPhoto = false, hoopsBest = 0, omikuji = 0, emaWish = false, syPhoto = false, syEcho = false, syFeed = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
+		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, romeCoins = {}, treviWish = false, clawWins = 0, seoulPhoto = false, hoopsBest = 0, omikuji = 0, emaWish = false, syPhoto = false, syEcho = false, syFeed = false, dlPhoto = false, dlFood = {}, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
 		homeCity = "home", -- the city you start in when you join (pick it in 📱 Travel)
 		stamps = {}, badges = {}, daily = {}, -- 🛂 World Passport stamps / city badges, today's challenges
 	}
@@ -1395,7 +1388,7 @@ promptHandlers.meetStar = function(plr, starName)
 		table.insert(d.autographs, starName)
 		d.followers += 25
 		notify(plr, "✍ You got " .. starName .. "'s autograph and a selfie! +25 followers", "good")
-		createPost(plr, "📸 Selfie with " .. starName .. " #" .. star.number .. " at " .. (star.club == "madrid" and "Madrid Royal Arena" or (star.club == "riyadh" and "Riyadh Falcons Arena" or "Barcelona Grand Stadium")) .. "!! 🤩⚽")
+		createPost(plr, "📸 Selfie with " .. starName .. " #" .. star.number .. " at " .. (star.club == "riyadh" and "Riyadh Falcons Arena" or "Barcelona Grand Stadium") .. "!! 🤩⚽")
 		addXP(plr, 40, "Autograph")
 		if #d.autographs >= #CATALOG.STARS and not d.collectorBonus then
 			d.collectorBonus = true
@@ -3953,6 +3946,76 @@ end
 promptHandlers.syFeed = function(plr)
 	syOnce(plr, "syFeed", 10, 2, "🐟 The little penguins waddle over and gobble up the fish! 🐧🐧🐧", 15, "Fed the penguins",
 		"Fed the little penguins at the aquarium in Sydney 🐧🐟")
+end
+
+-- 🇮🇳 Delhi: the India Gate photo challenge (only one camera spot has the perfect view) and the Chandni Chowk street-food challenge
+local DL_SHOTS = {
+	A = "📸 Hmm... too close! All you can see is a wall of stone. ⭐ Try another photo spot!",
+	B = "📸 From the side the gate looks thin and squashed. ⭐⭐ Try another photo spot!",
+	D = "📸 The canopy is in the way! ⭐⭐ Try another photo spot!",
+	C = "📸 PERFECT! ⭐⭐⭐ India Gate standing tall at the end of the avenue!",
+}
+promptHandlers.dlPhoto = function(plr, arg)
+	local s, d = Session[plr], Data[plr]
+	local msg = type(arg) == "string" and DL_SHOTS[arg]
+	if not (s and d and msg) or s.zone ~= "delhi" then
+		return
+	end
+	if s.dlPhotoT and os.clock() - s.dlPhotoT < 4 then
+		return
+	end
+	s.dlPhotoT = os.clock()
+	ClientRE:FireClient(plr, "koFlash")
+	notify(plr, msg, arg == "C" and "good" or nil)
+	if arg == "C" and not d.dlPhoto then
+		d.dlPhoto = true
+		addXP(plr, 30, "India Gate photo")
+		addCash(plr, 20)
+		createPost(plr, "The perfect shot of India Gate, straight down Kartavya Path 📸🇮🇳 #Delhi")
+	end
+end
+local DL_FOOD = {
+	jalebi = { "Jalebi", 4, "🍥 Crispy, sticky and dripping with syrup — straight out of the hot pan!" },
+	chole = { "Chole Bhature", 8, "🍛 A giant puffy bhatura and spicy chickpeas — what a breakfast!" },
+	paratha = { "Paratha", 6, "🥞 A hot stuffed paratha with butter melting on top. Yum!" },
+	chaat = { "Chaat", 5, "🥗 Sweet, sour, crunchy AND spicy — all at once! That's chaat!" },
+	kulfi = { "Kulfi", 4, "🍡 Creamy frozen kulfi from the clay pot — the perfect cool-down!" },
+	lassi = { "Lassi", 4, "🥛 A thick, cold lassi in a clay cup. You've got a lassi moustache!" },
+}
+promptHandlers.dlFood = function(plr, arg)
+	local s, d = Session[plr], Data[plr]
+	local it = type(arg) == "string" and DL_FOOD[arg]
+	if not (s and d and it) or s.zone ~= "delhi" then
+		return
+	end
+	if s.dlFoodT and os.clock() - s.dlFoodT < 3 then
+		return
+	end
+	if not trySpend(plr, it[2]) then
+		return
+	end
+	s.dlFoodT = os.clock()
+	if type(d.dlFood) ~= "table" then
+		d.dlFood = {}
+	end
+	local new = not d.dlFood[arg]
+	d.dlFood[arg] = true
+	local n = 0
+	for k in pairs(DL_FOOD) do
+		if d.dlFood[k] then
+			n += 1
+		end
+	end
+	notify(plr, it[3] .. (new and ("  (" .. n .. "/6 tasted)") or ""), "good")
+	if new then
+		addXP(plr, 5, "Tasted " .. it[1])
+		if n == 6 then
+			addXP(plr, 50, "Street food challenge")
+			addCash(plr, 40)
+			notify(plr, "🏆 FOOD DISCOVERY COMPLETE! You tasted all 6 street foods of Chandni Chowk! +$40", "good")
+			createPost(plr, "Tasted ALL SIX street foods of Chandni Chowk 😋 jalebi, chole bhature, paratha, chaat, kulfi and lassi! #OldDelhi")
+		end
+	end
 end
 
 -- 🏛️ Rome: the treasure hunt (7 gold coins hidden at the landmarks) and the Trevi Fountain coin toss
