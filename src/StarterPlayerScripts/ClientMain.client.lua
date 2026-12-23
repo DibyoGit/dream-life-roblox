@@ -1868,7 +1868,8 @@ local SKY = {
 	india = { clock = 10.2, density = 0.3, haze = 1.4, color = RGB(236, 220, 200), decay = RGB(200, 160, 120), tint = RGB(255, 244, 228), sat = 0.22, cover = 0.25 },
 	-- Beijing: soft hazy morning light over the mountains; Sydney: bright clear harbour sky
 	china = { clock = 10.5, density = 0.36, haze = 1.9, color = RGB(226, 220, 204), decay = RGB(170, 150, 118), tint = RGB(255, 246, 232), sat = 0.1, cover = 0.4 },
-	australia = { clock = 13, density = 0.18, haze = 0.4, color = RGB(186, 212, 240), decay = RGB(90, 130, 180), tint = RGB(250, 252, 255), sat = 0.25, cover = 0.2 },
+	-- Sydney: a bright, clear harbour afternoon — crisp shadows, blue water, white sails that don't glare
+	australia = { clock = 15, density = 0.2, haze = 0.5, color = RGB(196, 214, 236), decay = RGB(110, 140, 180), tint = RGB(255, 250, 244), sat = 0.2, cover = 0.25, ambient = RGB(118, 116, 114), bright = 2.5 },
 	-- Singapore: warm tropical evening — golden sky, the city lights and the Supertrees just coming on
 	korea = { clock = 15.8, density = 0.2, haze = 0.6, color = RGB(222, 216, 206), decay = RGB(160, 140, 120), tint = RGB(250, 246, 240), sat = 0.15, cover = 0.3, ambient = RGB(115, 112, 110), bright = 2.5 },
 	italy = { clock = 17.0, density = 0.22, haze = 0.9, color = RGB(238, 210, 172), decay = RGB(186, 130, 92), tint = RGB(255, 240, 222), sat = 0.2, cover = 0.25, ambient = RGB(120, 110, 100), bright = 2.6 },

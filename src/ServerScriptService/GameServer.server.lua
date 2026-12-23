@@ -376,7 +376,7 @@ local function defaults()
 		followers = 0, autographs = {}, collectorBonus = false, footballWins = 0, haircutsDone = 0,
 		pets = {}, pet = "", outfits = { "default" }, outfit = "default", accs = {}, accOn = {},
 		pilotFlights = 0, trainings = 0, penaltyWins = 0,
-		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, romeCoins = {}, treviWish = false, clawWins = 0, seoulPhoto = false, hoopsBest = 0, omikuji = 0, emaWish = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
+		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, romeCoins = {}, treviWish = false, clawWins = 0, seoulPhoto = false, hoopsBest = 0, omikuji = 0, emaWish = false, syPhoto = false, syEcho = false, syFeed = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
 		homeCity = "home", -- the city you start in when you join (pick it in 📱 Travel)
 		stamps = {}, badges = {}, daily = {}, -- 🛂 World Passport stamps / city badges, today's challenges
 	}
@@ -3916,6 +3916,43 @@ promptHandlers.tkEma = function(plr)
 		addXP(plr, 15, "Ema wish")
 		createPost(plr, "Hung a wish plaque at Meiji Jingu in Tokyo ⛩️✍️")
 	end
+end
+
+-- 🇦🇺 Sydney: the postcard photo at Mrs Macquarie's Chair, shouting COO-EE at Echo Point, feeding the little penguins
+local function syOnce(plr, key, cool, cost, msg, xp, why, post, flash)
+	local s, d = Session[plr], Data[plr]
+	if not (s and d) or s.zone ~= "australia" then
+		return
+	end
+	local tk = key .. "T"
+	if s[tk] and os.clock() - s[tk] < cool then
+		return
+	end
+	if cost > 0 and not trySpend(plr, cost) then
+		return
+	end
+	s[tk] = os.clock()
+	if flash then
+		ClientRE:FireClient(plr, "koFlash")
+	end
+	notify(plr, msg, "good")
+	if not d[key] then
+		d[key] = true
+		addXP(plr, xp, why)
+		createPost(plr, post)
+	end
+end
+promptHandlers.syPhoto = function(plr)
+	syOnce(plr, "syPhoto", 8, 0, "📸 Click! The Opera House and the Harbour Bridge in one perfect postcard shot!", 20, "Sydney postcard photo",
+		"The postcard view from Mrs Macquarie's Chair: the Opera House AND the Harbour Bridge 📸🇦🇺", true)
+end
+promptHandlers.syEcho = function(plr)
+	syOnce(plr, "syEcho", 6, 0, "📣 COO-EE!! ... coo-ee ... coo-ee ... the valley shouts back!", 15, "Echo Point",
+		"Shouted COO-EE over the Three Sisters in the Blue Mountains ⛰️📣")
+end
+promptHandlers.syFeed = function(plr)
+	syOnce(plr, "syFeed", 10, 2, "🐟 The little penguins waddle over and gobble up the fish! 🐧🐧🐧", 15, "Fed the penguins",
+		"Fed the little penguins at the aquarium in Sydney 🐧🐟")
 end
 
 -- 🏛️ Rome: the treasure hunt (7 gold coins hidden at the landmarks) and the Trevi Fountain coin toss

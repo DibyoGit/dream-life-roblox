@@ -45,7 +45,7 @@ function SFX.init(g)
 	local baseY = setmetatable({}, { __mode = "k" })
 	RunService.Heartbeat:Connect(function()
 		local zn = player:GetAttribute("Zone")
-		if zn ~= "korea" and zn ~= "japan" then
+		if zn ~= "korea" and zn ~= "japan" and zn ~= "australia" then
 			return
 		end
 		local t = os.clock()
