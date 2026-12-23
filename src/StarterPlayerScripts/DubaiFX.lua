@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local SoundService = game:GetService("SoundService")
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 
 local player = Players.LocalPlayer
 local V, C = Vector3.new, Color3.fromRGB
@@ -53,9 +54,65 @@ end
 ------------------------------------------------------------------
 local SHOW_EVERY, SHOW_LEN = 150, 48
 local spray
+-- each jet gets a crown of falling spray at the top and a cloud of mist at its foot (made on your screen only)
+local WATER_TEX = "rbxasset://textures/particles/smoke_main.dds"
+local jetFx = setmetatable({}, { __mode = "k" })
+local function nseq(pts)
+	local k = {}
+	for _, p in ipairs(pts) do
+		table.insert(k, NumberSequenceKeypoint.new(p[1], p[2]))
+	end
+	return NumberSequence.new(k)
+end
+local function jetFxOf(j)
+	local fx = jetFx[j]
+	if fx then
+		return fx
+	end
+	local top = Instance.new("Attachment")
+	top.Name = "SprayTop"
+	top.Parent = j
+	local foot = Instance.new("Attachment")
+	foot.Name = "SprayFoot"
+	foot.Parent = j
+	local crown = Instance.new("ParticleEmitter")
+	crown.Texture = WATER_TEX
+	crown.Color = ColorSequence.new(C(236, 246, 255))
+	crown.LightEmission, crown.LightInfluence = 0.15, 1
+	crown.Size = nseq({ { 0, 1.1 }, { 1, 3.4 } })
+	crown.Transparency = nseq({ { 0, 0.3 }, { 0.6, 0.55 }, { 1, 1 } })
+	crown.Speed = NumberRange.new(4, 9)
+	crown.SpreadAngle = Vector2.new(65, 65)
+	crown.Acceleration = V(0, -40, 0)
+	crown.Lifetime = NumberRange.new(1, 1.7)
+	crown.Rate = 0
+	crown.EmissionDirection = Enum.NormalId.Right -- the jet's long axis points up
+	crown.Parent = top
+	local mist = Instance.new("ParticleEmitter")
+	mist.Texture = WATER_TEX
+	mist.Color = ColorSequence.new(C(240, 248, 255))
+	mist.LightEmission, mist.LightInfluence = 0.1, 1
+	mist.Size = nseq({ { 0, 2.5 }, { 1, 7 } })
+	mist.Transparency = nseq({ { 0, 0.6 }, { 1, 1 } })
+	mist.Speed = NumberRange.new(1, 3)
+	mist.SpreadAngle = Vector2.new(90, 90)
+	mist.Lifetime = NumberRange.new(1.5, 2.5)
+	mist.Rate = 0
+	mist.EmissionDirection = Enum.NormalId.Right
+	mist.Parent = foot
+	fx = { top = top, foot = foot, crown = crown, mist = mist, on = false }
+	jetFx[j] = fx
+	return fx
+end
+local jetList, jetListAt = {}, -10
 local function fountainStep(t, active, center, maxH, rainbow)
-	local jets = CollectionService:GetTagged("FountainJet")
-	for _, j in ipairs(jets) do
+	if os.clock() - jetListAt > 2 then
+		jetListAt = os.clock()
+		jetList = CollectionService:GetTagged("FountainJet")
+	end
+	local ct = Lighting.ClockTime
+	local night = ct < 6.4 or ct > 18
+	for _, j in ipairs(jetList) do
 		local base = j:GetAttribute("Base")
 		if typeof(base) == "Vector3" and (base - center).Magnitude < 300 then
 			local h = 0.6
@@ -75,14 +132,31 @@ local function fountainStep(t, active, center, maxH, rainbow)
 				local fade = math.min(1, t / 2, (SHOW_LEN - t) / 2)
 				h = math.max(0.6, w * maxH * fade)
 			end
+			local fx = jetFxOf(j)
 			if rainbow then
 				-- the Magic Fountain: every jet glows and the colours roll round the rings
 				local row, idx = j:GetAttribute("Row") or 1, j:GetAttribute("Idx") or 0
 				j.Material = Enum.Material.Neon
 				j.Color = Color3.fromHSV((t * 0.07 + idx / 15 + row * 0.18) % 1, 0.55, 1)
+				if active then
+					fx.crown.Color = ColorSequence.new(j.Color:Lerp(Color3.new(1, 1, 1), 0.35))
+				end
+			else
+				-- a column of white water: clear in the daytime, lit up from below at night
+				j.Material = night and Enum.Material.Neon or Enum.Material.Glass
+				j.Color = night and C(200, 224, 255) or C(228, 242, 255)
+				j.Transparency = night and 0.35 or 0.3
 			end
-			j.Size = V(h, 1.4, 1.4)
+			j.Size = V(h, 1.2, 1.2)
 			j.CFrame = CFrame.new(base + V(0, h / 2, 0)) * CFrame.Angles(0, 0, math.rad(90))
+			fx.top.Position = V(h / 2, 0, 0)
+			fx.foot.Position = V(-h / 2 + 0.3, 0, 0)
+			local on = h > 2
+			if on or fx.on then
+				fx.on = on
+				fx.crown.Rate = on and math.min(26, 8 + h * 0.35) or 0
+				fx.mist.Rate = on and 4 or 0
+			end
 		end
 	end
 end
@@ -420,10 +494,53 @@ local function adLoop()
 	end
 end
 
+------------------------------------------------------------------
+-- THE DINOSAUR in the mall: its long neck and tail slowly sway (only while you are close)
+------------------------------------------------------------------
+local function animatronicLoop()
+	local rest = {}
+	local list, listAt = {}, -10
+	while true do
+		task.wait(1 / 30)
+		local cp = camPos()
+		if inDubai() and cp then
+			local t = os.clock()
+			if t - listAt > 3 then
+				listAt = t
+				list = CollectionService:GetTagged("Animatronic")
+			end
+			for _, m in ipairs(list) do
+				local piv, side = m:GetAttribute("Pivot"), m:GetAttribute("Side")
+				if typeof(piv) == "Vector3" and typeof(side) == "Vector3" and m:IsDescendantOf(workspace) and (piv - cp).Magnitude < 260 then
+					local r = rest[m]
+					if not r then
+						r = m:GetPivot()
+						rest[m] = r
+					end
+					local yaw, pitch
+					if m:GetAttribute("Kind") == "tail" then
+						yaw = math.sin(t * 0.8) * 0.1 + math.sin(t * 2.1) * 0.015
+						pitch = math.sin(t * 0.45) * 0.02
+					else
+						-- looks slowly around, now and then lifting its head higher
+						yaw = math.sin(t * 0.3) * 0.17 + math.sin(t * 0.85) * 0.03
+						pitch = math.sin(t * 0.23 + 1) * 0.06
+					end
+					local rot = CFrame.fromAxisAngle(V(0, 1, 0), yaw) * CFrame.fromAxisAngle(side.Unit, pitch)
+					m:PivotTo(CFrame.new(piv) * rot * CFrame.new(-piv) * r)
+				end
+			end
+		else
+			task.wait(1)
+		end
+	end
+end
+
 function DX.init(g, act)
 	gui, Action = g, act
 	task.spawn(fountainLoop)
 	task.spawn(fishLoop)
+	task.spawn(animatronicLoop)
 	task.spawn(wheelLoop)
 	task.spawn(tanouraLoop)
 	task.spawn(adLoop)

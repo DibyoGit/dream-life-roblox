@@ -12333,170 +12333,242 @@ WB.louvreDetails = function(f, B, HW, HD, HH)
 	WB.pixPainting(f, CFrame.lookAt(B + V(-30, 8.5, HD / 2 - 0.8), B + V(-30, 8.5, 0)), 22, 9.4, WB.louvreArt.cana.rows, WB.louvreArt.cana.pal, "THE WEDDING FEAST AT CANA · Veronese, 1563")
 end
 
--- 🦕 the long-necked dinosaur skeleton in the Dubai mall: a real-looking mounted skeleton —
--- a curved spine with tall bony spines, ribs, hips, shoulder blades, four pillar legs with toes,
--- a long neck up to a small skull with peg teeth, a whip tail, steel mount rods and a museum plinth
+-- ⛲ REAL-LOOKING WATER for fountains: soft spray drops that stretch along their flight (not sparkly stars)
+WB.WATER_TEX = "rbxasset://textures/particles/smoke_main.dds"
+local function nseq(pts)
+	local k = {}
+	for _, p in ipairs(pts) do
+		table.insert(k, NumberSequenceKeypoint.new(p[1], p[2]))
+	end
+	return NumberSequence.new(k)
+end
+-- a spout of water from pos that rises about h studs and falls back (dirCF tilts it; rate = drops a second)
+WB.waterJet = function(parentPart, pos, h, dirCF, rate)
+	local a = Instance.new("Attachment")
+	a.Name = "Spout"
+	a.Parent = parentPart
+	a.WorldCFrame = CFrame.new(pos) * (dirCF or CFrame.new())
+	local g = 40
+	local v = math.sqrt(2 * g * h)
+	local pe = Instance.new("ParticleEmitter")
+	pe.Name = "WaterJet"
+	pe.Texture = WB.WATER_TEX
+	pe.Color = ColorSequence.new(C(232, 244, 255))
+	pe.LightEmission, pe.LightInfluence = 0.12, 1
+	pe.Size = nseq({ { 0, 0.4 }, { 0.6, 0.6 }, { 1, 1 } })
+	pe.Transparency = nseq({ { 0, 0.15 }, { 0.7, 0.4 }, { 1, 1 } })
+	pe.Speed = NumberRange.new(v * 0.95, v)
+	pe.SpreadAngle = Vector2.new(3, 3)
+	pe.Acceleration = V(0, -g, 0)
+	pe.Lifetime = NumberRange.new(2 * v / g * 0.9, 2 * v / g)
+	pe.Rate = rate or 40
+	pe.Orientation = Enum.ParticleOrientation.VelocityParallel
+	pe.Squash = nseq({ { 0, -0.8 }, { 1, -0.8 } })
+	pe.EmissionDirection = Enum.NormalId.Top
+	pe.Parent = a
+	-- a little white splash where it lands
+	local sp = Instance.new("ParticleEmitter")
+	sp.Name = "Splash"
+	sp.Texture = WB.WATER_TEX
+	sp.Color = ColorSequence.new(C(240, 248, 255))
+	sp.LightEmission, sp.LightInfluence = 0.1, 1
+	sp.Size = nseq({ { 0, 0.6 }, { 1, 1.8 } })
+	sp.Transparency = nseq({ { 0, 0.5 }, { 1, 1 } })
+	sp.Speed = NumberRange.new(1, 2.5)
+	sp.SpreadAngle = Vector2.new(80, 80)
+	sp.Acceleration = V(0, -6, 0)
+	sp.Lifetime = NumberRange.new(0.5, 0.8)
+	sp.Rate = math.max(4, (rate or 40) * 0.15)
+	sp.EmissionDirection = Enum.NormalId.Top
+	sp.Parent = a
+	return pe
+end
+-- once every city is built: every water spray in the world that still uses the default sparkly-star picture
+-- (fountains, waterfalls, splashes) gets the soft water look instead
+WB.polishWater = function(root)
+	local n = 0
+	for _, pe in ipairs(root:GetDescendants()) do
+		if pe:IsA("ParticleEmitter") and (pe.Texture == "" or string.find(pe.Texture, "sparkles", 1, true)) then
+			local c = pe.Color.Keypoints[1].Value
+			local watery = c.B >= 0.82 and c.G >= 0.7 and c.R >= 0.55 and c.B >= c.R
+			local falling = pe.Acceleration.Y < -5 or pe.EmissionDirection == Enum.NormalId.Bottom
+			if watery and falling then
+				n += 1
+				pe.Texture = WB.WATER_TEX
+				pe.LightEmission = math.min(pe.LightEmission, 0.15)
+				pe.LightInfluence = 1
+				local k = {}
+				for _, kp in ipairs(pe.Size.Keypoints) do
+					table.insert(k, NumberSequenceKeypoint.new(kp.Time, math.min(kp.Value * 1.5 + 0.1, 20), kp.Envelope))
+				end
+				pe.Size = NumberSequence.new(k)
+				pe.Orientation = Enum.ParticleOrientation.VelocityParallel
+				pe.Squash = nseq({ { 0, -0.6 }, { 1, -0.6 } })
+			end
+		end
+	end
+	return n
+end
+
+-- 🦕 the long-necked dinosaur in the Dubai mall: a life-size, lifelike DIPLODOCUS (an "animatronic" exhibit) —
+-- smooth olive-grey skin with a paler belly, a row of little spines down its back, pillar legs with toe nails,
+-- a long neck up to a small head (eyes, nostrils on top, a long mouth) and a whip tail. Its neck and tail
+-- slowly sway on your screen (tag Animatronic, see DubaiFX). It stands in a little prehistoric garden on a plinth.
 WB.dubaiDino = function(f, dp)
 	local nc = { CanCollide = false }
-	local bone, joint, dark = C(224, 210, 180), C(190, 170, 136), C(150, 130, 100)
-	-- skeleton frame: +Z runs from the head (-Z) to the tail (+Z), +Y up
+	local back, flank, belly, dark = C(92, 100, 78), C(118, 122, 96), C(178, 168, 136), C(58, 60, 48)
+	-- frame: +Z runs from the head (-Z) to the tail (+Z), +Y up
 	local function J(x, y, z)
 		return (dp * CFrame.new(x, y, z)).Position
 	end
-	local function rod(a, b, th, col)
-		local l = (b - a).Magnitude
-		if l < 0.05 then
-			return
-		end
-		local p = box(f, V(l + th * 0.3, th, th), CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, math.rad(90), 0), col or bone, M.Limestone, nc)
-		p.Shape = Enum.PartType.Cylinder
+	local function E(parent, size, cf, col)
+		local p = box(parent, size, cf, col, SMOOTH, nc)
+		local m = Instance.new("SpecialMesh")
+		m.MeshType = Enum.MeshType.Sphere
+		m.Parent = p
 		return p
 	end
-	-- the plinth: dark granite with a gold edge and a plaque
+	-- the plinth: dark granite with a gold edge, sand and rocks, ferns and cycads (a prehistoric garden)
 	box(f, V(16, 1.2, 62), dp * CFrame.new(0, 0.6, 6), C(55, 55, 60), M.Granite)
 	box(f, V(16.4, 0.3, 62.4), dp * CFrame.new(0, 1.3, 6), C(212, 175, 55), M.Metal)
-	box(f, V(15.4, 0.1, 61.4), dp * CFrame.new(0, 1.42, 6), C(190, 175, 140), M.Sand, nc)
-	for _, r in ipairs({ { -7, 2.5 }, { 5, 0.5 }, { -3.5, 9 }, { 4, 14 }, { -2, -1 } }) do
-		ball(f, r[2] * 0.5 + 0.6, J(r[1] * 0.9, 1.5, r[2] * 2), C(150, 130, 100), M.Rock, nc)
+	box(f, V(15.4, 0.1, 61.4), dp * CFrame.new(0, 1.42, 6), C(150, 128, 92), M.Ground, nc)
+	for _, r in ipairs({ { -6.5, -20, 2.2 }, { 5.8, -3, 1.6 }, { -5.5, 14, 2.6 }, { 6, 24, 1.8 }, { -6, 32, 1.4 } }) do
+		E(f, V(r[3] * 1.4, r[3], r[3] * 1.2), (dp * CFrame.new(r[1], 1.5, r[2])), C(120, 108, 88))
 	end
-	-- the spine curve (z, y): head high up front, back, then the long tail sweeping down
-	local curve = {
-		{ -30, 21 }, { -27.5, 20.3 }, { -25, 19 }, { -22, 17.4 }, { -19, 15.8 }, { -16, 14.4 }, { -13, 13.4 }, { -10, 12.8 },
-		{ -6, 12.8 }, { -3, 13.1 }, { 0, 13.4 }, { 2.5, 13.4 }, { 5, 13 }, { 8, 12.2 }, { 11, 11.2 }, { 14, 10 }, { 17, 8.8 },
-		{ 20, 7.6 }, { 23, 6.5 }, { 26, 5.5 }, { 29, 4.7 }, { 32, 4.1 }, { 35, 3.6 }, { 38, 3.2 }, { 41, 2.9 }, { 44, 2.7 },
-	}
-	local pts = {}
-	for i, c in ipairs(curve) do
-		pts[i] = V(0, c[2], c[1])
-	end
-	local cum = { 0 }
-	for i = 2, #pts do
-		cum[i] = cum[i - 1] + (pts[i] - pts[i - 1]).Magnitude
-	end
-	local function along(s)
-		for i = 2, #pts do
-			if cum[i] >= s then
-				local u = (s - cum[i - 1]) / (cum[i] - cum[i - 1])
-				return pts[i - 1]:Lerp(pts[i], u), (pts[i] - pts[i - 1]).Unit
-			end
+	local function fern(x, z, s)
+		local c0 = J(x, 1.5, z)
+		for k = 0, 6 do
+			local a = k / 7 * math.pi * 2 + x
+			local cf = CFrame.new(c0) * CFrame.Angles(0, a, 0) * CFrame.Angles(math.rad(-35), 0, 0)
+			box(f, V(0.9 * s, 0.1, 3.4 * s), cf * CFrame.new(0, 0, -1.6 * s), k % 2 == 0 and C(60, 120, 50) or C(78, 138, 58), M.LeafyGrass, nc)
 		end
-		return pts[#pts], (pts[#pts] - pts[#pts - 1]).Unit
 	end
-	local total = cum[#cum]
-	local sNeck = cum[8] -- the shoulders
-	local sHip = cum[11]
-	local s = 3.2
-	while s < total do
-		local p, t = along(s)
-		local th, spine, chev
-		if s < sNeck then
-			local u = s / sNeck
-			th, spine = 0.6 + 0.7 * u, 0.4 + 0.6 * u -- the neck: thin, short spines
-		elseif s < sHip + 3 then
-			th, spine = 1.4, 2.6 -- the back: thick, tall spines
-		else
-			local u = (s - sHip - 3) / (total - sHip - 3)
-			th, spine, chev = 1.3 - 1.05 * u, 2.2 * (1 - u) ^ 1.6, 1.6 * (1 - u) ^ 1.3
+	for _, q in ipairs({ { 5.5, -20, 1 }, { -5.8, -10, 0.8 }, { 5.6, 8, 1.1 }, { -5.8, 22, 0.9 }, { 5.2, 34, 0.8 }, { -4.5, 2, 0.7 } }) do
+		fern(q[1], q[2], q[3])
+	end
+	-- a cycad (a palm-like plant from the dinosaur age)
+	vcyl(f, 3, 1.2, J(-6, 3, -1), C(110, 86, 60), M.Wood)
+	fern(-6, -1, 1.2)
+	for _, q in ipairs({ { -6, 4.5, -1 } }) do
+		local c0 = J(q[1], q[2], q[3])
+		for k = 0, 7 do
+			local cf = CFrame.new(c0) * CFrame.Angles(0, k / 8 * math.pi * 2, 0) * CFrame.Angles(math.rad(25), 0, 0)
+			box(f, V(0.8, 0.1, 3.6), cf * CFrame.new(0, 0, -1.8), C(56, 112, 48), M.LeafyGrass, nc)
 		end
-		local cf = CFrame.lookAt(J(p.X, p.Y, p.Z), J(p.X, p.Y, p.Z) + (dp.Rotation * CFrame.new(t)).Position)
-		local cen = box(f, V(th, th, th * 0.9 + 0.2), cf, bone, M.Limestone, nc)
-		cen.Shape = Enum.PartType.Cylinder
-		cen.CFrame = cf * CFrame.Angles(0, math.rad(90), 0)
-		box(f, V(th * 0.28 + 0.12, th * 0.5, th * 0.4), cf * CFrame.new(0, 0, th * 0.5), joint, M.Limestone, nc)
-		if spine > 0.15 then
-			box(f, V(th * 0.25 + 0.1, spine, th * 0.45), cf * CFrame.new(0, th * 0.4 + spine / 2, 0) * CFrame.Angles(math.rad(-12), 0, 0), bone, M.Limestone, nc)
-			if s >= sNeck and s < sHip + 3 then
-				for _, sx in ipairs({ -1, 1 }) do
-					box(f, V(th * 0.9, 0.3, 0.4), cf * CFrame.new(sx * th * 0.6, th * 0.15, 0) * CFrame.Angles(0, 0, sx * 0.25), joint, M.Limestone, nc)
+	end
+
+	-- the moving parts live in their own models, so your screen can sway them
+	local neckM = Instance.new("Model")
+	neckM.Name = "DinoNeck"
+	neckM.Parent = f
+	local tailM = Instance.new("Model")
+	tailM.Name = "DinoTail"
+	tailM.Parent = f
+
+	-- a smooth tube of overlapping ovals along a curve of (z, y, half width, half height) points,
+	-- with a paler belly underneath and little spines along the top
+	local function tube(parent, pts, step, spineEvery)
+		local n = 0
+		for i = 1, #pts - 1 do
+			local a, b = pts[i], pts[i + 1]
+			local pa, pb = V(0, a[2], a[1]), V(0, b[2], b[1])
+			local len = (pb - pa).Magnitude
+			local k = math.max(1, math.floor(len / step + 0.5))
+			for j = 0, k - 1 do
+				local u = j / k
+				local p = pa:Lerp(pb, u)
+				local rw = a[3] + (b[3] - a[3]) * u
+				local rh = a[4] + (b[4] - a[4]) * u
+				local dir = (pb - pa).Unit
+				local wp = J(p.X, p.Y, p.Z)
+				local cf = CFrame.lookAt(wp, wp + (dp.Rotation * CFrame.new(dir)).Position, (dp.Rotation * CFrame.new(0, 1, 0)).Position)
+				local seg = math.max(step * 2.1, rw * 1.6)
+				n += 1
+				E(parent, V(rw * 2, rh * 2, seg), cf, n % 3 == 0 and back:Lerp(flank, 0.3) or back)
+				E(parent, V(rw * 1.7, rh * 1.4, seg * 0.95), cf * CFrame.new(0, -rh * 0.38, 0), belly)
+				if spineEvery and n % spineEvery == 0 and rh > 0.3 then
+					E(parent, V(math.max(0.18, rw * 0.22), math.max(0.25, rh * 0.42), math.max(0.4, rw * 0.5)), cf * CFrame.new(0, rh * 0.95, 0), dark)
 				end
 			end
 		end
-		if chev and chev > 0.2 then
-			box(f, V(0.2, chev, 0.3), cf * CFrame.new(0, -th * 0.4 - chev / 2, 0) * CFrame.Angles(math.rad(20), 0, 0), joint, M.Limestone, nc)
-		end
-		s += (s < sNeck) and 1.1 or 1.25
 	end
-	-- the ribs: curved bars hanging from the back on both sides, deepest in the middle of the chest
-	local zr = -10
-	while zr <= 1.5 do
-		local u = (zr + 10) / 11.5
-		local depth = 5.6 * math.sin(math.pi * (0.25 + 0.7 * u)) + 1.6
-		local yb = 12.9 + (zr + 10) * 0.05
+	-- THE NECK (from the head down to the shoulders)
+	tube(neckM, {
+		{ -31.0, 21.2, 0.72, 0.8 }, { -28, 20.4, 0.82, 0.95 }, { -25, 19.0, 0.95, 1.1 }, { -22, 17.4, 1.1, 1.3 },
+		{ -19, 15.9, 1.3, 1.6 }, { -16, 14.6, 1.6, 2.0 }, { -13, 13.6, 2.1, 2.6 }, { -10.5, 12.9, 2.7, 3.1 },
+	}, 1.1, 2)
+	-- THE HEAD: a small skull, a rounded snout, a long mouth, eyes and nostrils high on top
+	local hcf = CFrame.lookAt(J(0, 21.3, -31.8), J(0, 20.6, -35), (dp.Rotation * CFrame.new(0, 1, 0)).Position)
+	E(neckM, V(1.9, 1.7, 3.4), hcf * CFrame.new(0, 0, -0.5), back)
+	E(neckM, V(1.5, 1.1, 2.3), hcf * CFrame.new(0, -0.25, -2.1), flank)
+	E(neckM, V(1.35, 0.6, 2.9), hcf * CFrame.new(0, -0.72, -1.5), belly)
+	box(neckM, V(1.42, 0.06, 2.4), hcf * CFrame.new(0, -0.5, -1.9), C(50, 40, 36), SMOOTH, nc)
+	for _, sx in ipairs({ -1, 1 }) do
+		ball(neckM, 0.42, (hcf * CFrame.new(sx * 0.74, 0.25, -0.6)).Position, C(20, 16, 12), M.Glass, { CanCollide = false, Reflectance = 0.3 })
+		ball(neckM, 0.12, (hcf * CFrame.new(sx * 0.9, 0.33, -0.7)).Position, C(255, 255, 255), M.Neon, nc)
+		E(neckM, V(0.6, 0.2, 0.7), hcf * CFrame.new(sx * 0.68, 0.48, -0.55), dark) -- brow
+		E(neckM, V(0.28, 0.16, 0.42), hcf * CFrame.new(sx * 0.24, 0.8, -0.2), C(40, 36, 30)) -- nostrils
+	end
+
+	-- THE BODY: shoulders, a deep barrel chest, the hips, and a paler belly
+	E(f, V(7.2, 8, 9), (dp * CFrame.new(0, 10.9, -8.5)), back)
+	E(f, V(8.4, 8.8, 15), (dp * CFrame.new(0, 10.4, -2)), back)
+	E(f, V(7.8, 8.6, 9.5), (dp * CFrame.new(0, 11.6, 4.6)), back)
+	E(f, V(7, 5.4, 13.5), (dp * CFrame.new(0, 7.7, -2.5)), belly)
+	E(f, V(8.6, 3, 13), (dp * CFrame.new(0, 9.2, -2.2)), flank)
+	-- skin folds and a few darker patches on the flanks
+	for _, q in ipairs({ { -7, 11.6 }, { -3, 12.4 }, { 1, 12.2 }, { 5, 12.8 } }) do
 		for _, sx in ipairs({ -1, 1 }) do
-			local a = J(sx * 0.5, yb, zr)
-			local b = J(sx * 2.2, yb - depth * 0.15, zr + 0.2)
-			local c = J(sx * 3.0, yb - depth * 0.55, zr + 0.5)
-			local d = J(sx * 2.4, yb - depth * 0.9, zr + 0.6)
-			local e = J(sx * 1.2, yb - depth, zr + 0.4)
-			rod(a, b, 0.38)
-			rod(b, c, 0.34)
-			rod(c, d, 0.3)
-			rod(d, e, 0.24, joint)
+			E(f, V(0.5, 2.4, 1.6), (dp * CFrame.new(sx * 3.95, q[2] - 1, q[1])) * CFrame.Angles(0, 0, sx * 0.3), dark:Lerp(back, 0.5))
 		end
-		zr += 1.35
 	end
-	-- belly ribs (gastralia): a thin row under the chest
-	for zz = -8, 0, 1.6 do
-		rod(J(-1.4, 7.4 + zz * 0.04, zz), J(1.4, 7.4 + zz * 0.04, zz), 0.16, joint)
+	for z = -10, 7, 1.6 do
+		local y = 14.6 + math.sin((z + 10) / 17 * math.pi) * 0.9
+		E(f, V(0.4, 1.1, 1.1), (dp * CFrame.new(0, y, z)), dark)
 	end
-	-- the shoulder blades and the hip bones
-	for _, sx in ipairs({ -1, 1 }) do
-		box(f, V(0.4, 5.6, 2), dp * CFrame.new(sx * 2.5, 10.4, -9.6) * CFrame.Angles(math.rad(-28), 0, sx * 0.18), bone, M.Limestone, nc)
-		box(f, V(0.5, 3.4, 6), dp * CFrame.new(sx * 2.2, 12.2, 1.8) * CFrame.Angles(0, 0, sx * 0.22), bone, M.Limestone, nc)
-		rod(J(sx * 1.8, 10.6, 0.6), J(sx * 0.6, 7.4, -1.8), 0.6) -- pubis
-		rod(J(sx * 1.8, 10.6, 3), J(sx * 0.6, 7.8, 5.6), 0.5) -- ischium
-	end
-	-- the four pillar legs (front legs a little shorter), with knee joints and spreading toes
-	local function leg(x, z, topY, big, front)
-		local hip = J(x, topY, z)
-		local knee = J(x * 1.06, topY * 0.5 + 0.6, z + (front and 0.4 or -0.6))
-		local ankle = J(x * 1.08, 2.6, z + (front and -0.2 or 0.4))
-		rod(hip, knee, big)
-		ball(f, big * 1.15, knee, joint, M.Limestone, nc)
-		rod(knee, ankle, big * 0.8)
-		rod(J(x * 1.08 + 0.25, topY * 0.5 + 0.4, z), J(x * 1.08 + 0.25, 2.8, z + (front and -0.2 or 0.4)), big * 0.45, joint)
-		ball(f, big * 0.95, ankle, joint, M.Limestone, nc)
-		ball(f, big * 1.3, hip, joint, M.Limestone, nc)
-		for k = -2, 2 do
-			local toe = J(x * 1.08 + k * 0.32, 1.7, z - 1.6 + math.abs(k) * 0.2 + (front and -0.2 or 0.4))
-			rod(ankle, toe, 0.32, bone)
-			if not front and math.abs(k) < 2 then
-				box(f, V(0.2, 0.3, 0.7), CFrame.lookAt(toe, toe + (toe - ankle)), dark, M.Limestone, nc) -- claws
-			end
+	-- THE TAIL (from the hips to the whip-thin tip)
+	tube(tailM, {
+		{ 7, 12.6, 3.0, 3.4 }, { 10, 12.0, 2.6, 3.0 }, { 13, 11.0, 2.2, 2.6 }, { 16, 9.9, 1.9, 2.2 }, { 19, 8.8, 1.6, 1.85 },
+		{ 22, 7.7, 1.35, 1.55 }, { 25, 6.7, 1.1, 1.3 }, { 28, 5.8, 0.9, 1.05 }, { 31, 5.0, 0.72, 0.85 }, { 34, 4.4, 0.56, 0.66 },
+		{ 37, 3.9, 0.42, 0.5 }, { 40, 3.5, 0.3, 0.36 }, { 43, 3.2, 0.2, 0.25 }, { 46, 3.0, 0.12, 0.15 },
+	}, 1.2, 2)
+
+	-- FOUR PILLAR LEGS: big thighs, thick shins, round feet with toe nails
+	local function leg(x, z, front)
+		local s = front and 0.88 or 1
+		E(f, V(3.4 * s, 7 * s, 4.4 * s), (dp * CFrame.new(x, front and 8.6 or 9.2, z)), back)
+		E(f, V(2.6 * s, 6.2, 2.8 * s), (dp * CFrame.new(x * 1.04, 4.4, z - 0.2)), flank)
+		E(f, V(2.6 * s + 0.4, 1.0, 2.2 * s + 0.4), (dp * CFrame.new(x * 1.04, 6.4, z - 0.2)), back) -- knee
+		E(f, V(3.2 * s, 1.5, 3.6 * s), (dp * CFrame.new(x * 1.04, 2.15, z - 0.4)), flank:Lerp(dark, 0.3))
+		for k = -1, 1 do
+			ball(f, 0.5, J(x * 1.04 + k * 0.8 * s, 1.75, z - 0.4 - 1.6 * s + math.abs(k) * 0.3), C(70, 62, 50), SMOOTH, nc)
 		end
 	end
 	for _, sx in ipairs({ -1, 1 }) do
-		leg(sx * 2.4, -9, 10.2, 0.9, true)
-		leg(sx * 2.6, 1.8, 11.4, 1.1, false)
+		leg(sx * 2.7, -9, true)
+		leg(sx * 3.0, 4.4, false)
 	end
-	-- the skull: long and low, a rounded snout, big eye holes, a jaw with peg teeth
-	local head, ht = along(1.2)
-	local hcf = CFrame.lookAt(J(0, 21.3, -31.4), J(0, 20.8, -35))
-	box(f, V(1.6, 1.5, 3.2), hcf, bone, M.Limestone, nc)
-	box(f, V(1.3, 0.9, 1.6), hcf * CFrame.new(0, -0.15, -2.2), bone, M.Limestone, nc)
-	box(f, V(1.3, 0.35, 3.6), hcf * CFrame.new(0, -1, -0.8), joint, M.Limestone, nc)
-	for _, sx in ipairs({ -1, 1 }) do
-		box(f, V(0.1, 0.6, 0.7), hcf * CFrame.new(sx * 0.78, 0.2, 0.4), C(40, 30, 25), SMOOTH, nc) -- eye holes
-		box(f, V(0.1, 0.4, 0.8), hcf * CFrame.new(sx * 0.66, 0.15, -1.8), C(60, 45, 35), SMOOTH, nc) -- nose holes
-		for k = 0, 4 do
-			box(f, V(0.12, 0.45, 0.12), hcf * CFrame.new(sx * 0.5, -0.65, -2.7 + k * 0.32), C(245, 240, 225), SMOOTH, nc) -- teeth
-		end
-	end
-	rod(J(0, 20.8, -29.8), J(0, 21.3, -31), 0.6) -- top of the neck into the skull
-	-- the steel mount: thin black rods from the plinth up to the spine
-	for _, q in ipairs({ { -20, 15.8 }, { -4, 12.9 }, { 9, 11.9 }, { 22, 6.8 }, { 34, 3.8 } }) do
-		box(f, V(0.18, q[2] - 1.5, 0.18), dp * CFrame.new(0, 1.5 + (q[2] - 1.5) / 2 - 0.6, q[1]), C(30, 30, 32), M.Metal, nc)
-	end
-	-- a low glass barrier round the plinth, a plaque and spotlights
+
+	-- tell the players' screens how to sway the neck and the tail
+	neckM:SetAttribute("Pivot", J(0, 12.9, -10.5))
+	neckM:SetAttribute("Side", (dp.Rotation * CFrame.new(1, 0, 0)).Position)
+	neckM:SetAttribute("Kind", "neck")
+	tailM:SetAttribute("Pivot", J(0, 12.4, 7))
+	tailM:SetAttribute("Side", (dp.Rotation * CFrame.new(1, 0, 0)).Position)
+	tailM:SetAttribute("Kind", "tail")
+	CollectionService:AddTag(neckM, "Animatronic")
+	CollectionService:AddTag(tailM, "Animatronic")
+
+	-- a low glass barrier round the plinth, a plaque and warm spotlights
 	for _, sx in ipairs({ -1, 1 }) do
 		box(f, V(0.2, 2.4, 60), dp * CFrame.new(sx * 9, 2.6, 6), C(200, 225, 235), M.Glass, { Transparency = 0.6 })
 	end
-	local pl = sign(f, "🦕 DIPLODOCUS · a long-necked plant-eater · 155 million years old · 24 m long", dp * CFrame.new(0, 2.6, -25.4) * CFrame.Angles(0, math.pi, 0), V(10, 1.6, 0.2), C(30, 30, 34), C(240, 225, 180))
+	local pl = sign(f, "🦕 DIPLODOCUS · a long-necked plant-eater · lived 155 million years ago · 24 m long", dp * CFrame.new(0, 2.6, -25.4) * CFrame.Angles(0, math.pi, 0), V(10, 1.6, 0.2), C(30, 30, 34), C(240, 225, 180))
 	pl.CanCollide = false
 	for _, q in ipairs({ { -7, -14 }, { 7, 0 }, { -7, 16 }, { 7, 30 } }) do
 		local lp = box(f, V(0.6, 0.6, 0.6), CFrame.lookAt(J(q[1], 1.8, q[2]), J(0, 12, q[2])), C(30, 30, 32), M.Metal, nc)
 		local l = Instance.new("SpotLight")
-		l.Face, l.Range, l.Brightness, l.Angle = Enum.NormalId.Front, 24, 1.5, 55
+		l.Face, l.Range, l.Brightness, l.Angle = Enum.NormalId.Front, 24, 1.3, 55
 		l.Color = C(255, 240, 210)
 		l.Parent = lp
 	end
@@ -13947,31 +14019,331 @@ WB.dubaiMall = function(z)
 		dpos = W(-6, 3, 2)
 	end
 	local dl = box(f, V(1, 1, 1), CFrame.new(dpos), C(0, 0, 0), SMOOTH, { Transparency = 1, CanCollide = false })
-	label(dl, "🦕 A real-size dinosaur skeleton (155 million years old!)", 24, C(255, 240, 200), 16, 2.2)
+	label(dl, "🦕 A life-size Diplodocus — watch it move! (155 million years old)", 24, C(255, 240, 200), 16, 2.2)
 
-	-- SHOPS (made-up names)
-	local names = { "STARLIGHT FASHION", "GOLDEN SOUK JEWELS", "TOY PLANET", "GADGET GALAXY", "SWEET DATES CO.", "SPORTY STEPS", "BOOK OASIS", "PERFUME PALACE", "PIXEL GAMES", "CANDY DUNES", "SUNNY SHADES" }
-	local spots = {
-		{ -99, -30, -90 }, { -99, 2, -90 }, { 99, -30, 90 }, { 99, 2, 90 },
-		{ -15, 46.2, 0 }, { 12, 46.2, 0 }, { 85, 46.2, 0 },
-		{ -75, -46.2, 180 }, { -48, -46.2, 180 }, { -24, -46.2, 180 }, { 24, -46.2, 180 },
-	}
-	for i, sp in ipairs(spots) do
-		local cf = mc * CFrame.new(sp[1], 6.4, sp[2]) * CFrame.Angles(0, math.rad(sp[3]), 0)
-		local col = Color3.fromHSV((i * 0.11) % 1, 0.45, 0.85)
-		box(f, V(22, 11, 0.6), cf, col, SMOOTH)
-		box(f, V(7, 8, 0.4), cf * CFrame.new(-6, -1.5, -0.4), C(30, 30, 34), SMOOTH, nc)
-		box(f, V(11, 6.5, 0.3), cf * CFrame.new(4.5, -1.2, -0.4), C(170, 200, 215), M.Glass, { Transparency = 0.3 })
-		for k = 0, 2 do
-			box(f, V(1.6, 1.6 + k * 0.6, 0.8), cf * CFrame.new(1.5 + k * 3, -3.6 + k * 0.3, -1.1), Color3.fromHSV((i * 0.11 + k * 0.2) % 1, 0.6, 0.9), SMOOTH, nc)
-		end
-		sign(f, names[i], cf * CFrame.new(0, 4.3, -0.4), V(19, 1.8, 0.2), C(30, 30, 34), col:Lerp(C(255, 255, 255), 0.5))
+	-- ✨ GRAND INTERIOR: inlaid marble floor, gold-capped columns, crystal chandeliers and palm planters
+	local marbleW, marbleB = C(246, 242, 234), C(214, 200, 176)
+	-- the eight-point star medallion inside the entrance, and gold lines along the main walk
+	for k = 0, 1 do
+		P(V(13, 0.06, 13), 0, 0.33, -33, k == 0 and marbleB or gold, k == 0 and M.Marble or M.Metal, { CanCollide = false, CFrame = mc * CFrame.new(0, 0.33 + k * 0.01, -33) * CFrame.Angles(0, math.rad(45 * k), 0) })
 	end
+	P(V(8.6, 0.06, 8.6), 0, 0.35, -33, marbleW, M.Marble, { CanCollide = false, CFrame = mc * CFrame.new(0, 0.35, -33) * CFrame.Angles(0, math.rad(22.5), 0) })
+	for _, lz in ipairs({ -12, 15 }) do
+		P(V(170, 0.05, 0.5), 0, 0.33, lz, gold, M.Metal, nc)
+	end
+	for x = -80, 80, 20 do
+		P(V(0.5, 0.05, 27), x, 0.33, 1.5, C(190, 176, 150), M.Marble, nc)
+	end
+	-- columns
+	for _, q in ipairs({ { -40, -12 }, { 40, -12 }, { -40, 22 }, { 40, 22 } }) do
+		local cp = W(q[1], 0.3, q[2])
+		vcyl(f, 29.4, 2.4, cp + V(0, 14.7, 0), marbleW, M.Marble)
+		vcyl(f, 1.2, 3.4, cp + V(0, 0.6, 0), gold, M.Metal)
+		vcyl(f, 1.4, 3.6, cp + V(0, 28.3, 0), gold, M.Metal)
+		vcyl(f, 0.4, 2.8, cp + V(0, 6, 0), gold, M.Metal, nc)
+	end
+	-- crystal chandeliers: a gold ring, rings of glass drops and a glowing heart
+	local function chandelier(x, zz, r)
+		local top = W(x, 29.6, zz)
+		local cy = top.Y - 6
+		box(f, V(0.2, 5, 0.2), CFrame.new(top - V(0, 2.5, 0)), gold, M.Metal, nc)
+		local core = ball(f, 2, V(top.X, cy, top.Z), C(255, 246, 220), M.Neon, nc)
+		local l = Instance.new("PointLight")
+		l.Range, l.Brightness, l.Color = 34, 1.1, C(255, 238, 205)
+		l.Parent = core
+		for tier = 1, 3 do
+			local rr = r * (1 - (tier - 1) * 0.28)
+			local ty = cy + 1.2 - tier * 1.1
+			local n = 10 + 6 * (3 - tier)
+			for k = 0, n - 1 do
+				local a = k / n * math.pi * 2
+				local p = V(top.X + math.cos(a) * rr, ty, top.Z + math.sin(a) * rr)
+				box(f, V(rr * 2 * math.pi / n + 0.1, 0.25, 0.25), CFrame.lookAt(p, V(top.X, ty, top.Z)) * CFrame.Angles(0, math.rad(90), 0), gold, M.Metal, nc)
+				ball(f, 0.55, p - V(0, 0.6, 0), C(235, 245, 255), M.Glass, { CanCollide = false, Transparency = 0.15, Reflectance = 0.35 })
+				if k % 2 == 0 then
+					ball(f, 0.35, p - V(0, 1.3, 0), C(255, 250, 235), M.Neon, nc)
+				end
+			end
+		end
+		ball(f, 0.8, V(top.X, cy - 3.2, top.Z), C(235, 245, 255), M.Glass, { CanCollide = false, Transparency = 0.1, Reflectance = 0.4 })
+	end
+	chandelier(0, -30, 4.5)
+	chandelier(-68, -23, 4)
+	chandelier(72, -27, 4)
+	-- palms in marble planters
+	for _, q in ipairs({ { -18, -28 }, { 18, -28 }, { 60, 18 }, { -60, 12 } }) do
+		local pp = W(q[1], 0.3, q[2])
+		vcyl(f, 2.4, 5, pp + V(0, 1.2, 0), marbleW, M.Marble)
+		vcyl(f, 0.3, 5.3, pp + V(0, 2.5, 0), gold, M.Metal, nc)
+		vcyl(f, 0.2, 4.4, pp + V(0, 2.45, 0), C(90, 70, 50), M.Ground, nc)
+		palm(f, pp + V(0, 2.4, 0))
+	end
+
+	-- 🛍️ SHOPS (made-up names): real shop units you can walk into, each with its own displays,
+	-- and a second floor of shops above them behind a glass balcony
+	local SW, SD, SH = 20, 9, 12
+	local shops = {
+		{ "STARLIGHT FASHION", "fashion", C(236, 222, 228) }, { "GOLDEN SOUK JEWELS", "jewels", C(40, 34, 30) },
+		{ "TOY PLANET", "toys", C(255, 236, 160) }, { "GADGET GALAXY", "gadgets", C(30, 34, 44) },
+		{ "SWEET DATES CO.", "sweets", C(240, 226, 200) }, { "SPORTY STEPS", "shoes", C(225, 230, 236) },
+		{ "BOOK OASIS", "books", C(200, 170, 130) }, { "PERFUME PALACE", "perfume", C(244, 232, 240) },
+		{ "PIXEL GAMES", "games", C(28, 24, 48) }, { "CANDY DUNES", "candy", C(255, 220, 236) },
+		{ "SUNNY SHADES", "shades", C(236, 240, 244) }, { "DESERT BEANS CAFÉ", "cafe", C(214, 186, 150) },
+		{ "FALCON SPORTS", "sports", C(220, 232, 225) },
+	}
+	local upper = {
+		"ROYAL ABAYA", "OUD & AMBER", "LITTLE CAMEL KIDS", "GALAXY PHONES", "PEARL DIVER GIFTS", "SAND & SILK HOME",
+		"FALCON WATCHES", "DUNE DENIM", "MOONLIGHT BEAUTY", "ZEST JUICE BAR", "HAPPY PAWS PETS", "ARABIAN LAMPS", "SKY HIGH SPORTS",
+	}
+	local spots = {
+		{ -17, 46.4, 0 }, { 5, 46.4, 0 }, { 27, 46.4, 0 }, { 84, 46.4, 0 },
+		{ 98.4, 2, 90 }, { 98.4, 26, 90 },
+		{ -98.4, -30, -90 }, { -98.4, -7, -90 }, { -98.4, 16, -90 },
+		{ -75, -46.4, 180 }, { -48, -46.4, 180 }, { -24, -46.4, 180 }, { 24, -46.4, 180 },
+	}
+	local function rnd(i, k)
+		return Color3.fromHSV(((i * 0.137) + k * 0.21) % 1, 0.55, 0.9)
+	end
+	-- a shop dummy wearing an outfit
+	local function mannequin(U, x, zz, top, bottom)
+		local skin = C(236, 236, 232)
+		box(f, V(1.4, 0.2, 1.4), U * CFrame.new(x, 0.2, zz), C(40, 40, 44), M.Metal, nc)
+		box(f, V(0.2, 1.2, 0.2), U * CFrame.new(x, 0.9, zz), C(40, 40, 44), M.Metal, nc)
+		box(f, V(1.5, 2.4, 0.8), U * CFrame.new(x, 2.7, zz), bottom, M.Fabric, nc)
+		box(f, V(1.9, 2.4, 0.95), U * CFrame.new(x, 5, zz), top, M.Fabric, nc)
+		for _, s in ipairs({ -1, 1 }) do
+			box(f, V(0.5, 2.3, 0.55), U * CFrame.new(x + s * 1.2, 4.9, zz) * CFrame.Angles(0, 0, s * 0.12), top, M.Fabric, nc)
+		end
+		ball(f, 1.1, (U * CFrame.new(x, 6.9, zz)).Position, skin, SMOOTH, nc)
+	end
+	local function shelfWall(U, w, rows, item)
+		for r = 1, rows do
+			local y = 1.2 + (r - 1) * 2.4
+			box(f, V(w, 0.2, 1.6), U * CFrame.new(0, y, -1.2), C(245, 245, 245), SMOOTH, nc)
+			item(y + 0.1)
+		end
+	end
+	local keepers = 0
+	for i, sp in ipairs(spots) do
+		local info = shops[i]
+		local name, kind, wallCol = info[1], info[2], info[3]
+		local U = mc * CFrame.new(sp[1], 0.3, sp[2]) * CFrame.Angles(0, math.rad(sp[3]), 0)
+		local function S(size, x, y, zz, col, mat, extra)
+			return box(f, size, U * CFrame.new(x, y, zz), col, mat, extra)
+		end
+		local function Wp(x, y, zz)
+			return (U * CFrame.new(x, y, zz)).Position
+		end
+		local accent = rnd(i, 0)
+		-- the unit: floor, walls, ceiling and a back wall in the shop's colour
+		S(V(SW, 0.1, SD), 0, 0.05, -SD / 2, (kind == "cafe" or kind == "books") and C(150, 108, 72) or C(232, 228, 220), (kind == "cafe" or kind == "books") and M.WoodPlanks or M.Marble, nc)
+		for _, s in ipairs({ -1, 1 }) do
+			S(V(0.5, SH, SD), s * (SW / 2 - 0.25), SH / 2, -SD / 2, cream, M.Marble)
+		end
+		S(V(SW, 0.5, SD + 0.6), 0, SH + 0.25, -SD / 2 - 0.3, cream, M.Marble)
+		S(V(SW - 1, SH - 0.6, 0.3), 0, SH / 2, -0.25, wallCol, SMOOTH)
+		local strip = S(V(SW - 4, 0.15, 1), 0, SH - 0.1, -SD / 2, C(255, 248, 232), M.Neon, nc)
+		local l = Instance.new("PointLight")
+		l.Range, l.Brightness, l.Color = 15, 0.9, C(255, 242, 220)
+		l.Parent = strip
+		-- the shop front: a fascia with the name, glass windows either side of an open doorway, gold frames
+		S(V(SW + 0.4, 2.6, 0.6), 0, SH - 1.3, -SD, C(34, 30, 28), M.Metal)
+		sign(f, name, U * CFrame.new(0, SH - 1.3, -SD - 0.35), V(SW - 3, 1.9, 0.15), C(34, 30, 28), kind == "jewels" and gold or accent:Lerp(C(255, 255, 255), 0.45))
+		for _, s in ipairs({ -1, 1 }) do
+			local ww = SW / 2 - 4
+			local wx = s * (3.5 + ww / 2)
+			S(V(ww, 0.9, 0.6), wx, 0.45, -SD, C(60, 56, 54), M.Marble)
+			S(V(ww, SH - 3.5, 0.2), wx, 0.9 + (SH - 3.5) / 2, -SD, C(200, 225, 235), M.Glass, { Transparency = 0.6, Reflectance = 0.12 })
+			S(V(0.35, SH - 2.6, 0.7), s * 3.5, (SH - 2.6) / 2, -SD, gold, M.Metal)
+			S(V(0.35, SH - 2.6, 0.7), s * (SW / 2 - 0.4), (SH - 2.6) / 2, -SD, gold, M.Metal)
+		end
+		-- what's inside
+		if kind == "fashion" or kind == "sports" then
+			for k, x in ipairs({ -7, 7, -2.5 }) do
+				local top = kind == "sports" and ({ C(200, 30, 40), C(30, 90, 200), C(250, 250, 250) })[k] or rnd(i, k)
+				mannequin(U, x, x == -2.5 and -4.5 or -SD + 1.6, top, kind == "sports" and C(250, 250, 250) or rnd(i, k + 2))
+			end
+			-- clothes rail with hanging shirts
+			S(V(9, 0.15, 0.15), 4, 6.2, -1.6, C(200, 200, 205), M.Metal, nc)
+			for k = 0, 8 do
+				S(V(0.25, 3.2, 2), 0.2 + k * 0.95, 4.5, -1.6, kind == "sports" and ({ C(200, 30, 40), C(30, 90, 200), C(255, 210, 40) })[k % 3 + 1] or rnd(i, k), M.Fabric, nc)
+			end
+			if kind == "sports" then
+				for k = 0, 4 do
+					ball(f, 1.1, Wp(-6 + k * 1.3, 1.9, -1.6), k % 2 == 0 and C(250, 250, 250) or C(30, 30, 30), SMOOTH, nc)
+				end
+				S(V(7, 1.2, 1.6), -4.5, 0.7, -1.6, C(60, 60, 64), M.Metal, nc)
+			end
+		elseif kind == "jewels" or kind == "shades" then
+			-- glass display counters with gold rings, necklaces, watches (or rows of sunglasses)
+			for _, x in ipairs({ -5, 5 }) do
+				S(V(7, 3, 2.2), x, 1.5, -4.5, C(50, 36, 26), M.Wood)
+				S(V(7, 1.2, 2.2), x, 3.6, -4.5, C(220, 235, 240), M.Glass, { Transparency = 0.55 })
+				for k = 0, 5 do
+					local p = Wp(x - 2.6 + k * 1.05, 3.2, -4.5 + (k % 2) * 0.5)
+					if kind == "jewels" then
+						ball(f, 0.4, p, k % 3 == 0 and C(240, 250, 255) or gold, k % 3 == 0 and M.Glass or M.Metal, { CanCollide = false, Reflectance = 0.3 })
+					else
+						box(f, V(0.9, 0.3, 0.1), CFrame.new(p), C(20, 20, 24), M.Glass, nc)
+					end
+				end
+			end
+			S(V(SW - 2, 6, 0.1), 0, 5.5, -0.45, kind == "jewels" and C(200, 210, 215) or C(240, 240, 240), M.Glass, { Reflectance = 0.45, CanCollide = false })
+			for k = 0, 7 do
+				local p = Wp(-7 + k * 2, 4 + (k % 2), -SD + 1)
+				if kind == "jewels" then
+					box(f, V(0.6, 0.6, 0.6), CFrame.new(p) * CFrame.Angles(0, 0, math.rad(45)), C(240, 220, 120), M.Neon, nc)
+				else
+					box(f, V(1.4, 0.45, 0.1), CFrame.new(p), C(25 + k * 10, 20, 30), M.Glass, nc)
+				end
+				S(V(0.15, 1.5, 0.15), -7 + k * 2, 2.8, -SD + 1, C(40, 40, 44), M.Metal, nc)
+			end
+		elseif kind == "toys" then
+			shelfWall(U, SW - 2, 3, function(y)
+				for k = 0, 7 do
+					local x = -8 + k * 2.3
+					if k % 2 == 0 then
+						-- teddy bear
+						local bc = ({ C(160, 110, 60), C(240, 200, 150), C(230, 140, 180) })[k % 3 + 1]
+						ball(f, 1.1, Wp(x, y + 0.6, -1.2), bc, M.Fabric, nc)
+						ball(f, 0.8, Wp(x, y + 1.5, -1.2), bc, M.Fabric, nc)
+						ball(f, 0.3, Wp(x - 0.35, y + 1.9, -1.2), bc, M.Fabric, nc)
+						ball(f, 0.3, Wp(x + 0.35, y + 1.9, -1.2), bc, M.Fabric, nc)
+					else
+						S(V(1.6, 1.2, 1), x, y + 0.6, -1.2, rnd(i, k), SMOOTH, nc)
+					end
+				end
+			end)
+			-- a toy rocket and building blocks in the middle
+			vcyl(f, 6, 1.6, Wp(5, 3.4, -5), C(240, 240, 245), SMOOTH, nc)
+			ball(f, 1.6, Wp(5, 6.4, -5), C(220, 40, 40), SMOOTH, nc)
+			for k = 0, 5 do
+				S(V(1.2, 1.2, 1.2), -6 + (k % 3) * 1.3, 0.7 + math.floor(k / 3) * 1.2, -5, rnd(i, k), SMOOTH, nc)
+			end
+			mannequin(U, -6, -SD + 1.6, C(255, 200, 40), C(40, 120, 220))
+		elseif kind == "gadgets" or kind == "games" then
+			-- a wall of glowing screens and tables of phones, tablets and controllers
+			for r = 0, 1 do
+				for k = 0, 4 do
+					S(V(3.2, 2, 0.2), -7 + k * 3.5, 4.5 + r * 2.6, -0.6, Color3.fromHSV((k * 0.17 + r * 0.4 + i * 0.1) % 1, 0.6, 0.85), M.Neon, nc)
+				end
+			end
+			for _, x in ipairs({ -4.5, 4.5 }) do
+				S(V(6, 0.3, 2.6), x, 3, -5, C(240, 240, 240), SMOOTH)
+				S(V(0.5, 2.8, 0.5), x, 1.5, -5, C(200, 200, 205), M.Metal)
+				for k = 0, 3 do
+					S(V(0.8, 0.1, 1.3), x - 2.1 + k * 1.4, 3.2, -5, C(20, 20, 24), M.Glass, nc)
+				end
+			end
+			if kind == "games" then
+				for k = 0, 1 do
+					S(V(1.6, 3, 0.2), -6 + k * 12, 5.5, -SD + 0.5, k == 0 and C(255, 80, 160) or C(60, 200, 255), M.Neon, nc)
+				end
+			end
+		elseif kind == "sweets" or kind == "candy" or kind == "cafe" then
+			-- a long counter, and treats piled on trays / in big jars
+			S(V(14, 3.2, 2), 0, 1.6, -2.4, kind == "cafe" and C(90, 60, 40) or C(240, 236, 228), kind == "cafe" and M.Wood or M.Marble)
+			S(V(14.4, 0.2, 2.3), 0, 3.3, -2.4, gold, M.Metal, nc)
+			if kind == "cafe" then
+				S(V(2.4, 2, 1.4), -4, 4.4, -2.4, C(190, 190, 195), M.Metal, nc) -- coffee machine
+				for k = 0, 5 do
+					vcyl(f, 0.6, 0.5, Wp(-1 + k * 0.9, 3.7, -2.4), C(250, 250, 250), SMOOTH, nc)
+				end
+				S(V(10, 3, 0.2), 0, 8, -0.5, C(30, 30, 30), SMOOTH, nc) -- menu board
+				for _, x in ipairs({ -5, 5 }) do
+					vcyl(f, 2.8, 2.6, Wp(x, 1.4, -6.5), C(250, 250, 250), M.Marble)
+				end
+			else
+				for k = 0, 5 do
+					local x = -6 + k * 2.4
+					if kind == "candy" then
+						vcyl(f, 2.2, 1.6, Wp(x, 4.5, -2.4), C(230, 240, 245), M.Glass, { Transparency = 0.5, CanCollide = false })
+						ball(f, 1.3, Wp(x, 4.2, -2.4), rnd(i, k), M.Neon, nc)
+					else
+						vcyl(f, 0.15, 2, Wp(x, 3.5, -2.4), gold, M.Metal, nc)
+						for q = 0, 2 do
+							ball(f, 0.7 - q * 0.15, Wp(x + (q - 1) * 0.3, 3.9 + q * 0.4, -2.4), C(110, 60, 30), SMOOTH, nc)
+						end
+					end
+				end
+				-- wall of jars / gift boxes
+				shelfWall(U, SW - 2, 3, function(y)
+					for k = 0, 8 do
+						if kind == "candy" then
+							vcyl(f, 1.2, 1, Wp(-8 + k * 2, y + 0.6, -1.2), rnd(i, k), M.Glass, { Transparency = 0.2, CanCollide = false })
+						else
+							S(V(1.4, 0.9, 1), -8 + k * 2, y + 0.45, -1.2, k % 2 == 0 and gold or C(120, 40, 50), SMOOTH, nc)
+						end
+					end
+				end)
+			end
+		elseif kind == "shoes" then
+			shelfWall(U, SW - 2, 4, function(y)
+				for k = 0, 8 do
+					local col = rnd(i, k)
+					local x = -8 + k * 2
+					S(V(0.8, 0.5, 1.4), x, y + 0.25, -1.2, col, SMOOTH, nc)
+					S(V(0.85, 0.15, 1.5), x, y + 0.05, -1.2, C(250, 250, 250), SMOOTH, nc)
+				end
+			end)
+			S(V(8, 1.4, 2), 0, 0.7, -5.5, C(90, 90, 96), M.Fabric) -- the bench to try them on
+		elseif kind == "books" then
+			for _, x in ipairs({ -6.5, 0, 6.5 }) do
+				S(V(5.6, 9, 1.4), x, 4.5, -1, C(120, 80, 50), M.Wood)
+				for r = 0, 4 do
+					for k = 0, 8 do
+						S(V(0.45, 1.3, 1), x - 2.4 + k * 0.6, 0.9 + r * 1.8, -1.6, rnd(i, k + r), SMOOTH, nc)
+					end
+				end
+			end
+			S(V(8, 2.6, 3), 0, 1.3, -5.5, C(120, 80, 50), M.Wood)
+			for k = 0, 4 do
+				S(V(1.4, 0.4, 1.9), -3 + k * 1.5, 2.8, -5.5, rnd(i, k), SMOOTH, nc)
+			end
+		elseif kind == "perfume" then
+			-- a round tiered stand of glass bottles with gold caps
+			for t = 0, 2 do
+				vcyl(f, 1, 6 - t * 1.8, Wp(0, 0.5 + t * 1.2, -4.6), C(250, 248, 245), M.Marble)
+				local n = 10 - t * 3
+				for k = 0, n - 1 do
+					local a = k / n * math.pi * 2
+					local r = (6 - t * 1.8) / 2 - 0.5
+					local p = Wp(math.cos(a) * r, 1.6 + t * 1.2, -4.6 + math.sin(a) * r)
+					vcyl(f, 0.9, 0.55, p, rnd(i, k), M.Glass, { Transparency = 0.25, CanCollide = false })
+					vcyl(f, 0.3, 0.3, p + V(0, 0.6, 0), gold, M.Metal, nc)
+				end
+			end
+			shelfWall(U, SW - 2, 3, function(y)
+				for k = 0, 10 do
+					vcyl(f, 0.9, 0.5, Wp(-8 + k * 1.6, y + 0.45, -1.2), rnd(i, k), M.Glass, { Transparency = 0.25, CanCollide = false })
+				end
+			end)
+		end
+		-- someone working in half of the shops
+		if i % 2 == 1 and keepers < 6 then
+			keepers += 1
+			addPerson({ zone = z.id, cf = CFrame.lookAt(Wp(5.5, 0.6, -3.2), Wp(5.5, 0.6, -SD - 4)) })
+		end
+
+		-- the shop on the floor above: a shopfront behind a glass balcony rail (the unit's roof is the balcony)
+		local ucol = rnd(i, 3):Lerp(C(255, 255, 255), 0.35)
+		S(V(SW, 9, 0.4), 0, SH + 5.4, -0.4, cream, M.Marble)
+		S(V(SW - 5, 5.4, 0.1), 0, SH + 4.6, -0.65, ucol:Lerp(C(250, 232, 200), 0.6), SMOOTH, nc)
+		for k = 0, 3 do
+			S(V(1.4, 3.4, 0.1), -6 + k * 4, SH + 3.6, -0.75, rnd(i, k + 5), M.Fabric, nc)
+		end
+		S(V(SW - 4.6, 5.8, 0.1), 0, SH + 4.6, -0.9, C(200, 225, 235), M.Glass, { Transparency = 0.5, CanCollide = false })
+		sign(f, upper[i], U * CFrame.new(0, SH + 8.4, -0.75), V(SW - 6, 1.5, 0.15), C(34, 30, 28), ucol)
+		S(V(SW, 2.2, 0.2), 0, SH + 1.6, -SD - 0.4, C(200, 225, 235), M.Glass, { Transparency = 0.55 })
+		S(V(SW + 0.2, 0.3, 0.4), 0, SH + 2.8, -SD - 0.4, gold, M.Metal)
+	end
+	-- the snack kiosk (moved out of the way of the shops)
+	pcall(snackStand, f, W(-40, 0.9, -24), W(-68, 0.9, -24), "dubai")
 
 	-- FOOD COURT: tables with real seats (same menu as the Arabian restaurants) and a snack counter
 	local tables = 0
 	for _, tx in ipairs({ -82, -68, -54 }) do
-		for _, tz in ipairs({ -34, -20 }) do
+		for _, tz in ipairs({ -30, -16 }) do
 			tables += 1
 			local tp = W(tx, 0.9, tz)
 			vcyl(f, 3, 0.5, tp + V(0, 1.5, 0), C(60, 60, 64), M.Metal)
@@ -13989,9 +14361,8 @@ WB.dubaiMall = function(z)
 			end
 		end
 	end
-	local fl = P(V(1, 1, 1), -68, 6, -27, C(0, 0, 0), M.Wood, { Transparency = 1, CanCollide = false })
+	local fl = P(V(1, 1, 1), -68, 6, -23, C(0, 0, 0), M.Wood, { Transparency = 1, CanCollide = false })
 	label(fl, "🍽️ FOOD COURT · sit down to order", 2, C(255, 225, 150), 12, 2)
-	pcall(snackStand, f, W(-92, 0.9, -8), W(-60, 0.9, -8), "dubai")
 	-- shoppers
 	for k = 0, 4 do
 		addPerson({ zone = z.id, path = { W(-90 + k * 8, 0.9, -2), W(40, 0.9, -2 + k), W(40, 0.9, 22), W(-90 + k * 8, 0.9, 22) } })
@@ -31980,11 +32351,21 @@ function Lands.tajMahal(z, f)
 	pe.Rate = 60
 	pe.EmissionDirection = Enum.NormalId.Top
 	pe.Parent = fountain
+	-- the row of fountain jets down the long pool: little brass nozzles, each throwing up a real spout of water
 	for zz = gz2 + 6, gz1 - 6, 8 do
 		if math.abs(zz + 110) > 14 then
-			vcyl(f, 2.6, 0.35, o + V(0, 1.8, zz), C(225, 242, 255), M.Glass, { Transparency = 0.45, CanCollide = false })
-			ball(f, 0.7, o + V(0, 3.2, zz), C(235, 248, 255), M.Glass, { Transparency = 0.4, CanCollide = false })
+			local nz = vcyl(f, 0.3, 0.45, o + V(0, 0.72, zz), C(196, 156, 74), M.Metal, nc)
+			WB.waterJet(nz, o + V(0, 0.9, zz), 4.5, nil, 34)
 		end
+	end
+	-- the raised marble tank in the middle: lotus petals round the fountain and four more jets in its corners
+	for k = 0, 7 do
+		local a = k / 8 * math.pi * 2
+		Lands.blob(f, V(1.1, 0.5, 2.2), CFrame.new(o + V(math.cos(a) * 1.9, 3.6, -110 + math.sin(a) * 1.9)) * CFrame.Angles(0, -a - math.pi / 2, 0) * CFrame.Angles(math.rad(30), 0, 0), WHITE, MARBLE, nc)
+	end
+	for _, q in ipairs({ { -5.5, -5.5 }, { 5.5, -5.5 }, { -5.5, 5.5 }, { 5.5, 5.5 } }) do
+		local nz = vcyl(f, 0.3, 0.45, o + V(q[1], 1.02, -110 + q[2]), C(196, 156, 74), M.Metal, nc)
+		WB.waterJet(nz, o + V(q[1], 1.2, -110 + q[2]), 5.5, nil, 34)
 	end
 	local function cypress(p)
 		vcyl(f, 2, 0.8, p + V(0, 1, 0), C(90, 70, 50), M.Wood)
@@ -35011,6 +35392,9 @@ function WB.build(catalog)
 		end
 		task.wait()
 	end
+	-- ⛲ every fountain / waterfall spray gets the soft water look
+	local okW, nW = pcall(WB.polishWater, WORLD)
+	print("[WorldBuilder] ⛲ water sprays polished: " .. tostring(okW and nW or nW))
 	-- grass terrain under every football pitch (the city grid paved these plots grey)
 	for _, pc in ipairs(WB.pitchFills or {}) do
 		pcall(function()
