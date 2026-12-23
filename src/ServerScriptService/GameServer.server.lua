@@ -102,6 +102,8 @@ local CATALOG = {
 			{ name = "Sushi", emoji = "🍣", price = 20, shape = "box", color = Color3.fromRGB(240, 120, 90) },
 			{ name = "Ramen", emoji = "🍜", price = 15, shape = "bowl", color = Color3.fromRGB(230, 190, 120) },
 			{ name = "Matcha Tea", emoji = "🍵", price = 6, shape = "cup", color = Color3.fromRGB(120, 180, 80) },
+			{ name = "Takoyaki", emoji = "🐙", price = 8, shape = "round", color = Color3.fromRGB(196, 130, 70) },
+			{ name = "Taiyaki", emoji = "🐟", price = 6, shape = "slice", color = Color3.fromRGB(200, 140, 60) },
 		},
 		france = {
 			{ name = "Croissant", emoji = "🥐", price = 6, shape = "round", color = Color3.fromRGB(220, 160, 70) },
@@ -374,7 +376,7 @@ local function defaults()
 		followers = 0, autographs = {}, collectorBonus = false, footballWins = 0, haircutsDone = 0,
 		pets = {}, pet = "", outfits = { "default" }, outfit = "default", accs = {}, accOn = {},
 		pilotFlights = 0, trainings = 0, penaltyWins = 0,
-		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, romeCoins = {}, treviWish = false, clawWins = 0, seoulPhoto = false, hoopsBest = 0, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
+		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, romeCoins = {}, treviWish = false, clawWins = 0, seoulPhoto = false, hoopsBest = 0, omikuji = 0, emaWish = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
 		homeCity = "home", -- the city you start in when you join (pick it in 📱 Travel)
 		stamps = {}, badges = {}, daily = {}, -- 🛂 World Passport stamps / city badges, today's challenges
 	}
@@ -3808,7 +3810,7 @@ promptHandlers.koClaw = function(plr, arg)
 				addXP(plr, 10, "Claw machine")
 				notify(plr, "🎉 You won a " .. prize .. " plush from the claw machine!", "good")
 				if d.clawWins == 1 then
-					createPost(plr, "Won a " .. prize .. " from a claw machine in a Seoul arcade 🕹️🧸")
+					createPost(plr, "Won a " .. prize .. " from a claw machine in " .. (s.zone == "japan" and "an Akihabara game centre" or "a Seoul arcade") .. " 🕹️🧸")
 				end
 			else
 				notify(plr, "😅 So close! The claw dropped it — try again?", "bad")
@@ -3822,11 +3824,12 @@ promptHandlers.koClaw = function(plr, arg)
 		K.busy = false
 	end)
 end
-promptHandlers.koHoops = function(plr)
+promptHandlers.koHoops = function(plr, arg)
 	local s, d = Session[plr], Data[plr]
-	if not (s and d) or s.zone ~= "korea" then
+	if not (s and d) or (s.zone ~= "korea" and s.zone ~= "japan") then
 		return
 	end
+	local taiko = arg == "taiko"
 	if s.hoopsT and os.clock() - s.hoopsT < 6 then
 		return
 	end
@@ -3838,30 +3841,80 @@ promptHandlers.koHoops = function(plr)
 	local best = tonumber(d.hoopsBest) or 0
 	if score > best then
 		d.hoopsBest = score
-		addXP(plr, 10, "Hoops high score")
-		notify(plr, "🏀 Swish! " .. score .. " points — a new best score!", "good")
+		addXP(plr, 10, taiko and "Drum game high score" or "Hoops high score")
+		notify(plr, (taiko and "🥁 Don! Ka! Full combo! " or "🏀 Swish! ") .. score .. " points — a new best score!", "good")
 		if best == 0 then
-			createPost(plr, "Scored " .. score .. " points on the basketball game at a Seoul arcade 🏀🕹️")
+			createPost(plr, taiko and ("Scored " .. score .. " on the taiko drum game in Akihabara 🥁🎮") or ("Scored " .. score .. " points on the basketball game at a Seoul arcade 🏀🕹️"))
 		end
 	else
-		notify(plr, "🏀 " .. score .. " points! Your best is " .. best, "good")
+		notify(plr, (taiko and "🥁 " or "🏀 ") .. score .. " points! Your best is " .. best, "good")
 	end
 end
 promptHandlers.koPhoto = function(plr)
 	local s, d = Session[plr], Data[plr]
-	if not (s and d) or s.zone ~= "korea" then
+	if not (s and d) or (s.zone ~= "korea" and s.zone ~= "japan") then
 		return
 	end
+	local jp = s.zone == "japan"
 	if s.photoT and os.clock() - s.photoT < 8 then
 		return
 	end
 	s.photoT = os.clock()
 	ClientRE:FireClient(plr, "koFlash")
-	notify(plr, "📸 Click! Click! Click! Click! Your 4-cut photo strip is printed ✌️", "good")
+	notify(plr, jp and "📸 Kawaii! Your purikura stickers are printed — with sparkles and cat ears ✨" or "📸 Click! Click! Click! Click! Your 4-cut photo strip is printed ✌️", "good")
 	if not d.seoulPhoto then
 		d.seoulPhoto = true
 		addXP(plr, 15, "Photo booth")
-		createPost(plr, "Silly faces in a 4-cut photo booth in Seoul 📸✌️")
+		createPost(plr, jp and "Made sparkly purikura sticker photos in Akihabara 📸✨" or "Silly faces in a 4-cut photo booth in Seoul 📸✌️")
+	end
+end
+
+-- ⛩️ Tokyo: an omikuji fortune at Sensō-ji and a wish plaque (ema) at Meiji Jingu
+local FORTUNES = {
+	"大吉 GREAT BLESSING! Today is your lucky day 🌟",
+	"中吉 Middle blessing — something good is coming 😊",
+	"小吉 Small blessing — a nice little surprise waits for you 🎁",
+	"吉 Blessing — keep being kind and luck will follow 🍀",
+	"末吉 Future blessing — your luck is on its way ⏳",
+	"凶 Bad luck... tie it to the rack and leave it behind! 🎋",
+}
+promptHandlers.tkFortune = function(plr)
+	local s, d = Session[plr], Data[plr]
+	if not (s and d) or s.zone ~= "japan" then
+		return
+	end
+	if s.fortuneT and os.clock() - s.fortuneT < 5 then
+		return
+	end
+	if not trySpend(plr, 1) then
+		return
+	end
+	s.fortuneT = os.clock()
+	local f = FORTUNES[math.random(#FORTUNES)]
+	d.omikuji = (tonumber(d.omikuji) or 0) + 1
+	notify(plr, "🎋 You shake the box and a stick falls out... " .. f, "good")
+	if d.omikuji == 1 then
+		addXP(plr, 10, "Omikuji fortune")
+		createPost(plr, "Drew my fortune at Sensō-ji in Tokyo: " .. f)
+	end
+end
+promptHandlers.tkEma = function(plr)
+	local s, d = Session[plr], Data[plr]
+	if not (s and d) or s.zone ~= "japan" then
+		return
+	end
+	if s.emaT and os.clock() - s.emaT < 10 then
+		return
+	end
+	if not trySpend(plr, 2) then
+		return
+	end
+	s.emaT = os.clock()
+	notify(plr, "✍️ You wrote your wish on a wooden ema and hung it on the rack. Clap twice and bow 🙏", "good")
+	if not d.emaWish then
+		d.emaWish = true
+		addXP(plr, 15, "Ema wish")
+		createPost(plr, "Hung a wish plaque at Meiji Jingu in Tokyo ⛩️✍️")
 	end
 end
 

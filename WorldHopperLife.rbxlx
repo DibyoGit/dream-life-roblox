@@ -108,6 +108,8 @@ local CATALOG = {
 			{ name = "Sushi", emoji = "🍣", price = 20, shape = "box", color = Color3.fromRGB(240, 120, 90) },
 			{ name = "Ramen", emoji = "🍜", price = 15, shape = "bowl", color = Color3.fromRGB(230, 190, 120) },
 			{ name = "Matcha Tea", emoji = "🍵", price = 6, shape = "cup", color = Color3.fromRGB(120, 180, 80) },
+			{ name = "Takoyaki", emoji = "🐙", price = 8, shape = "round", color = Color3.fromRGB(196, 130, 70) },
+			{ name = "Taiyaki", emoji = "🐟", price = 6, shape = "slice", color = Color3.fromRGB(200, 140, 60) },
 		},
 		france = {
 			{ name = "Croissant", emoji = "🥐", price = 6, shape = "round", color = Color3.fromRGB(220, 160, 70) },
@@ -380,7 +382,7 @@ local function defaults()
 		followers = 0, autographs = {}, collectorBonus = false, footballWins = 0, haircutsDone = 0,
 		pets = {}, pet = "", outfits = { "default" }, outfit = "default", accs = {}, accOn = {},
 		pilotFlights = 0, trainings = 0, penaltyWins = 0,
-		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, romeCoins = {}, treviWish = false, clawWins = 0, seoulPhoto = false, hoopsBest = 0, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
+		xp = 0, streak = 0, lastDaily = 0, bestRace = 0, races = 0, snacks = {}, moonRocks = 0, amazonTours = 0, boatRide = false, schools = {}, academy = false, bestDrill = 0, parasails = 0, jetski = false, bkDelivery = false, passport = {}, giraffeFed = false, xochiBest = 0, xochiRace = false, romeCoins = {}, treviWish = false, clawWins = 0, seoulPhoto = false, hoopsBest = 0, omikuji = 0, emaWish = false, camelRide = false, quizStars = {}, lastGrade = 1, gold = 0, goldCost = 0, bestCatch = 0,
 		homeCity = "home", -- the city you start in when you join (pick it in 📱 Travel)
 		stamps = {}, badges = {}, daily = {}, -- 🛂 World Passport stamps / city badges, today's challenges
 	}
@@ -3814,7 +3816,7 @@ promptHandlers.koClaw = function(plr, arg)
 				addXP(plr, 10, "Claw machine")
 				notify(plr, "🎉 You won a " .. prize .. " plush from the claw machine!", "good")
 				if d.clawWins == 1 then
-					createPost(plr, "Won a " .. prize .. " from a claw machine in a Seoul arcade 🕹️🧸")
+					createPost(plr, "Won a " .. prize .. " from a claw machine in " .. (s.zone == "japan" and "an Akihabara game centre" or "a Seoul arcade") .. " 🕹️🧸")
 				end
 			else
 				notify(plr, "😅 So close! The claw dropped it — try again?", "bad")
@@ -3828,11 +3830,12 @@ promptHandlers.koClaw = function(plr, arg)
 		K.busy = false
 	end)
 end
-promptHandlers.koHoops = function(plr)
+promptHandlers.koHoops = function(plr, arg)
 	local s, d = Session[plr], Data[plr]
-	if not (s and d) or s.zone ~= "korea" then
+	if not (s and d) or (s.zone ~= "korea" and s.zone ~= "japan") then
 		return
 	end
+	local taiko = arg == "taiko"
 	if s.hoopsT and os.clock() - s.hoopsT < 6 then
 		return
 	end
@@ -3844,30 +3847,80 @@ promptHandlers.koHoops = function(plr)
 	local best = tonumber(d.hoopsBest) or 0
 	if score > best then
 		d.hoopsBest = score
-		addXP(plr, 10, "Hoops high score")
-		notify(plr, "🏀 Swish! " .. score .. " points — a new best score!", "good")
+		addXP(plr, 10, taiko and "Drum game high score" or "Hoops high score")
+		notify(plr, (taiko and "🥁 Don! Ka! Full combo! " or "🏀 Swish! ") .. score .. " points — a new best score!", "good")
 		if best == 0 then
-			createPost(plr, "Scored " .. score .. " points on the basketball game at a Seoul arcade 🏀🕹️")
+			createPost(plr, taiko and ("Scored " .. score .. " on the taiko drum game in Akihabara 🥁🎮") or ("Scored " .. score .. " points on the basketball game at a Seoul arcade 🏀🕹️"))
 		end
 	else
-		notify(plr, "🏀 " .. score .. " points! Your best is " .. best, "good")
+		notify(plr, (taiko and "🥁 " or "🏀 ") .. score .. " points! Your best is " .. best, "good")
 	end
 end
 promptHandlers.koPhoto = function(plr)
 	local s, d = Session[plr], Data[plr]
-	if not (s and d) or s.zone ~= "korea" then
+	if not (s and d) or (s.zone ~= "korea" and s.zone ~= "japan") then
 		return
 	end
+	local jp = s.zone == "japan"
 	if s.photoT and os.clock() - s.photoT < 8 then
 		return
 	end
 	s.photoT = os.clock()
 	ClientRE:FireClient(plr, "koFlash")
-	notify(plr, "📸 Click! Click! Click! Click! Your 4-cut photo strip is printed ✌️", "good")
+	notify(plr, jp and "📸 Kawaii! Your purikura stickers are printed — with sparkles and cat ears ✨" or "📸 Click! Click! Click! Click! Your 4-cut photo strip is printed ✌️", "good")
 	if not d.seoulPhoto then
 		d.seoulPhoto = true
 		addXP(plr, 15, "Photo booth")
-		createPost(plr, "Silly faces in a 4-cut photo booth in Seoul 📸✌️")
+		createPost(plr, jp and "Made sparkly purikura sticker photos in Akihabara 📸✨" or "Silly faces in a 4-cut photo booth in Seoul 📸✌️")
+	end
+end
+
+-- ⛩️ Tokyo: an omikuji fortune at Sensō-ji and a wish plaque (ema) at Meiji Jingu
+local FORTUNES = {
+	"大吉 GREAT BLESSING! Today is your lucky day 🌟",
+	"中吉 Middle blessing — something good is coming 😊",
+	"小吉 Small blessing — a nice little surprise waits for you 🎁",
+	"吉 Blessing — keep being kind and luck will follow 🍀",
+	"末吉 Future blessing — your luck is on its way ⏳",
+	"凶 Bad luck... tie it to the rack and leave it behind! 🎋",
+}
+promptHandlers.tkFortune = function(plr)
+	local s, d = Session[plr], Data[plr]
+	if not (s and d) or s.zone ~= "japan" then
+		return
+	end
+	if s.fortuneT and os.clock() - s.fortuneT < 5 then
+		return
+	end
+	if not trySpend(plr, 1) then
+		return
+	end
+	s.fortuneT = os.clock()
+	local f = FORTUNES[math.random(#FORTUNES)]
+	d.omikuji = (tonumber(d.omikuji) or 0) + 1
+	notify(plr, "🎋 You shake the box and a stick falls out... " .. f, "good")
+	if d.omikuji == 1 then
+		addXP(plr, 10, "Omikuji fortune")
+		createPost(plr, "Drew my fortune at Sensō-ji in Tokyo: " .. f)
+	end
+end
+promptHandlers.tkEma = function(plr)
+	local s, d = Session[plr], Data[plr]
+	if not (s and d) or s.zone ~= "japan" then
+		return
+	end
+	if s.emaT and os.clock() - s.emaT < 10 then
+		return
+	end
+	if not trySpend(plr, 2) then
+		return
+	end
+	s.emaT = os.clock()
+	notify(plr, "✍️ You wrote your wish on a wooden ema and hung it on the rack. Clap twice and bow 🙏", "good")
+	if not d.emaWish then
+		d.emaWish = true
+		addXP(plr, 15, "Ema wish")
+		createPost(plr, "Hung a wish plaque at Meiji Jingu in Tokyo ⛩️✍️")
 	end
 end
 
@@ -7533,7 +7586,7 @@ local HISTORY = {
 	home = { "SUNNY CITY", "🏙️ Our home town by the sea (a made-up city, just for this game!)", "🏠 Buy a house, a car, a jet — or even a spaceship", "🚀 The Space Center flies you all the way to the Moon", "🦁 Visit the zoo, the beach and the big Ferris wheel" },
 	spain = { "BARCELONA, SPAIN", "🏛️ The Romans founded it over 2,000 years ago, calling it Barcino", "⛪ Its famous giant basilica was started in 1882 — and is still being built!", "🏅 Barcelona hosted the Summer Olympic Games in 1992", "🗣️ People here speak Catalan as well as Spanish" },
 	usa = { "NEW YORK, USA", "🇳🇱 It began as a Dutch town called New Amsterdam, renamed New York in 1664", "🗽 The Statue of Liberty was a gift from France, opened in 1886", "🚢 About 12 million new arrivals came through Ellis Island (1892–1954)", "🌳 Central Park opened in 1858, right in the middle of the city" },
-	japan = { "TOKYO, JAPAN", "🎣 Tokyo was once a small fishing village called Edo", "👑 In 1868 it became the capital and got its name: 'Eastern Capital'", "🗼 Tokyo Tower (333 m) was finished in 1958", "🏅 Tokyo hosted the Olympic Games in 1964 and in 2021" },
+	japan = { "TOKYO, JAPAN", "🎣 Tokyo was once a small fishing village called Edo", "👑 In 1868 it became the capital and got its name: 'Eastern Capital'", "🗼 Tokyo Tower (333 m) was finished in 1958", "🏅 Tokyo hosted the Olympic Games in 1964 and in 2021", "🌳 Tokyo Skytree (634 m) is the tallest tower in the world" },
 	france = { "PARIS, FRANCE", "🏝️ It began over 2,000 years ago on a small island in the River Seine", "⛪ Work on Notre-Dame cathedral started in 1163", "🗼 The Eiffel Tower was built for the World's Fair of 1889", "🖼️ The Louvre was a royal palace before it became a museum in 1793" },
 	dubai = { "DUBAI, UAE", "🦪 Dubai was once a small town of pearl divers and fishermen", "🛢️ Oil was found here in 1966 — and the city began to grow fast", "🇦🇪 The United Arab Emirates became one country in 1971", "🏙️ Today Dubai has the tallest building in the world: 828 m, opened in 2010" },
 	brazil = { "RIO DE JANEIRO, BRAZIL", "⛵ Portuguese settlers founded the city in 1565", "🏛️ Rio was the capital of Brazil until 1960", "🚡 The cable car up the big rock in the bay opened in 1912", "🗿 The giant statue with open arms on the mountain was finished in 1931" },
@@ -17332,52 +17385,6 @@ local function buildUSA(z)
 		{ "sail", V(-120, 0, -640), V(300, 0, -820), 5 },
 		{ "sail", V(400, 0, -820), V(800, 0, -650), 4 },
 		{ "cruise", V(1200, 0, -1250), V(-1200, 0, -1250), 5 },
-	})
-end
-
----------------- JAPAN: Tokyo ----------------
-local function buildJapan(z)
-	baseZone(z, M.Grass)
-	local o = z.origin
-	local f = z.folder
-	local red = C(190, 40, 30)
-	for i = 0, 5 do
-		local p = o + V(0, 0, 60 - i * 30)
-		vcyl(f, 18, 2, p + V(-9, 9, 0), red, M.Wood)
-		vcyl(f, 18, 2, p + V(9, 9, 0), red, M.Wood)
-		box(f, V(26, 2, 3), CFrame.new(p + V(0, 18, 0)), C(30, 30, 30), M.Wood)
-		box(f, V(22, 1.2, 2), CFrame.new(p + V(0, 15, 0)), red, M.Wood)
-	end
-	local pp = o + V(0, 0, -160)
-	for lvl = 0, 4 do
-		local w = 34 - lvl * 5
-		box(f, V(w - 6, 8, w - 6), CFrame.new(pp + V(0, 4 + lvl * 10, 0)), C(150, 40, 30), M.Wood)
-		box(f, V(w + 4, 1.5, w + 4), CFrame.new(pp + V(0, 9 + lvl * 10, 0)), C(50, 50, 55), M.Slate)
-	end
-	vcyl(f, 14, 1, pp + V(0, 57, 0), C(212, 175, 55), M.Metal)
-	for zz = -195, 55, 25 do
-		for _, x in ipairs({ -32, 32 }) do
-			tree(f, o + V(x, 0, zz), C(245, 175, 200), 10)
-		end
-	end
-	-- Mt. Fuji on the horizon
-	cone(f, o + V(-320, 0, -650), 380, 270, 14, C(95, 100, 120), C(245, 245, 250))
-	-- red/white tower
-	local tp = o + V(-140, 0, -60)
-	for lvl = 0, 9 do
-		local w = 20 - lvl * 1.8
-		local col = (lvl % 2 == 0) and C(230, 80, 40) or Color3.new(1, 1, 1)
-		for _, cx in ipairs({ -1, 1 }) do
-			for _, cz in ipairs({ -1, 1 }) do
-				box(f, V(1.5, 12, 1.5), CFrame.new(tp + V(cx * w / 2, 6 + lvl * 12, cz * w / 2)), col, M.Metal)
-			end
-		end
-		box(f, V(w + 1, 1, w + 1), CFrame.new(tp + V(0, 12 + lvl * 12, 0)), col, M.Metal)
-	end
-	cityGrid(z, {
-		style = "tokyo",
-		reserved = { R(-50, -205, 50, 75, M.Grass), R(-7, -182, 7, 75, M.Cobblestone), R(-164, -84, -116, -36) },
-		noSkyline = { R(-520, -900, -120, -440) },
 	})
 end
 
@@ -31916,6 +31923,7 @@ function Lands.buildKorea(z)
 	cityGrid(z, {
 		style = "seoul",
 		reserved = { R(-208, -98, -122, -12), R(12, -98, 98, -12), R(122, -98, 208, -12) },
+		noSkyline = { R(-130, -560, 130, -340) },
 	})
 	for _, b in ipairs({
 		{ "koSquare", "GwanghwamunSquare" }, { "koPalace", "Gyeongbokgung" }, { "koBukchon", "BukchonHanokVillage" },
@@ -31932,6 +31940,1501 @@ function Lands.buildKorea(z)
 	pcall(function()
 		workspace:SetAttribute("BcnLines", game:GetService("HttpService"):JSONEncode(WB.bcn.lines))
 	end)
+end
+
+---------------- JAPAN: Tokyo ----------------
+Lands.TK_VERM, Lands.TK_ROOF = C(204, 52, 36), C(70, 76, 84)
+
+-- a cherry tree in full bloom (a few with fresh green leaves)
+function Lands.tkSakura(f, p, h, k)
+	h = h or 12
+	local nc = { CanCollide = false }
+	local cols = { C(250, 196, 210), C(246, 180, 200), C(252, 214, 224) }
+	local col = cols[(k or 0) % 3 + 1]
+	vcyl(f, h * 0.55, math.max(0.8, h * 0.08), p + V(0, h * 0.27, 0), C(92, 66, 58), M.Wood)
+	box(f, V(0.6, 0.6, h * 0.4), CFrame.lookAt(p + V(0, h * 0.5, 0), p + V(h * 0.3, h * 0.65, h * 0.1)) * CFrame.new(0, 0, -h * 0.2), C(92, 66, 58), M.Wood, nc)
+	ball(f, h * 0.62, p + V(0, h * 0.78, 0), col, M.LeafyGrass, nc)
+	ball(f, h * 0.45, p + V(h * 0.3, h * 0.7, h * 0.1), col:Lerp(C(255, 255, 255), 0.2), M.LeafyGrass, nc)
+	ball(f, h * 0.42, p + V(-h * 0.26, h * 0.74, -h * 0.14), col:Lerp(C(220, 120, 150), 0.15), M.LeafyGrass, nc)
+end
+
+-- a red Japanese maple
+function Lands.tkMomiji(f, p, h, k)
+	local cols = { C(200, 46, 30), C(220, 90, 30), C(186, 30, 40) }
+	tree(f, p, cols[(k or 0) % 3 + 1], h or 11)
+end
+
+-- a stone lantern (tōrō)
+function Lands.tkToro(f, p, s)
+	s = s or 1
+	local st, nc = C(170, 166, 156), { CanCollide = false }
+	box(f, V(2.4, 0.6, 2.4) * s, CFrame.new(p + V(0, 0.3 * s, 0)), st, M.Granite)
+	vcyl(f, 3 * s, 0.9 * s, p + V(0, 2.1 * s, 0), st, M.Granite)
+	box(f, V(2, 0.5, 2) * s, CFrame.new(p + V(0, 3.8 * s, 0)), st, M.Granite)
+	box(f, V(1.6, 1.4, 1.6) * s, CFrame.new(p + V(0, 4.75 * s, 0)), st, M.Granite)
+	box(f, V(1.7, 0.9, 0.5) * s, CFrame.new(p + V(0, 4.75 * s, 0)), C(255, 220, 150), M.SmoothPlastic, nc)
+	wedge(f, V(2.6 * s, 0.9 * s, 1.3 * s), CFrame.new(p + V(0, 5.9 * s, -0.65 * s)), st, M.Granite)
+	wedge(f, V(2.6 * s, 0.9 * s, 1.3 * s), CFrame.new(p + V(0, 5.9 * s, 0.65 * s)) * CFrame.Angles(0, math.pi, 0), st, M.Granite)
+	ball(f, 0.6 * s, p + V(0, 6.6 * s, 0), st, M.Granite, nc)
+end
+
+-- a torii gate (cf on the ground, you walk through along its Z axis)
+function Lands.tkTorii(f, cf, w, h, col, plain)
+	col = col or Lands.TK_VERM
+	local mat = plain and M.Wood or M.SmoothPlastic
+	for _, sx in ipairs({ -1, 1 }) do
+		vcyl(f, h, h * 0.08, (cf * CFrame.new(sx * w / 2, h / 2, 0)).Position, col, mat)
+		vcyl(f, 1.2, h * 0.1, (cf * CFrame.new(sx * w / 2, 0.6, 0)).Position, plain and col:Lerp(C(0, 0, 0), 0.3) or C(30, 30, 30), mat)
+	end
+	box(f, V(w + h * 0.35, h * 0.07, h * 0.1), cf * CFrame.new(0, h * 0.8, 0), col, mat)
+	box(f, V(w + h * 0.5, h * 0.08, h * 0.12), cf * CFrame.new(0, h + h * 0.04, 0), plain and col or C(36, 34, 34), mat)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(h * 0.2, h * 0.07, h * 0.13), cf * CFrame.new(sx * (w / 2 + h * 0.3), h + h * 0.08, 0) * CFrame.Angles(0, 0, sx * 0.12), plain and col or C(36, 34, 34), mat)
+	end
+	box(f, V(h * 0.06, h * 0.2, h * 0.08), cf * CFrame.new(0, h * 0.9, 0), col, mat)
+end
+
+-- a Japanese temple gate with a giant paper lantern (front -Z). Returns the top of the roof.
+function Lands.tkGate(f, cf, w, d, h, text, twoStorey, lanternText)
+	local RED = Lands.TK_VERM
+	box(f, V(w + 2, 0.8, d + 2), cf * CFrame.new(0, 0.4, 0), C(160, 156, 148), M.Granite)
+	local bw = w / 3
+	for i = 0, 3 do
+		for _, zz in ipairs({ -d / 2, d / 2 }) do
+			vcyl(f, h, 1.5, (cf * CFrame.new(-w / 2 + i * bw, 0.8 + h / 2, zz)).Position, RED, M.Wood)
+		end
+	end
+	-- the side bays hold the guardian statues behind a lattice
+	for _, i in ipairs({ 0, 2 }) do
+		box(f, V(bw - 1.4, h - 1, 0.4), cf * CFrame.new(-w / 2 + (i + 0.5) * bw, 0.8 + (h - 1) / 2, d / 2 - 0.4), RED, M.Wood)
+		box(f, V(bw - 1.4, h - 2, 0.2), cf * CFrame.new(-w / 2 + (i + 0.5) * bw, 0.8 + (h - 2) / 2, -d / 2 + 0.4), C(60, 50, 40), M.Wood, { Transparency = 0.6 })
+	end
+	local y = 0.8 + h
+	box(f, V(w + 1.4, 1.6, d + 1.4), cf * CFrame.new(0, y + 0.8, 0), RED, M.Wood)
+	y += 1.6
+	if twoStorey then
+		box(f, V(w + 6, 0.8, d + 6), cf * CFrame.new(0, y + 0.4, 0), Lands.TK_ROOF, M.Slate)
+		box(f, V(w * 0.9, 6, d * 0.8), cf * CFrame.new(0, y + 3.8, 0), RED, M.Wood)
+		y += 6.8
+	end
+	local rise = math.max(5, d * 0.45)
+	local rb = cf * CFrame.new(0, y, 0)
+	Lands.cnRoof(f, rb, w + 2, d + 6, rise, Lands.TK_ROOF)
+	Lands.koHip(f, rb, w + 2, d + 6, rise, Lands.TK_ROOF)
+	-- the big red lantern hanging in the middle bay
+	local lp = cf * CFrame.new(0, 0.8 + h - 4.4, 0)
+	Lands.blob(f, V(5, 6.4, 5), lp, C(196, 30, 30), M.Fabric, { CanCollide = false })
+	for _, dy in ipairs({ -3.3, 3.3 }) do
+		vcyl(f, 0.6, 4, (lp * CFrame.new(0, dy, 0)).Position, C(30, 30, 30), M.Wood, { CanCollide = false })
+	end
+	local ls = sign(f, lanternText or "雷門", lp * CFrame.new(0, 0, -2.55), V(2.6, 3.4, 0.1), C(196, 30, 30), C(20, 20, 20))
+	ls.CanCollide = false
+	ls.Transparency = 1
+	local ls2 = sign(f, lanternText or "雷門", lp * CFrame.new(0, 0, 2.55) * CFrame.Angles(0, math.pi, 0), V(2.6, 3.4, 0.1), C(196, 30, 30), C(20, 20, 20))
+	ls2.CanCollide = false
+	ls2.Transparency = 1
+	if text then
+		local s = sign(f, text, cf * CFrame.new(0, 0.8 + h + 0.8, -d / 2 - 0.8), V(math.min(w * 0.4, 12), 1.4, 0.3), C(30, 30, 34), C(240, 210, 120))
+		s.CanCollide = false
+	end
+	return y + rise
+end
+
+-- a five-storey pagoda: red body, white plaster, deep grey roofs and the bronze spire (sōrin)
+function Lands.tkPagoda(f, base, levels, scale)
+	local s = scale or 1
+	local RED = Lands.TK_VERM
+	box(f, V(26, 3, 26) * s, CFrame.new(base + V(0, 1.5 * s, 0)), C(168, 164, 156), M.Granite)
+	local y = 3 * s
+	for i = 0, levels - 1 do
+		local w = (16 - i * 1.5) * s
+		local hh = (i == 0 and 9 or 6.5) * s
+		box(f, V(w, hh, w), CFrame.new(base + V(0, y + hh / 2, 0)), RED, M.Wood)
+		for _, ax in ipairs({ 0, 1 }) do
+			for _, sd in ipairs({ -1, 1 }) do
+				local off = ax == 0 and V(sd * (w / 2 + 0.05), 0, 0) or V(0, 0, sd * (w / 2 + 0.05))
+				local sz = ax == 0 and V(0.2, hh * 0.55, w * 0.34) or V(w * 0.34, hh * 0.55, 0.2)
+				box(f, sz, CFrame.new(base + off + V(0, y + hh * 0.45, 0)), C(60, 40, 30), M.Wood, { CanCollide = false })
+			end
+		end
+		box(f, V(w + 1, 1, w + 1), CFrame.new(base + V(0, y + hh + 0.5 * s, 0)), C(244, 236, 220), M.Plaster)
+		y += hh + s
+		local rw = w + 9 * s
+		local cf = CFrame.new(base + V(0, y, 0))
+		box(f, V(rw, 0.8 * s, rw), cf * CFrame.new(0, 0.4 * s, 0), Lands.TK_ROOF, M.Slate)
+		for k = 0, 3 do
+			local rot = cf * CFrame.Angles(0, k * math.pi / 2, 0)
+			wedge(f, V(rw, 2.2 * s, rw / 2 - w / 2 + 0.6), rot * CFrame.new(0, 1.9 * s, -(w / 2 + (rw / 2 - w / 2) / 2) + 0.3) * CFrame.Angles(0, 0, 0), Lands.TK_ROOF, M.Slate)
+			local cor = (rot * CFrame.new(rw / 2 - 0.6, 1.1 * s, -rw / 2 + 0.6)).Position
+			box(f, V(0.7, 0.7, 3) * s, CFrame.lookAt(cor, cor + rot:VectorToWorldSpace(V(1, 0.9, -1))), Lands.TK_ROOF, M.Slate, { CanCollide = false })
+		end
+		y += 3 * s
+	end
+	vcyl(f, 3 * s, 3 * s, base + V(0, y + 1.5 * s, 0), Lands.TK_ROOF, M.Slate)
+	vcyl(f, 18 * s, 1 * s, base + V(0, y + 9 * s, 0), C(150, 120, 60), M.Metal)
+	for k = 0, 8 do
+		vcyl(f, 0.4 * s, 2.6 * s, base + V(0, y + 4 * s + k * 1.3 * s, 0), C(170, 140, 70), M.Metal, { CanCollide = false })
+	end
+	ball(f, 1.6 * s, base + V(0, y + 18.6 * s, 0), C(200, 170, 80), M.Metal)
+	return y
+end
+
+-- 🐦‍⬛ a big-billed jungle crow (Tokyo's clever black crows)
+function Lands.tkCrow(f, cf)
+	local nc = { CanCollide = false, CanQuery = false, CanTouch = false }
+	local k = C(18, 18, 22)
+	Lands.blob(f, V(0.8, 0.85, 1.6), cf * CFrame.new(0, 0.95, 0.1) * CFrame.Angles(math.rad(-12), 0, 0), k, M.SmoothPlastic, nc)
+	ball(f, 0.65, (cf * CFrame.new(0, 1.45, -0.7)).Position, k, M.SmoothPlastic, nc)
+	box(f, V(0.22, 0.25, 0.6), cf * CFrame.new(0, 1.4, -1.15), C(30, 30, 34), M.SmoothPlastic, nc)
+	box(f, V(0.5, 0.1, 0.9), cf * CFrame.new(0, 0.95, 1.15) * CFrame.Angles(math.rad(12), 0, 0), k, M.SmoothPlastic, nc)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.1, 0.5, 0.1), cf * CFrame.new(sx * 0.15, 0.25, 0), C(30, 30, 30), M.SmoothPlastic, nc)
+	end
+end
+
+-- a pigeon pecking about
+function Lands.tkPigeon(f, cf)
+	local nc = { CanCollide = false, CanQuery = false, CanTouch = false }
+	Lands.blob(f, V(0.6, 0.6, 1.1), cf * CFrame.new(0, 0.5, 0), C(130, 134, 146), M.SmoothPlastic, nc)
+	ball(f, 0.42, (cf * CFrame.new(0, 0.85, -0.45)).Position, C(110, 116, 130), M.SmoothPlastic, nc)
+	box(f, V(0.4, 0.15, 0.3), cf * CFrame.new(0, 0.62, -0.2), C(90, 140, 120), M.SmoothPlastic, nc)
+	box(f, V(0.4, 0.08, 0.5), cf * CFrame.new(0, 0.45, 0.65), C(70, 72, 80), M.SmoothPlastic, nc)
+end
+
+-- a mute swan that glides round the palace moat (tag SeoulSwim, moved on the players' screens)
+function Lands.tkSwan(f, center, r, i)
+	local m = Instance.new("Model")
+	m.Name = "Swan"
+	local nc = { CanCollide = false, CanQuery = false, CanTouch = false }
+	local w = C(250, 250, 248)
+	local cf = CFrame.new(center + V(r, 0, 0))
+	local body = Lands.blob(m, V(1.8, 1.2, 3), cf * CFrame.new(0, 0.3, 0), w, M.SmoothPlastic, nc)
+	box(m, V(0.4, 2, 0.4), cf * CFrame.new(0, 1.5, -1.1) * CFrame.Angles(math.rad(-12), 0, 0), w, M.SmoothPlastic, nc)
+	ball(m, 0.6, (cf * CFrame.new(0, 2.5, -1.4)).Position, w, M.SmoothPlastic, nc)
+	box(m, V(0.2, 0.2, 0.6), cf * CFrame.new(0, 2.45, -1.9), C(240, 130, 40), M.SmoothPlastic, nc)
+	m.PrimaryPart = body
+	m:SetAttribute("Center", center)
+	m:SetAttribute("R", r)
+	m:SetAttribute("Phase", i * 2.3)
+	m:SetAttribute("Speed", 0.05 * (i % 2 == 0 and 1 or -1))
+	m.Parent = f
+	CollectionService:AddTag(m, "SeoulSwim")
+end
+
+-- ⛩️ SENSŌ-JI in Asakusa: the Kaminarimon "Thunder Gate" with its giant red lantern, the Nakamise shopping street,
+-- the Hōzōmon gate, the smoking incense burner, the great main hall and the five-storey pagoda
+function Lands.tkSensoji(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local north = V(0, 0, -1)
+	local south = V(0, 0, 1)
+	box(f, V(18, 0.3, 300), CFrame.new(P(0, LIFT + 0.05, -55)), C(196, 190, 180), M.Pavement)
+	-- KAMINARIMON, with the wind god and the thunder god in the side bays
+	local kcf = CFrame.lookAt(P(0, 0, 86), P(0, 0, 130))
+	Lands.tkGate(f, kcf, 24, 9, 11, "雷門 KAMINARIMON", false, "雷門")
+	for _, q in ipairs({ { -8, C(60, 140, 90), "Fūjin · god of wind" }, { 8, C(190, 50, 40), "Raijin · god of thunder" } }) do
+		local gp = kcf * CFrame.new(q[1], 0.8, 2.2)
+		box(f, V(4, 1.6, 3), gp * CFrame.new(0, 0.8, 0), C(60, 50, 40), M.Wood)
+		Lands.blob(f, V(2.6, 4.4, 2.2), gp * CFrame.new(0, 4, 0), q[2], M.SmoothPlastic)
+		Lands.blob(f, V(1.8, 1.8, 1.8), gp * CFrame.new(0, 7, -0.2), q[2], M.SmoothPlastic)
+		Lands.blob(f, V(4.4, 0.6, 1.4), gp * CFrame.new(0, 8.4, 0.4), q[1] < 0 and C(240, 240, 230) or C(220, 170, 60), M.Fabric, nc) -- wind bag / drum ring
+	end
+	-- NAKAMISE-DORI: two long rows of little shops with orange-red fronts
+	local GOODS = { "人形焼 NINGYŌ-YAKI", "せんべい SENBEI", "扇子 FANS", "お土産 SOUVENIRS", "団子 DANGO", "手ぬぐい TENUGUI", "かんざし HAIRPINS", "きびだんご KIBI DANGO" }
+	local det = folder("NakamiseGoods", f)
+	local n = 0
+	for _, sx in ipairs({ -1, 1 }) do
+		for zz = 70, -36, -8.4 do
+			n += 1
+			local sc = P(sx * 13, 0, zz)
+			local cf = CFrame.lookAt(sc, P(0, 0, zz))
+			box(f, V(8, 9, 8), cf * CFrame.new(0, 4.5, 2), C(240, 234, 222), M.Plaster)
+			box(f, V(8.2, 1.2, 8.4), cf * CFrame.new(0, 9.4, 2), Lands.TK_VERM, M.Wood)
+			wedge(f, V(8.4, 2.2, 8.6), cf * CFrame.new(0, 11.1, 2), Lands.TK_ROOF, M.Slate)
+			box(f, V(7.6, 0.8, 0.4), cf * CFrame.new(0, 7.6, -2.1), C(196, 70, 40), M.Wood, nc)
+			box(f, V(7.4, 3, 2), cf * CFrame.new(0, 1.5, -1.2), C(150, 110, 70), M.Wood)
+			local s = sign(f, GOODS[n % #GOODS + 1], cf * CFrame.new(0, 7.6, -2.35), V(7.2, 0.7, 0.1), C(196, 70, 40), C(255, 240, 200))
+			s.CanCollide = false
+			local GC = { C(240, 200, 120), C(200, 140, 70), C(220, 80, 110), C(90, 140, 200) }
+			for j = 0, 4 do
+				Lands.blob(det, V(0.9, 0.6, 0.9), cf * CFrame.new(-2.8 + j * 1.4, 3.3, -1.4), GC[(j + n) % 4 + 1], M.SmoothPlastic, nc)
+			end
+			if n % 3 == 0 then
+				Lands.koLantern(det, (cf * CFrame.new(3.6, 8.2, -2.6)).Position, C(220, 60, 40))
+			end
+		end
+	end
+	snackStand(f, P(30, 0, -70), P(0, 0, -70), "japan")
+	for k = 0, 7 do
+		addPerson({ zone = z.id, path = { P(-4 + (k % 4) * 2.6, 0.6, 80), P(-4 + (k % 4) * 2.6, 0.6, -50), P(4 - (k % 3) * 2, 0.6, -60) }, minY = o.Y - 20 })
+	end
+	-- HŌZŌMON, the two-storey treasure gate
+	local hcf = CFrame.lookAt(P(0, 0, -56), P(0, 0, -20))
+	Lands.tkGate(f, hcf, 26, 10, 11, "宝蔵門 HŌZŌMON", true, "小舟町")
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(3.6, 7, 1), hcf * CFrame.new(sx * 8.7, 6, 5.6), C(180, 150, 100), M.Fabric, nc) -- the giant straw sandals
+	end
+	-- the incense burner and the purifying water pavilion
+	local ib = P(0, 0, -96)
+	vcyl(f, 1.2, 9, ib + V(0, 0.6, 0), C(160, 156, 148), M.Granite)
+	vcyl(f, 3.6, 6, ib + V(0, 3, 0), C(60, 52, 42), M.Metal)
+	for k = 0, 3 do
+		local a = k / 4 * math.pi * 2 + math.pi / 4
+		vcyl(f, 4, 0.8, ib + V(math.cos(a) * 2.6, 6.8, math.sin(a) * 2.6), C(60, 52, 42), M.Metal, nc)
+	end
+	local ir = box(f, V(7, 0.6, 7), CFrame.new(ib + V(0, 9, 0)), C(60, 52, 42), M.Metal)
+	Lands.blob(f, V(4, 2.4, 4), CFrame.new(ib + V(0, 10.4, 0)), C(60, 52, 42), M.Metal, nc)
+	local sm = Instance.new("Smoke")
+	sm.Opacity, sm.RiseVelocity, sm.Size, sm.Color = 0.12, 3, 4, C(230, 230, 230)
+	sm.Parent = ir
+	local tz = P(30, 0, -96)
+	box(f, V(6, 2.4, 3), CFrame.new(tz + V(0, 1.2, 0)), C(150, 146, 138), M.Granite)
+	box(f, V(5.4, 0.3, 2.4), CFrame.new(tz + V(0, 2.45, 0)), C(80, 150, 180), M.Glass, { Transparency = 0.3, CanCollide = false })
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			vcyl(f, 8, 0.6, tz + V(sx * 4, 4, sz * 2.6), Lands.TK_VERM, M.Wood)
+		end
+	end
+	Lands.cnRoof(f, CFrame.new(tz + V(0, 8, 0)), 9, 6.4, 2.6, Lands.TK_ROOF)
+	-- the MAIN HALL (Hondō)
+	local mcf = CFrame.lookAt(P(0, 0, -160), P(0, 0, -100))
+	local top = Lands.bjTerrace(f, mcf, 64, 44, 4, true)
+	Lands.bjHall(f, top, 48, 30, 13, Lands.TK_ROOF, true, true)
+	local hs = sign(f, "浅草寺 SENSŌ-JI", top * CFrame.new(0, 12.2, -17.3), V(9, 1.6, 0.3), C(30, 30, 34), C(240, 210, 120))
+	hs.CanCollide = false
+	Lands.blob(f, V(4.6, 6, 4.6), top * CFrame.new(0, 8, -17.6), C(196, 30, 30), M.Fabric, nc)
+	-- omikuji: draw a paper fortune for good luck
+	local ok = box(f, V(6, 4, 2), CFrame.new(P(-26, 2, -122)), C(150, 100, 60), M.Wood)
+	for k = 0, 9 do
+		box(det, V(0.4, 1.4, 0.1), CFrame.new(P(-28.5 + k * 0.55, 3.4, -123.05)), C(120, 80, 45), M.Wood, nc)
+	end
+	prompt(ok, "Draw a fortune 🎋", "Omikuji · ¥100 ($1)", "tkFortune")
+	WB.label(ok, "🎋 OMIKUJI · FORTUNES", 3.5, C(255, 236, 200), 10, 2)
+	for k = 0, 5 do
+		box(det, V(8, 0.15, 0.15), CFrame.new(P(-26, 4.6 + k * 0.4, -126)), C(60, 50, 40), M.Wood, nc)
+		for j = 0, 9 do
+			box(det, V(0.25, 0.5, 0.1), CFrame.new(P(-29.6 + j * 0.8, 4.4 + k * 0.4, -126)), C(250, 250, 245), M.SmoothPlastic, nc)
+		end
+	end
+	-- the FIVE-STOREY PAGODA
+	Lands.tkPagoda(f, P(-64, 0, -112), 5, 1)
+	WB.bcnNight(f, P(-40, 0.5, -90), 60, 2.4, C(255, 200, 150), P(-64, 30, -112))
+	WB.bcnNight(f, P(-24, 0.5, -126), 60, 2.4, C(255, 200, 150), P(0, 14, -160))
+	WB.bcnNight(f, P(24, 0.5, -126), 60, 2.4, C(255, 200, 150), P(0, 14, -160))
+	WB.bcnNight(f, P(0, 0.5, 108), 50, 2.2, C(255, 200, 150), P(0, 9, 86))
+	-- cherry trees, stone lanterns and the pigeons on the temple square
+	for k = 0, 11 do
+		local sx = k % 2 == 0 and -1 or 1
+		Lands.tkSakura(f, P(sx * (40 + (k % 3) * 14), 0, -64 - math.floor(k / 2) * 22), 12 + k % 3, k)
+	end
+	for _, q in ipairs({ { -60, 40 }, { 60, 40 }, { -60, -10 }, { 60, -10 }, { -80, -190 }, { 80, -190 } }) do
+		Lands.tkSakura(f, P(q[1], 0, q[2]), 13, q[1] + q[2])
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		for k = 0, 2 do
+			Lands.tkToro(f, P(sx * 16, 0, -110 - k * 12))
+		end
+	end
+	for k = 0, 9 do
+		local pp = P(-14 + (k * 7) % 28, LIFT + 0.05, -102 - (k * 5) % 16)
+		Lands.tkPigeon(det, CFrame.lookAt(pp, pp + V(math.cos(k), 0, math.sin(k))))
+	end
+	addPerson({ zone = z.id, cf = CFrame.lookAt(P(4, 0.6, -92), P(0, 4, -96)) })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(P(-4, 0.6, -100), P(0, 4, -96)), wave = true })
+	addPerson({ zone = z.id, path = { P(-20, 0.6, -70), P(-50, 0.6, -100), P(-30, 0.6, -130), P(20, 0.6, -130) }, minY = o.Y - 20 })
+	det:SetAttribute("NearCenter", P(0, 0, -40))
+	det:SetAttribute("NearRadius", 300)
+	CollectionService:AddTag(det, "NearOnly")
+	WB.tk = WB.tk or {}
+	WB.tk.sensoji = CFrame.lookAt(P(8, 3, -80), P(0, 14, -160))
+	WB.tk.kaminarimon = CFrame.lookAt(P(0, 3, 104), P(0, 8, 86))
+end
+
+-- a hollow round observation deck: floor, glass ring, ceiling (c = the centre of the floor)
+function Lands.tkDeck(f, c, r, h, glassCol)
+	vcyl(f, 1, r * 2 + 1, c + V(0, -0.5, 0), C(200, 204, 210), M.Concrete)
+	local n = math.max(14, math.floor(r * 1.4))
+	for k = 0, n - 1 do
+		local a = k / n * math.pi * 2
+		local p = c + V(math.cos(a) * r, h / 2, math.sin(a) * r)
+		box(f, V(2 * math.pi * r / n + 0.15, h, 0.4), CFrame.lookAt(p, c + V(0, h / 2, 0)), glassCol or C(140, 175, 200), M.Glass, { Transparency = 0.55 })
+		box(f, V(0.35, h, 0.6), CFrame.lookAt(p, c + V(0, h / 2, 0)) * CFrame.new(math.pi * r / n, 0, 0), C(150, 156, 164), M.Metal, { CanCollide = false })
+	end
+	vcyl(f, 1, r * 2 + 1.2, c + V(0, h + 0.5, 0), C(220, 224, 230), M.Concrete)
+end
+
+-- 🗼 TOKYO SKYTREE: the tallest tower in Japan. Three legs that become a round lattice shaft,
+-- the Tembo Deck (350 m) and the Tembo Galleria (450 m) with lifts, the tall antenna,
+-- and its blue and purple lights at night
+function Lands.tkSkytree(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local tc = P(840, 0, -260)
+	local WH, CORE = C(226, 232, 240), C(208, 216, 228)
+	local IKI, MIYABI = C(120, 200, 255), C(176, 110, 240)
+	box(f, V(110, 0.4, 110), CFrame.new(tc + V(0, LIFT + 0.1, 0)), C(196, 192, 186), M.Pavement)
+	-- the three legs
+	for k = 0, 2 do
+		local a = math.rad(-90 + k * 120)
+		local b0 = tc + V(math.cos(a) * 36, 0, math.sin(a) * 36)
+		local b1 = tc + V(math.cos(a) * 15, 72, math.sin(a) * 15)
+		box(f, V(6, 6, (b1 - b0).Magnitude + 4), CFrame.lookAt((b0 + b1) / 2, b1), WH, M.Metal)
+		box(f, V(9, 3, 9), CFrame.new(b0 + V(0, 1.5, 0)), C(170, 170, 176), M.Concrete)
+	end
+	local function R_(y)
+		if y <= 72 then
+			return 15 + (72 - y) / 72 * 13
+		elseif y <= 158 then
+			return 15 - (y - 72) / 86 * 4
+		end
+		return 11 - math.min(1, (y - 158) / 55) * 3.5
+	end
+	local function inDeck(y0, y1)
+		return (y1 > 148 and y0 < 170) or (y1 > 196 and y0 < 212)
+	end
+	local seg, N = 12, 10
+	for i = 0, 17 do
+		local y0, y1 = i * seg, (i + 1) * seg
+		if y1 > 216 then
+			break
+		end
+		local r0, r1 = R_(y0), R_(y1)
+		vcyl(f, seg, (r0 + r1) * 0.55, tc + V(0, (y0 + y1) / 2, 0), CORE, M.Concrete)
+		if not inDeck(y0, y1) then
+			for k = 0, N - 1 do
+				local a0 = (k + (i % 2) * 0.5) / N * math.pi * 2
+				local a1 = a0 + (i % 2 == 0 and 1 or -1) * math.pi * 2 / N
+				local pA = tc + V(math.cos(a0) * r0, y0, math.sin(a0) * r0)
+				local pB = tc + V(math.cos(a1) * r1, y1, math.sin(a1) * r1)
+				box(f, V(0.9, 0.9, (pB - pA).Magnitude + 0.6), CFrame.lookAt((pA + pB) / 2, pB), WH, M.Metal, nc)
+				local q0 = tc + V(math.cos(a0) * r1, y1, math.sin(a0) * r1)
+				local q1 = tc + V(math.cos(a0 + math.pi * 2 / N) * r1, y1, math.sin(a0 + math.pi * 2 / N) * r1)
+				local ring = box(f, V(0.8, 0.8, (q1 - q0).Magnitude + 0.4), CFrame.lookAt((q0 + q1) / 2, q1), WH, M.Metal, nc)
+				if i % 3 == 1 then
+					Lands.koGlow(ring, (i % 2 == 0) and IKI or MIYABI)
+				end
+			end
+		end
+	end
+	-- TEMBO DECK (350 m) and TEMBO GALLERIA (450 m)
+	local D1, D2 = 151, 200
+	Lands.tkDeck(f, tc + V(0, D1, 0), 18, 10)
+	vcyl(f, 6, 36, tc + V(0, D1 + 14, 0), WH, M.Metal)
+	Lands.koGlow(vcyl(f, 0.8, 37, tc + V(0, D1 + 11.6, 0), WH, M.SmoothPlastic, nc), IKI)
+	Lands.tkDeck(f, tc + V(0, D2, 0), 12.6, 8)
+	vcyl(f, 3, 24, tc + V(0, D2 + 10.5, 0), WH, M.Metal)
+	Lands.koGlow(vcyl(f, 0.6, 25, tc + V(0, D2 + 9.3, 0), WH, M.SmoothPlastic, nc), MIYABI)
+	-- the antenna (gain tower)
+	vcyl(f, 46, 4.4, tc + V(0, 239, 0), WH, M.Metal)
+	vcyl(f, 22, 2.4, tc + V(0, 273, 0), WH, M.Metal)
+	vcyl(f, 8, 1, tc + V(0, 288, 0), C(200, 200, 205), M.Metal)
+	ball(f, 1.4, tc + V(0, 292.6, 0), C(255, 40, 40), M.Neon, nc)
+	for _, q in ipairs({ { -30, 40 }, { 30, 40 }, { 40, -30 } }) do
+		WB.bcnNight(f, tc + V(q[1], 0.5, q[2]), 60, 2.4, C(170, 200, 255), tc + V(0, 70, 0))
+	end
+	-- lifts
+	local entry = tc + V(0, 0, 22)
+	box(f, V(12, 8, 6), CFrame.new(entry + V(0, 4, 0)), C(60, 70, 90), M.Glass, { Transparency = 0.2 })
+	local up = box(f, V(2, 4, 1.4), CFrame.new(entry + V(4, 2, 3.8)), C(40, 50, 70), M.Metal)
+	prompt(up, "Lift to the Tembo Deck 🛗", "Tokyo Skytree · 350 m", "towerLift", "skytree:0:1")
+	WB.label(up, "🛗 SKYTREE · TEMBO DECK", 4, C(200, 230, 255), 14, 2)
+	local u2 = box(f, V(1.6, 4, 1.6), CFrame.new(tc + V(7.6, D1 + 2, 0)), C(40, 50, 70), M.Metal)
+	prompt(u2, "Up to the Tembo Galleria 🛗", "450 m", "towerLift", "skytree:1:2")
+	local d1 = box(f, V(1.6, 4, 1.6), CFrame.new(tc + V(-7.6, D1 + 2, 0)), C(40, 50, 70), M.Metal)
+	prompt(d1, "Lift back down 🛗", "Ground", "towerLift", "skytree:1:0")
+	local d2 = box(f, V(1.6, 4, 1.6), CFrame.new(tc + V(0, D2 + 2, 5.8)), C(40, 50, 70), M.Metal)
+	prompt(d2, "Down to the Tembo Deck 🛗", "350 m", "towerLift", "skytree:2:1")
+	WB.lifts = WB.lifts or {}
+	WB.lifts.skytree = {
+		zone = z.id, heights = { [0] = 0, [1] = 350, [2] = 450 }, icon = "🗼",
+		names = { [0] = "Skytree Town", [1] = "Tembo Deck", [2] = "Tembo Galleria" },
+		spots = {
+			[0] = CFrame.lookAt(entry + V(0, 3, 12), entry + V(0, 3, 40)),
+			[1] = CFrame.lookAt(tc + V(0, D1 + 3, 12.5), tc + V(0, D1 + 3, 60)),
+			[2] = CFrame.lookAt(tc + V(0, D2 + 3, 9), tc + V(0, D2 + 3, 60)),
+		},
+		msg = {
+			[1] = "🗼 The Tembo Deck, 350 m up Tokyo Skytree — on a clear day you can see Mt Fuji!",
+			[2] = "🌌 The Tembo Galleria, 450 m up — the highest place you can stand in Tokyo!",
+		},
+		xp = "Tokyo Skytree", post = "On top of Tokyo Skytree, the tallest tower in Japan 🗼🇯🇵",
+	}
+	-- Skytree Town at the foot
+	local st = tc + V(0, 0, 50)
+	box(f, V(90, 14, 22), CFrame.new(st + V(0, 7, 0)), C(220, 222, 226), M.Concrete)
+	box(f, V(90.4, 6, 0.4), CFrame.new(st + V(0, 5, 11.1)), C(130, 160, 190), M.Glass, { Transparency = 0.25 })
+	local ss = sign(f, "TOKYO SKYTREE TOWN · 東京スカイツリータウン", CFrame.lookAt(st + V(0, 11, 11.4), st + V(0, 11, 30)), V(40, 3, 0.3), C(40, 70, 120), C(255, 255, 255))
+	ss.CanCollide = false
+	for k = 0, 5 do
+		Lands.tkSakura(f, tc + V(-48 + k * 19, 0, 76), 12, k)
+	end
+	addPerson({ zone = z.id, path = { tc + V(-40, 0.6, 30), tc + V(40, 0.6, 30), tc + V(40, 0.6, 72), tc + V(-40, 0.6, 72) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(entry + V(-6, 0.6, 10), tc + V(0, 120, 0)), wave = true })
+	WB.tk = WB.tk or {}
+	WB.tk.skytree = WB.lifts.skytree.spots[1]
+end
+
+-- 🌸 THE SUMIDA RIVER: cherry-lined banks, the red Azuma Bridge and the water bus
+function Lands.tkSumida(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	fillRect(z, 560, -1300, 600, 1000, M.Grass)
+	fillRect(z, 690, -1300, 1000, 1000, M.Grass)
+	waterRect(z, 600, -1300, 690, 1000, { "x1", "x2" })
+	for _, x in ipairs({ 599, 691 }) do
+		for _, seg in ipairs({ { -1300, -150 }, { -150, 1000 } }) do
+			box(f, V(2, 1.6, seg[2] - seg[1]), CFrame.new(P(x, 0.1, (seg[1] + seg[2]) / 2)), C(176, 172, 164), M.Granite)
+		end
+	end
+	local trees = folder("SumidaSakura", f)
+	for zz = -900, 600, 24 do
+		if math.abs(zz + 110) > 18 and math.abs(zz - 40) > 20 then
+			Lands.tkSakura(trees, P(585, 0, zz), 12 + (zz % 3), zz)
+			Lands.tkSakura(trees, P(705, 0, zz + 12), 12, zz + 1)
+		end
+	end
+	trees:SetAttribute("NearCenter", P(645, 0, -150))
+	trees:SetAttribute("NearRadius", 900)
+	CollectionService:AddTag(trees, "NearOnly")
+	-- AZUMA BRIDGE: red steel arches, three spans
+	local BZ = -110
+	local RED = C(196, 48, 40)
+	wedge(f, V(16, 8, 40), CFrame.lookAt(P(580, 4, BZ), P(560, 4, BZ)), C(180, 176, 170), M.Concrete)
+	wedge(f, V(16, 8, 40), CFrame.lookAt(P(710, 4, BZ), P(730, 4, BZ)), C(180, 176, 170), M.Concrete)
+	box(f, V(90, 1.2, 16), CFrame.new(P(645, 7.4, BZ)), C(180, 176, 170), M.Concrete)
+	box(f, V(90, 0.2, 12), CFrame.new(P(645, 8.1, BZ)), C(60, 60, 64), M.Asphalt, nc)
+	for _, sz in ipairs({ -1, 1 }) do
+		box(f, V(90, 2.4, 0.4), CFrame.new(P(645, 9.2, BZ + sz * 7.8)), RED, M.Metal)
+		local piers = { 600, 622.5, 645, 667.5, 690 }
+		for s = 1, 4 do
+			local xa, xb = piers[s], piers[s + 1]
+			local prev
+			for k = 0, 8 do
+				local u = k / 8
+				local x = xa + (xb - xa) * u
+				local y = 1 + 5.6 * math.sin(u * math.pi)
+				local pt = P(x, y, BZ + sz * 7.4)
+				if prev then
+					box(f, V(1.2, 1.2, (pt - prev).Magnitude + 0.4), CFrame.lookAt((prev + pt) / 2, pt), RED, M.Metal, nc)
+					if k % 2 == 0 then
+						box(f, V(0.4, 6.8 - y, 0.4), CFrame.new(P(x, y + (6.8 - y) / 2, BZ + sz * 7.4)), RED, M.Metal, nc)
+					end
+				end
+				prev = pt
+			end
+		end
+	end
+	for _, x in ipairs({ 622.5, 645, 667.5 }) do
+		box(f, V(3, 40, 16), CFrame.new(P(x, -18, BZ)), C(170, 166, 160), M.Granite)
+	end
+	local bs = sign(f, "吾妻橋 AZUMA BRIDGE", CFrame.lookAt(P(602, 11.5, BZ + 8.2), P(602, 11.5, BZ + 30)), V(10, 1.4, 0.3), RED, C(255, 255, 255))
+	bs.CanCollide = false
+	-- the water bus pier
+	box(f, V(12, 0.8, 8), CFrame.new(P(606, 0.6, 40)), C(150, 115, 80), M.WoodPlanks)
+	box(f, V(9, 7, 7), CFrame.new(P(582, 3.5, 40)), C(240, 240, 238), M.Plaster)
+	box(f, V(10, 0.6, 8), CFrame.new(P(582, 7.3, 40)), C(40, 90, 150), M.Metal)
+	local ws = sign(f, "⛴️ WATER BUS · 水上バス", CFrame.lookAt(P(586.6, 5.2, 40), P(620, 5.2, 40)), V(6.6, 1.4, 0.3), C(40, 90, 150), C(255, 255, 255))
+	ws.CanCollide = false
+	local tb = box(f, V(1.6, 4, 1.6), CFrame.new(P(592, 2, 34)), C(40, 90, 150), M.Metal)
+	prompt(tb, "Sumida River water bus ⛴️", "Cherry blossoms, bridges and Skytree", "bjRide", "sumida")
+	WB.label(tb, "⛴️ WATER BUS", 4, C(200, 230, 255), 10, 2)
+	local pierCf = CFrame.lookAt(P(578, 3, 28), P(560, 3, 28))
+	local wp = {}
+	for _, q in ipairs({ { 612, 36 }, { 633, 0 }, { 633, -110 }, { 633, -500 }, { 640, -690 }, { 656, -720 }, { 664, -690 }, { 656, -500 },
+		{ 656, -110 }, { 656, 300 }, { 660, 390 }, { 645, 420 }, { 633, 390 }, { 633, 300 }, { 625, 80 }, { 612, 44 } }) do
+		table.insert(wp, P(q[1], 0.3, q[2]))
+	end
+	local pts = Lands.smoothPath(wp, 2, 4)
+	WB.bjRides = WB.bjRides or {}
+	WB.bjRides.sumida = {
+		zone = z.id, kind = "waterbus", name = "Sumida River Water Bus", pts = pts, arrive = pierCf, xp = 40,
+		msg = "⛴️ What a trip down the Sumida River!", post = "Water bus down the Sumida River under the cherry blossoms 🌸⛴️ #Tokyo",
+		tips = Lands.tipsAlong(pts, {
+			{ P(633, 0, -110), "🌉 Under Azuma Bridge — one of the old red bridges over the Sumida" },
+			{ P(640, 0, -300), "🗼 Look east: Tokyo Skytree, 634 m tall — the tallest tower in Japan!" },
+			{ P(656, 0, -650), "🌸 In spring both banks turn pink with cherry blossoms" },
+			{ P(656, 0, 200), "⛩️ On the west bank: Asakusa and the old Sensō-ji temple" },
+		}, "⛴️ All aboard the water bus! Q / E (L1 / R1) to change speed"),
+	}
+	addPerson({ zone = z.id, path = { P(588, 0.4, -600), P(588, 0.4, 500) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { P(700, 0.4, 500), P(700, 0.4, -600) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, path = { P(605, 9, BZ - 3), P(685, 9, BZ - 3) }, minY = o.Y - 20 })
+	WB.tk = WB.tk or {}
+	WB.tk.sumida = CFrame.lookAt(P(575, 3, 20), P(640, 3, 20))
+end
+
+-- 🗼 TOKYO TOWER: the red-and-white lattice tower (333 m), the Main Deck (150 m) and the Top Deck (250 m),
+-- glowing orange at night, in Shiba Park among the cherry trees
+function Lands.tkTokyoTower(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local tc = P(-800, 0, -240)
+	local ORANGE, WHITE = C(236, 92, 40), C(245, 245, 245)
+	box(f, V(80, 0.4, 80), CFrame.new(tc + V(0, LIFT + 0.1, 0)), C(196, 192, 186), M.Pavement)
+	box(f, V(240, 0.3, 8), CFrame.new(P(-680, LIFT + 0.05, -240)), C(196, 192, 186), M.Pavement, nc)
+	local PROF = { { 0, 22 }, { 12, 17 }, { 24, 13.5 }, { 36, 11 }, { 48, 9.4 }, { 58, 8.4 }, { 68, 7.6 }, { 80, 6.4 }, { 92, 5.3 }, { 102, 4.6 }, { 112, 4 }, { 120, 3 }, { 126, 2.4 } }
+	for i = 1, #PROF - 1 do
+		local y0, h0, y1, h1 = PROF[i][1], PROF[i][2], PROF[i + 1][1], PROF[i + 1][2]
+		local col = (math.floor(y0 / 18) % 2 == 0) and ORANGE or WHITE
+		local c0, c1 = {}, {}
+		for k, q in ipairs({ { 1, 1 }, { 1, -1 }, { -1, -1 }, { -1, 1 } }) do
+			c0[k] = tc + V(q[1] * h0, y0, q[2] * h0)
+			c1[k] = tc + V(q[1] * h1, y1, q[2] * h1)
+		end
+		for k = 1, 4 do
+			local k2 = k % 4 + 1
+			local g = box(f, V(1.6, 1.6, (c1[k] - c0[k]).Magnitude + 0.8), CFrame.lookAt((c0[k] + c1[k]) / 2, c1[k]), col, M.Metal)
+			Lands.koGlow(g, C(255, 150, 60))
+			box(f, V(0.6, 0.6, (c1[k2] - c0[k]).Magnitude), CFrame.lookAt((c0[k] + c1[k2]) / 2, c1[k2]), col, M.Metal, nc)
+			box(f, V(0.6, 0.6, (c1[k] - c0[k2]).Magnitude), CFrame.lookAt((c0[k2] + c1[k]) / 2, c1[k]), col, M.Metal, nc)
+			box(f, V(0.7, 0.7, (c1[k2] - c1[k]).Magnitude), CFrame.lookAt((c1[k] + c1[k2]) / 2, c1[k2]), col, M.Metal, nc)
+		end
+	end
+	-- the big arches between the feet
+	for side = 0, 3 do
+		local rot = CFrame.new(tc) * CFrame.Angles(0, side * math.pi / 2, 0)
+		local prev
+		for k = 0, 10 do
+			local u = k / 10
+			local x = -18 + 36 * u
+			local y = 2 + 14 * math.sin(u * math.pi)
+			local pt = (rot * CFrame.new(x, y, -(22 - y * 0.42))).Position
+			if prev then
+				box(f, V(1, 1, (pt - prev).Magnitude + 0.3), CFrame.lookAt((prev + pt) / 2, pt), ORANGE, M.Metal, nc)
+			end
+			prev = pt
+		end
+	end
+	-- the lift core and the two decks
+	box(f, V(4, 112, 4), CFrame.new(tc + V(0, 56, 0)), WHITE, M.Concrete)
+	local MD, TD = 68, 112
+	box(f, V(28, 1, 28), CFrame.new(tc + V(0, MD - 0.5, 0)), C(200, 200, 205), M.Concrete)
+	for side = 0, 3 do
+		local rot = CFrame.new(tc) * CFrame.Angles(0, side * math.pi / 2, 0)
+		box(f, V(28, 9, 0.4), rot * CFrame.new(0, MD + 4.5, -13.8), C(140, 175, 200), M.Glass, { Transparency = 0.5 })
+		box(f, V(28.4, 1, 0.8), rot * CFrame.new(0, MD + 9.4, -13.8), WHITE, M.Metal)
+	end
+	box(f, V(28.4, 1, 28.4), CFrame.new(tc + V(0, MD + 10, 0)), WHITE, M.Metal)
+	box(f, V(22, 5, 22), CFrame.new(tc + V(0, MD + 13, 0)), WHITE, M.Metal)
+	box(f, V(14, 1, 14), CFrame.new(tc + V(0, TD - 0.5, 0)), C(200, 200, 205), M.Concrete)
+	for side = 0, 3 do
+		local rot = CFrame.new(tc) * CFrame.Angles(0, side * math.pi / 2, 0)
+		box(f, V(14, 6, 0.4), rot * CFrame.new(0, TD + 3, -6.8), C(140, 175, 200), M.Glass, { Transparency = 0.5 })
+	end
+	box(f, V(14.4, 1, 14.4), CFrame.new(tc + V(0, TD + 6.5, 0)), WHITE, M.Metal)
+	for k = 0, 3 do
+		vcyl(f, 6, 2.4 - k * 0.3, tc + V(0, 129 + k * 6, 0), k % 2 == 0 and ORANGE or WHITE, M.Metal)
+	end
+	vcyl(f, 10, 0.8, tc + V(0, 155, 0), WHITE, M.Metal)
+	ball(f, 1.2, tc + V(0, 160.4, 0), C(255, 40, 40), M.Neon, nc)
+	-- the ticket hall and the lifts
+	box(f, V(14, 6, 10), CFrame.new(tc + V(0, 3, 0)), C(230, 230, 232), M.Concrete)
+	local up = box(f, V(2, 4, 1.4), CFrame.new(tc + V(3, 2, 5.6)), C(60, 50, 50), M.Metal)
+	prompt(up, "Lift to the Main Deck 🛗", "Tokyo Tower · 150 m", "towerLift", "tokyotower:0:1")
+	WB.label(up, "🛗 TOKYO TOWER · MAIN DECK", 4, C(255, 220, 190), 14, 2)
+	local u2 = box(f, V(1.6, 4, 1.6), CFrame.new(tc + V(3.6, MD + 2, 0)), C(60, 50, 50), M.Metal)
+	prompt(u2, "Up to the Top Deck 🛗", "250 m", "towerLift", "tokyotower:1:2")
+	local d1 = box(f, V(1.6, 4, 1.6), CFrame.new(tc + V(-3.6, MD + 2, 0)), C(60, 50, 50), M.Metal)
+	prompt(d1, "Lift back down 🛗", "Ground", "towerLift", "tokyotower:1:0")
+	local d2 = box(f, V(1.4, 3.6, 1.4), CFrame.new(tc + V(3.4, TD + 1.8, 0)), C(60, 50, 50), M.Metal)
+	prompt(d2, "Down to the Main Deck 🛗", "150 m", "towerLift", "tokyotower:2:1")
+	WB.lifts = WB.lifts or {}
+	WB.lifts.tokyotower = {
+		zone = z.id, heights = { [0] = 0, [1] = 150, [2] = 250 }, icon = "🗼",
+		names = { [0] = "Shiba Park", [1] = "Main Deck", [2] = "Top Deck" },
+		spots = {
+			[0] = CFrame.lookAt(tc + V(0, 3, 26), tc + V(0, 3, 60)),
+			[1] = CFrame.lookAt(tc + V(0, MD + 3, 10), tc + V(0, MD + 3, 60)),
+			[2] = CFrame.lookAt(tc + V(0, TD + 3, 5), tc + V(0, TD + 3, 60)),
+		},
+		msg = { [1] = "🗼 Tokyo Tower's Main Deck, 150 m up — look for Skytree far away!", [2] = "✨ The Top Deck, 250 m up Tokyo Tower!" },
+		xp = "Tokyo Tower", post = "Up Tokyo Tower — red and white and glowing orange at night 🗼🧡",
+	}
+	for k = 0, 13 do
+		local a = k / 14 * math.pi * 2
+		local p = tc + V(math.cos(a) * 52, 0, math.sin(a) * 52)
+		if math.abs(p.Z - tc.Z) > 8 or p.X < tc.X then
+			Lands.tkSakura(f, p, 12 + k % 3, k)
+		end
+	end
+	for _, q in ipairs({ { -28, 28 }, { 28, 28 }, { 28, -28 }, { -28, -28 } }) do
+		WB.bcnNight(f, tc + V(q[1], 0.5, q[2]), 60, 2.4, C(255, 190, 120), tc + V(0, 60, 0))
+	end
+	for i, q in ipairs({ { 20, 34 }, { -26, 30 }, { 32, -10 } }) do
+		local cp = tc + V(q[1], LIFT, q[2])
+		Lands.tkCrow(f, CFrame.lookAt(cp, cp + V(math.cos(i), 0, math.sin(i))))
+	end
+	addPerson({ zone = z.id, path = { tc + V(-30, 0.6, 34), tc + V(30, 0.6, 34), tc + V(34, 0.6, -30) }, minY = o.Y - 20 })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(tc + V(6, 0.6, 30), tc + V(0, 80, 0)), wave = true })
+	WB.tk = WB.tk or {}
+	WB.tk.tokyotower = WB.lifts.tokyotower.spots[1]
+end
+
+-- a giant video screen on a building (its adverts change on the players' screens: tag TkScreen)
+function Lands.tkScreen(f, cf, w, h, i)
+	local p = box(f, V(w, h, 0.4), cf, C(30, 30, 40), M.SmoothPlastic, { CanCollide = false })
+	local sg = Instance.new("SurfaceGui")
+	sg.Face = Enum.NormalId.Front
+	sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sg.PixelsPerStud = 12
+	sg.LightInfluence = 0.3
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.fromScale(1, 1)
+	t.BackgroundColor3 = C(255, 90, 160)
+	t.Text = "🌸 TOKYO!"
+	t.TextScaled = true
+	t.Font = Enum.Font.GothamBlack
+	t.TextColor3 = Color3.new(1, 1, 1)
+	t.TextStrokeTransparency = 0.5
+	t.Parent = sg
+	sg.Parent = p
+	p:SetAttribute("Idx", i or 0)
+	CollectionService:AddTag(p, "TkScreen")
+	box(f, V(w + 1, h + 1, 0.6), cf * CFrame.new(0, 0, 0.4), C(20, 20, 24), M.Metal, { CanCollide = false })
+	return p
+end
+
+-- 🐕 Hachikō: the bronze statue of the faithful Akita dog who waited at Shibuya station every day for ten years
+function Lands.tkHachiko(f, cf)
+	local br, nc = C(104, 82, 56), { CanCollide = false }
+	box(f, V(4, 4.4, 5.6), cf * CFrame.new(0, 2.2, 0), C(160, 156, 148), M.Granite)
+	local b = cf * CFrame.new(0, 4.4, 0)
+	Lands.blob(f, V(2.4, 2.6, 3.4), b * CFrame.new(0, 1.3, 0.8), br, M.Metal)
+	Lands.blob(f, V(2.2, 3, 2.2), b * CFrame.new(0, 2.4, -0.7) * CFrame.Angles(math.rad(-20), 0, 0), br, M.Metal)
+	Lands.blob(f, V(1.8, 1.7, 1.9), b * CFrame.new(0, 4.3, -1.3), br, M.Metal)
+	Lands.blob(f, V(1, 0.9, 1.2), b * CFrame.new(0, 3.95, -2.3), br, M.Metal, nc)
+	for _, sx in ipairs({ -1, 1 }) do
+		wedge(f, V(0.2, 1, 0.7), b * CFrame.new(sx * 0.6, 5.4, -1.2), br, M.Metal)
+		box(f, V(0.5, 2.4, 0.5), b * CFrame.new(sx * 0.6, 1.2, -1.5), br, M.Metal, nc)
+		Lands.blob(f, V(0.9, 1.4, 1.8), b * CFrame.new(sx * 0.9, 0.7, 1.1), br, M.Metal, nc)
+	end
+	Lands.blob(f, V(0.6, 1, 1), b * CFrame.new(0, 2.6, 2.4), br, M.Metal, nc)
+	local s = sign(f, "ハチ公 HACHIKŌ · the faithful dog", cf * CFrame.new(0, 2.2, -2.85), V(3.6, 0.8, 0.1), C(150, 146, 138), C(40, 40, 40))
+	s.CanCollide = false
+end
+
+-- a little tabby cat (cf at the paws, facing -Z), sitting or loafing
+function Lands.tkCat(f, cf, col, sit)
+	local nc = { CanCollide = false, CanQuery = false }
+	if sit then
+		Lands.blob(f, V(0.9, 1.1, 1.1), cf * CFrame.new(0, 0.55, 0.1), col, M.Fabric, nc)
+		ball(f, 0.75, (cf * CFrame.new(0, 1.3, -0.25)).Position, col, M.Fabric, nc)
+	else
+		Lands.blob(f, V(0.9, 0.7, 1.6), cf * CFrame.new(0, 0.35, 0), col, M.Fabric, nc)
+		ball(f, 0.7, (cf * CFrame.new(0, 0.6, -0.8)).Position, col, M.Fabric, nc)
+	end
+	local hy = sit and 1.3 or 0.6
+	local hz = sit and -0.25 or -0.8
+	for _, sx in ipairs({ -1, 1 }) do
+		wedge(f, V(0.08, 0.3, 0.25), cf * CFrame.new(sx * 0.2, hy + 0.42, hz), col, M.Fabric)
+	end
+	box(f, V(0.15, 0.15, 1), cf * CFrame.new(0.3, 0.2, 0.8) * CFrame.Angles(0, 0.5, 0), col, M.Fabric, nc)
+end
+
+-- 🚦 THE SHIBUYA SCRAMBLE CROSSING: when the lights turn red for cars, everyone crosses at once — even diagonally!
+-- Giant video screens, the Hachikō statue, the station, and Shibuya Sky's open rooftop above it all
+function Lands.tkShibuya(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local X, Z = 220, -220
+	local c = P(X, 0, Z)
+	local det = folder("ShibuyaDetails", f)
+	box(f, V(24, 0.4, 196), CFrame.new(P(X, -0.15 + LIFT, Z)), C(52, 52, 56), M.Asphalt, nc)
+	box(f, V(196, 0.4, 24), CFrame.new(P(X, -0.15 + LIFT, Z)), C(52, 52, 56), M.Asphalt, nc)
+	local white = C(236, 236, 236)
+	-- the four straight crossings and the two diagonals
+	for _, arm in ipairs({ { 0, -16 }, { 0, 16 }, { -16, 0 }, { 16, 0 } }) do
+		for k = -3, 3 do
+			if arm[1] == 0 then
+				box(det, V(1.8, 0.42, 6), CFrame.new(P(X + k * 3.4, -0.12 + LIFT, Z + arm[2])), white, SMOOTH, nc)
+			else
+				box(det, V(6, 0.42, 1.8), CFrame.new(P(X + arm[1], -0.12 + LIFT, Z + k * 3.4)), white, SMOOTH, nc)
+			end
+		end
+	end
+	for _, d in ipairs({ V(1, 0, 1).Unit, V(1, 0, -1).Unit }) do
+		local perp = V(-d.Z, 0, d.X)
+		for k = -4, 4 do
+			local p = c + d * (k * 3.6) + V(0, -0.11 + LIFT, 0)
+			box(det, V(1.6, 0.42, 5), CFrame.lookAt(p, p + perp), white, SMOOTH, nc)
+		end
+	end
+	for _, q in ipairs({ { -14, -14 }, { 14, -14 }, { -14, 14 }, { 14, 14 } }) do
+		local tp = P(X + q[1], 0, Z + q[2])
+		vcyl(f, 9, 0.5, tp + V(0, 4.5, 0), C(40, 42, 45), M.Metal)
+		local hd = box(f, V(1.2, 2.4, 1), CFrame.new(tp + V(0, 8, 0)), C(40, 42, 45), M.Metal)
+		box(f, V(0.8, 0.8, 0.2), hd.CFrame * CFrame.new(0, 0.5, -0.55), C(60, 220, 120), M.Neon, nc)
+	end
+	-- NE: SHIBUYA SKY tower with the open rooftop
+	local sk = P(275, 0, -275)
+	local H = 150
+	box(f, V(50, H, 50), CFrame.new(sk + V(0, H / 2, 0)), C(110, 140, 165), M.Glass, { Reflectance = 0.12 })
+	for y = 10, H - 6, 9 do
+		box(det, V(50.6, 0.8, 50.6), CFrame.new(sk + V(0, y, 0)), C(200, 206, 214), M.Metal, nc)
+	end
+	for k = 0, 4 do
+		box(f, V(1.2, H, 1.2), CFrame.new(sk + V(-24.4 + k * 12.2, H / 2, 25.2)), C(220, 224, 230), M.Metal, nc)
+	end
+	box(f, V(50, 1, 50), CFrame.new(sk + V(0, H + 0.5, 0)), C(150, 150, 154), M.Concrete)
+	box(f, V(40, 0.3, 40), CFrame.new(sk + V(0, H + 1.15, 0)), C(70, 120, 80), M.Grass)
+	box(f, V(18, 0.35, 18), CFrame.new(sk + V(0, H + 1.2, 0)), C(70, 70, 74), M.Concrete, nc)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.4, 4, 50), CFrame.new(sk + V(sx * 24.8, H + 3, 0)), C(200, 225, 240), M.Glass, { Transparency = 0.6 })
+		box(f, V(50, 4, 0.4), CFrame.new(sk + V(0, H + 3, sx * 24.8)), C(200, 225, 240), M.Glass, { Transparency = 0.6 })
+	end
+	local hz = sign(f, "SHIBUYA SKY", CFrame.new(sk + V(0, H + 1.45, 0)) * CFrame.Angles(math.pi / 2, 0, 0), V(14, 3, 0.1), C(70, 70, 74), C(255, 255, 255))
+	hz.CanCollide = false
+	local lb = box(f, V(6, 4, 4), CFrame.new(sk + V(-16, H + 3, -16)), C(60, 60, 66), M.Metal)
+	prompt(lb, "Lift back down 🛗", "Shibuya Sky", "towerLift", "shibuyasky:1:0")
+	local up = box(f, V(2, 4, 1.4), CFrame.new(sk + V(-18, 2, 25.6)), C(40, 50, 60), M.Metal)
+	prompt(up, "Lift to the rooftop 🛗", "Shibuya Sky · 229 m", "towerLift", "shibuyasky:0:1")
+	WB.label(up, "🛗 SHIBUYA SKY · ROOFTOP", 4, C(200, 230, 255), 14, 2)
+	WB.lifts = WB.lifts or {}
+	WB.lifts.shibuyasky = {
+		zone = z.id, heights = { [0] = 0, [1] = 229 }, icon = "🌆",
+		names = { [0] = "Shibuya Crossing", [1] = "Shibuya Sky" },
+		spots = {
+			[0] = CFrame.lookAt(sk + V(-18, 3, 34), P(X, 3, Z)),
+			[1] = CFrame.lookAt(sk + V(-10, H + 4, -10), P(X, 0, Z)),
+		},
+		msg = { [1] = "🌆 Shibuya Sky! Look down at the scramble crossing — thousands of people cross at once" },
+		xp = "Shibuya Sky", post = "On the open rooftop of Shibuya Sky above the scramble crossing 🌆🚦",
+	}
+	Lands.tkScreen(f, CFrame.lookAt(sk + V(-12, 22, 25.6), sk + V(-12, 22, 60)), 20, 12, 1)
+	-- NW: the big screen building
+	local nw = P(170, 0, -280)
+	box(f, V(60, 58, 50), CFrame.new(nw + V(0, 29, 0)), C(206, 204, 200), M.Concrete)
+	Lands.tkScreen(f, CFrame.lookAt(nw + V(6, 36, 25.6), nw + V(6, 36, 60)), 34, 18, 2)
+	Lands.tkScreen(f, CFrame.lookAt(nw + V(30.6, 30, -4), nw + V(60, 30, -4)), 26, 14, 3)
+	box(det, V(60.4, 8, 50.4), CFrame.new(nw + V(0, 4, 0)), C(140, 170, 190), M.Glass, { Transparency = 0.3, CanCollide = false })
+	-- SE: the fashion tower with another screen
+	local se = P(278, 0, -168)
+	box(f, V(52, 46, 52), CFrame.new(se + V(0, 23, 0)), C(70, 74, 82), M.Concrete)
+	Lands.tkScreen(f, CFrame.lookAt(se + V(-26.6, 28, -6), se + V(-60, 28, -6)), 30, 16, 4)
+	Lands.tkScreen(f, CFrame.lookAt(se + V(4, 32, -26.6), se + V(4, 32, -60)), 22, 12, 5)
+	box(det, V(52.4, 8, 52.4), CFrame.new(se + V(0, 4, 0)), C(160, 180, 200), M.Glass, { Transparency = 0.3, CanCollide = false })
+	-- SW: the station and Hachikō square
+	local sw = P(150, 0, -150)
+	box(f, V(50, 16, 50), CFrame.new(sw + V(0, 8, 0)), C(220, 216, 206), M.Concrete)
+	box(f, V(50.4, 4, 50.4), CFrame.new(sw + V(0, 18, 0)), C(60, 120, 80), M.Metal)
+	local st = sign(f, "渋谷駅 SHIBUYA STATION", CFrame.lookAt(sw + V(10, 12, -25.4), sw + V(10, 12, -60)), V(26, 3, 0.3), C(30, 90, 60), C(255, 255, 255))
+	st.CanCollide = false
+	box(f, V(40, 0.3, 40), CFrame.new(P(188, LIFT + 0.05, -188)), C(190, 184, 176), M.Pavement, nc)
+	local hp = P(194, 0, -192)
+	Lands.tkHachiko(f, CFrame.lookAt(hp, hp + V(1, 0, -1)))
+	for _, q in ipairs({ { 178, -200 }, { 200, -176 }, { 186, -168 } }) do
+		tree(f, P(q[1], 0, q[2]), C(80, 120, 60), 11)
+	end
+	for k = 0, 5 do
+		local pp = P(186 + (k * 5) % 12, LIFT + 0.05, -184 - (k * 3) % 8)
+		Lands.tkPigeon(det, CFrame.lookAt(pp, pp + V(math.cos(k * 1.7), 0, math.sin(k * 1.7))))
+	end
+	addPerson({ zone = z.id, cf = CFrame.lookAt(hp + V(4, 0.4, 2), hp + V(0, 3, 0)), wave = true })
+	-- the crowds that cross every way at once
+	local corners = { P(X - 15, 0.6, Z - 15), P(X + 15, 0.6, Z - 15), P(X + 15, 0.6, Z + 15), P(X - 15, 0.6, Z + 15) }
+	for k = 0, 11 do
+		local a = corners[k % 4 + 1]
+		local b = corners[(k + (k % 3 == 0 and 2 or 1)) % 4 + 1]
+		local jitter = V((k % 3 - 1) * 1.6, 0, (k % 2) * 1.4)
+		addPerson({ zone = z.id, path = { a + jitter, b + jitter, a + jitter + V(0, 0, 4) }, minY = o.Y - 20 })
+	end
+	det:SetAttribute("NearCenter", c)
+	det:SetAttribute("NearRadius", 300)
+	CollectionService:AddTag(det, "NearOnly")
+	WB.tk = WB.tk or {}
+	WB.tk.shibuya = CFrame.lookAt(P(196, 3, -196), c)
+	WB.tk.shibuyasky = WB.lifts.shibuyasky.spots[1]
+end
+
+-- 🎀 TAKESHITA STREET in Harajuku: a narrow lane of colourful shops, crêpe stands and a cat café
+function Lands.tkTakeshita(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local det = folder("TakeshitaDetails", f)
+	local LX = -275
+	box(f, V(12, 0.3, 86), CFrame.new(P(LX, LIFT + 0.05, -55)), C(214, 200, 200), M.Pavement)
+	local SHOPS = {
+		{ "🌈 RAINBOW CRÊPES", C(250, 140, 190), "crepe" }, { "👗 KAWAII CLOSET", C(190, 120, 230), "closet" },
+		{ "🍭 CANDY POP", C(80, 200, 220) }, { "🐱 NEKO CAFÉ · 猫カフェ", C(240, 170, 90), "cats" },
+		{ "🎀 RIBBON LAND", C(250, 110, 150) }, { "🥞 FLUFFY PANCAKES", C(250, 200, 90) },
+		{ "🧦 SOCK STUDIO", C(120, 200, 140) }, { "👟 STREET KICKS", C(70, 90, 200), "closet" },
+	}
+	for i, sh in ipairs(SHOPS) do
+		local side = i <= 4 and -1 or 1
+		local zc = -86 + ((i - 1) % 4) * 20
+		local h = 12 + (i * 7 % 3) * 4
+		local col = sh[2]
+		box(f, V(30, h, 19.6), CFrame.new(P(LX + side * 21, h / 2, zc)), col:Lerp(C(255, 255, 255), 0.55), M.Plaster)
+		local fcf = CFrame.lookAt(P(LX + side * 5.9, 0, zc), P(LX, 0, zc))
+		box(f, V(15, 7, 0.3), fcf * CFrame.new(0, 4.2, -0.2), C(180, 210, 230), M.Glass, { Transparency = 0.4, CanCollide = false })
+		box(f, V(17, 0.4, 2.6), fcf * CFrame.new(0, 8.4, -1.3) * CFrame.Angles(math.rad(-12), 0, 0), col, M.Fabric, nc)
+		local s = sign(f, sh[1], fcf * CFrame.new(0, 10.4, -0.3), V(16, 2, 0.3), col, C(255, 255, 255))
+		s.CanCollide = false
+		Lands.koGlow(s, col:Lerp(C(255, 255, 255), 0.2))
+		for k = 0, 4 do
+			ball(det, 1.1, (fcf * CFrame.new(-6 + k * 3, h - 1.5, -0.6)).Position, ({ C(255, 120, 170), C(120, 210, 255), C(255, 230, 90), C(160, 240, 150) })[(k + i) % 4 + 1], M.SmoothPlastic, nc)
+		end
+		if sh[3] == "closet" then
+			local counter = box(f, V(4, 3, 1.4), fcf * CFrame.new(-5.5, 1.5, -1.3), C(250, 240, 245), M.Marble)
+			prompt(counter, "Browse clothes 👕", sh[1], "openCloset")
+			WB.label(counter, "👕 Harajuku fashion", 4, C(255, 230, 250), 10, 2)
+		elseif sh[3] == "crepe" then
+			local cs = box(f, V(5, 3, 1.6), fcf * CFrame.new(-4, 1.5, -1.4), C(250, 240, 230), M.Wood)
+			for k = 0, 3 do
+				local cp = (cs.CFrame * CFrame.new(-1.5 + k, 2.1, 0)).Position
+				wedge(det, V(0.7, 1.4, 0.7), CFrame.new(cp) * CFrame.Angles(math.pi, 0, 0), C(236, 196, 130), M.SmoothPlastic)
+				ball(det, 0.8, cp + V(0, 0.9, 0), ({ C(255, 250, 245), C(250, 170, 190), C(170, 120, 80), C(250, 220, 120) })[k + 1], M.SmoothPlastic, nc)
+			end
+			snackStand(f, P(LX + side * -3.4, 0, -22), P(LX, 0, -22), "japan")
+		elseif sh[3] == "cats" then
+			local bench = fcf * CFrame.new(-3, 0, -2.4)
+			box(f, V(8, 1.6, 2), bench * CFrame.new(0, 0.8, 0), C(150, 110, 70), M.WoodPlanks)
+			local CATS = { C(200, 140, 80), C(240, 240, 236), C(60, 58, 60), C(170, 150, 130) }
+			for k = 0, 3 do
+				local cp = bench * CFrame.new(-3 + k * 2, 1.6, 0) * CFrame.Angles(0, (k - 1.5) * 0.6, 0)
+				Lands.tkCat(det, cp, CATS[k + 1], k % 2 == 0)
+			end
+		end
+	end
+	for _, sx in ipairs({ -1, 1 }) do
+		vcyl(f, 12, 0.8, P(LX + sx * 6.2, 6, -12), C(240, 240, 240), M.Metal)
+	end
+	local ar = sign(f, "竹下通り TAKESHITA STREET", CFrame.lookAt(P(LX, 12.6, -12), P(LX, 12.6, 20)), V(13, 2.6, 0.5), C(250, 120, 180), C(255, 255, 255))
+	ar.CanCollide = false
+	for k = 0, 9 do
+		ball(det, 1.4, P(LX - 6.4 + k * 1.42, 14.6 + math.sin(k) * 0.4, -12), ({ C(255, 120, 170), C(120, 210, 255), C(255, 230, 90), C(160, 240, 150), C(200, 150, 255) })[k % 5 + 1], M.SmoothPlastic, nc)
+	end
+	for k = 0, 6 do
+		addPerson({ zone = z.id, path = { P(LX - 3 + (k % 3) * 3, 0.6, -14), P(LX - 3 + (k % 3) * 3, 0.6, -96), P(LX + 3 - (k % 2) * 3, 0.6, -94) }, minY = o.Y - 20 })
+	end
+	det:SetAttribute("NearCenter", P(LX, 0, -55))
+	det:SetAttribute("NearRadius", 260)
+	CollectionService:AddTag(det, "NearOnly")
+	WB.tk = WB.tk or {}
+	WB.tk.harajuku = CFrame.lookAt(P(LX, 3, -6), P(LX, 3, -40))
+end
+
+-- 🎮 AKIHABARA "Electric Town": tall buildings covered in signs, an electronics store and a game centre
+-- with claw machines, a basketball game and a sticker-photo booth
+function Lands.tkAkihabara(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local det = folder("AkihabaraDetails", f)
+	-- the game centre (open front, ground floor)
+	local gc = P(255, 0, -40)
+	local W, D, H = 38, 44, 30
+	box(f, V(W, 0.4, D), CFrame.new(gc + V(0, LIFT + 0.1, 0)), C(46, 40, 70), M.Fabric)
+	box(f, V(W, H, 1), CFrame.new(gc + V(0, H / 2, -D / 2)), C(240, 240, 244), M.Concrete)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(1, H, D), CFrame.new(gc + V(sx * W / 2, H / 2, 0)), C(240, 240, 244), M.Concrete)
+		box(f, V(12, 9, 0.4), CFrame.new(gc + V(sx * 13, 4.5, D / 2)), C(140, 160, 190), M.Glass, { Transparency = 0.4 })
+	end
+	box(f, V(W, H - 9, 1), CFrame.new(gc + V(0, 9 + (H - 9) / 2, D / 2)), C(240, 240, 244), M.Concrete)
+	box(f, V(W, 1, D), CFrame.new(gc + V(0, 9.5, 0)), C(60, 60, 70), M.Concrete)
+	box(f, V(W + 1, 1, D + 1), CFrame.new(gc + V(0, H + 0.5, 0)), C(90, 90, 96), M.Concrete)
+	for y = 13, H - 3, 5 do
+		box(det, V(W - 2, 2.4, 0.3), CFrame.new(gc + V(0, y, D / 2 + 0.6)), C(70, 90, 120), M.Glass, nc)
+	end
+	local gs = sign(f, "⭐ GAME CENTER · ゲームセンター", CFrame.lookAt(gc + V(0, 10.8, D / 2 + 0.7), gc + V(0, 10.8, 60)), V(30, 2.6, 0.3), C(220, 40, 60), C(255, 255, 255))
+	Lands.koGlow(gs, C(255, 60, 90))
+	local lp = box(f, V(8, 0.3, 2), CFrame.new(gc + V(0, 9, 0)), C(220, 230, 255), M.Neon, nc)
+	local l = Instance.new("PointLight")
+	l.Brightness, l.Range = 1.1, 28
+	l.Parent = lp
+	local CC = { C(250, 110, 170), C(80, 190, 240), C(250, 200, 60), C(140, 220, 120), C(250, 150, 80) }
+	for k = 0, 4 do
+		local mp = gc + V(-W / 2 + 4, 0.3, -D / 2 + 6 + k * 7)
+		Lands.koClaw(f, CFrame.lookAt(mp, mp + V(1, 0, 0)), "akiba" .. (k + 1), CC[k + 1], z.id)
+	end
+	-- the sticker-photo booth and the taiko drum game
+	local pb = gc + V(W / 2 - 6, 0.3, -D / 2 + 7)
+	box(f, V(8, 9, 8), CFrame.new(pb + V(0, 4.5, 0)), C(255, 220, 240), M.SmoothPlastic)
+	local curtain = box(f, V(0.3, 7, 5), CFrame.new(pb + V(-4.15, 3.8, 0)), C(240, 90, 170), M.Fabric)
+	prompt(curtain, "Take sticker photos 📸", "Purikura · free", "koPhoto")
+	local ps = sign(f, "📸 PURIKURA · プリクラ", CFrame.lookAt(pb + V(-4.3, 8, 0), pb + V(-20, 8, 0)), V(7.6, 1.6, 0.3), C(240, 90, 170), C(255, 255, 255))
+	ps.CanCollide = false
+	local tg = gc + V(W / 2 - 6, 0.3, 4)
+	box(f, V(6, 4, 3), CFrame.new(tg + V(0, 2, 0)), C(200, 50, 40), M.SmoothPlastic)
+	for _, sz in ipairs({ -1.4, 1.4 }) do
+		local d = box(f, V(1.6, 2.4, 2.4), CFrame.new(tg + V(-3, 3.2, sz)), C(140, 90, 50), M.Wood)
+		d.Shape = Enum.PartType.Cylinder
+	end
+	local ts = sign(f, "🥁 TAIKO BEAT", CFrame.lookAt(tg + V(0, 5.6, 0), tg + V(-10, 5.6, 0)), V(4, 1.6, 0.2), C(30, 20, 40), C(255, 200, 80))
+	ts.CanCollide = false
+	local hb = box(f, V(1.2, 1.6, 0.8), CFrame.new(tg + V(-3.2, 2.4, 3.4)), C(240, 200, 60), M.Metal)
+	prompt(hb, "Play the drum game 🥁", "$2 a game", "koHoops", "taiko")
+	-- the electronics store with its tower of signs
+	local es = P(296, 0, -55)
+	box(f, V(36, 44, 76), CFrame.new(es + V(0, 22, 0)), C(220, 220, 226), M.Concrete)
+	local NAMES = { "⚡ DENKI LAND", "📺 TV · カメラ", "🎮 RETRO GAMES", "💻 PC PARTS", "🎧 AUDIO", "🤖 ROBOT KITS" }
+	local SC = { C(230, 50, 50), C(40, 110, 220), C(250, 190, 30), C(40, 170, 90), C(160, 60, 200), C(250, 120, 40) }
+	for k, n in ipairs(NAMES) do
+		local s = sign(f, n, CFrame.lookAt(es + V(0, 6 + k * 6, 38.2), es + V(0, 6 + k * 6, 60)), V(24, 4.4, 0.3), SC[k], C(255, 255, 255))
+		s.CanCollide = false
+		Lands.koGlow(s, SC[k]:Lerp(C(255, 255, 255), 0.2))
+		local bl = sign(f, n, CFrame.lookAt(es + V(-18.4, 6 + k * 6, 30), es + V(-40, 6 + k * 6, 30)), V(10, 3.6, 0.3), SC[(k % 6) + 1], C(255, 255, 255))
+		bl.CanCollide = false
+	end
+	box(f, V(30, 7, 0.4), CFrame.new(es + V(0, 3.5, 38.1)), C(150, 180, 210), M.Glass, { Transparency = 0.35, CanCollide = false })
+	-- the "anime tower" at the back, with a huge banner of the district's own mascot, Denki-chan
+	local at = P(255, 0, -82)
+	box(f, V(38, 52, 22), CFrame.new(at + V(0, 26, 0)), C(236, 232, 240), M.Concrete)
+	local bc = CFrame.lookAt(at + V(0, 32, 11.4), at + V(0, 32, 40))
+	box(f, V(20, 28, 0.3), bc, C(255, 230, 120), M.SmoothPlastic)
+	Lands.blob(f, V(10, 10, 0.4), bc * CFrame.new(0, 4, -0.3), C(255, 255, 255), M.SmoothPlastic, nc)
+	for _, sx in ipairs({ -1, 1 }) do
+		wedge(f, V(0.4, 4, 3), bc * CFrame.new(sx * 3.2, 9.6, -0.3) * CFrame.Angles(0, math.pi / 2, 0), C(255, 255, 255), M.SmoothPlastic)
+		ball(f, 1.4, (bc * CFrame.new(sx * 2, 4.6, -0.6)).Position, C(40, 40, 60), M.SmoothPlastic, nc)
+		ball(f, 1.2, (bc * CFrame.new(sx * 3.4, 2.6, -0.6)).Position, C(255, 150, 170), M.SmoothPlastic, nc)
+	end
+	local zap = sign(f, "⚡ DENKI-CHAN ⚡", bc * CFrame.new(0, -9, -0.25), V(16, 3, 0.1), C(255, 230, 120), C(60, 40, 120))
+	zap.CanCollide = false
+	for k = 0, 3 do
+		addPerson({ zone = z.id, path = { P(240 + k * 4, 0.6, -6), P(300 - k * 4, 0.6, -6), P(300 - k * 4, 0.6, -10) }, minY = o.Y - 20 })
+	end
+	addPerson({ zone = z.id, cf = CFrame.lookAt(gc + V(-8, 0.6, -10), gc + V(-16, 3, -10)) })
+	det:SetAttribute("NearCenter", P(275, 0, -55))
+	det:SetAttribute("NearRadius", 260)
+	CollectionService:AddTag(det, "NearOnly")
+	WB.tk = WB.tk or {}
+	WB.tk.akiba = CFrame.lookAt(P(255, 3, -6), P(255, 3, -40))
+end
+
+-- 🐟 TSUKIJI OUTER MARKET: narrow lanes of fish and food stalls — tuna, crabs, sea urchin,
+-- sweet rolled omelette on sticks and tiny sushi counters with blue noren curtains
+function Lands.tkTsukiji(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local det = folder("TsukijiGoods", f)
+	box(f, V(86, 0.3, 86), CFrame.new(P(165, LIFT + 0.05, -55)), C(150, 146, 140), M.Concrete)
+	local KINDS = { "🐟 MAGURO · TUNA", "🦀 KANI · CRAB", "🍳 TAMAGOYAKI", "🍣 SUSHI", "🐚 HOTATE · SCALLOPS", "🍵 MATCHA · TEA" }
+	local n = 0
+	for _, lane in ipairs({ 146, 184 }) do
+		for _, side in ipairs({ -1, 1 }) do
+			for zz = -88, -24, 10.6 do
+				n += 1
+				local sc = P(lane + side * 8, 0, zz)
+				local cf = CFrame.lookAt(sc, P(lane, 0, zz))
+				box(f, V(9.6, 10, 8), cf * CFrame.new(0, 5, 3), C(120, 104, 90), M.WoodPlanks)
+				box(f, V(10, 0.4, 4), cf * CFrame.new(0, 8.6, -1.4) * CFrame.Angles(math.rad(-10), 0, 0), C(200, 204, 210), M.Metal, nc)
+				box(f, V(9, 3, 3), cf * CFrame.new(0, 1.5, -0.6), C(210, 212, 216), M.Metal)
+				box(det, V(8.6, 2.2, 0.1), cf * CFrame.new(0, 7, -1.05), C(30, 60, 120), M.Fabric, nc) -- noren curtain
+				local kind = n % 6
+				local s = sign(f, KINDS[kind + 1], cf * CFrame.new(0, 7.6, -1.15), V(7, 1, 0.1), C(30, 60, 120), C(255, 255, 255))
+				s.CanCollide = false
+				local top = cf * CFrame.new(0, 3.1, -0.6)
+				if kind == 0 then
+					Lands.blob(det, V(1.8, 1.8, 5.6), top * CFrame.new(0, 0.8, 0) * CFrame.Angles(0, math.pi / 2, 0), C(70, 84, 110), M.SmoothPlastic, nc)
+					wedge(det, V(0.2, 1.6, 1.2), top * CFrame.new(3.2, 0.9, 0) * CFrame.Angles(0, -math.pi / 2, 0), C(70, 84, 110), M.SmoothPlastic)
+					for k = 0, 3 do
+						box(det, V(1, 0.4, 0.8), top * CFrame.new(-3 + k * 0.6, 0.2, 1), C(196, 50, 60), M.SmoothPlastic, nc)
+					end
+				elseif kind == 1 then
+					for k = 0, 2 do
+						local cp = top * CFrame.new(-2.6 + k * 2.6, 0.4, 0)
+						Lands.blob(det, V(1.8, 0.6, 1.4), cp, C(210, 60, 40), M.SmoothPlastic, nc)
+						for j = -1, 1, 2 do
+							box(det, V(1.2, 0.15, 0.15), cp * CFrame.new(j * 1.2, 0, -0.4) * CFrame.Angles(0, j * 0.5, 0), C(210, 60, 40), M.SmoothPlastic, nc)
+						end
+					end
+				elseif kind == 2 then
+					for k = 0, 4 do
+						box(det, V(0.9, 0.7, 1.4), top * CFrame.new(-2.4 + k * 1.2, 0.5, 0), C(246, 206, 80), M.SmoothPlastic, nc)
+						box(det, V(0.1, 1.2, 0.1), top * CFrame.new(-2.4 + k * 1.2, 1.2, 0), C(220, 200, 160), M.Wood, nc)
+					end
+				elseif kind == 3 then
+					for k = 0, 5 do
+						box(det, V(0.7, 0.4, 1), top * CFrame.new(-2.5 + k, 0.2, 0), C(250, 250, 245), M.SmoothPlastic, nc)
+						box(det, V(0.72, 0.2, 1.02), top * CFrame.new(-2.5 + k, 0.5, 0), k % 2 == 0 and C(236, 110, 80) or C(200, 50, 60), M.SmoothPlastic, nc)
+					end
+				elseif kind == 4 then
+					for k = 0, 3 do
+						local sh = vcyl(det, 0.3, 1.4, (top * CFrame.new(-2.4 + k * 1.6, 0.2, 0)).Position, C(240, 220, 200), M.SmoothPlastic, nc)
+						if k == 1 then
+							local sm = Instance.new("Smoke")
+							sm.Opacity, sm.RiseVelocity, sm.Size = 0.06, 2, 1.5
+							sm.Parent = sh
+						end
+					end
+				else
+					for k = 0, 3 do
+						vcyl(det, 1, 0.9, (top * CFrame.new(-2.4 + k * 1.6, 0.5, 0)).Position, C(120, 170, 90), M.SmoothPlastic, nc)
+					end
+				end
+				if n % 3 == 0 then
+					addPerson({ zone = z.id, cf = cf * CFrame.new(0, 0.3, 1.6) })
+				end
+			end
+		end
+		addPerson({ zone = z.id, path = { P(lane, 0.6, -14), P(lane, 0.6, -96) }, minY = o.Y - 20 })
+		addPerson({ zone = z.id, path = { P(lane + 2, 0.6, -96), P(lane + 2, 0.6, -14) }, minY = o.Y - 20 })
+	end
+	local ts = sign(f, "築地場外市場 TSUKIJI OUTER MARKET", CFrame.lookAt(P(165, 11, -12), P(165, 11, 20)), V(26, 2.6, 0.4), C(30, 60, 120), C(255, 255, 255))
+	ts.CanCollide = false
+	for _, sx in ipairs({ -1, 1 }) do
+		vcyl(f, 12, 0.8, P(165 + sx * 13.4, 6, -12), C(60, 60, 66), M.Metal)
+	end
+	det:SetAttribute("NearCenter", P(165, 0, -55))
+	det:SetAttribute("NearRadius", 240)
+	CollectionService:AddTag(det, "NearOnly")
+	WB.tk = WB.tk or {}
+	WB.tk.tsukiji = CFrame.lookAt(P(165, 3, -6), P(165, 3, -40))
+end
+
+-- a low shrine/castle fence: wooden base, white plaster, a little roof on top (a and b on the ground)
+function Lands.tkFence(f, a, b, h, roofCol)
+	local len = (b - a).Magnitude
+	local cf = CFrame.lookAt((a + b) / 2, b)
+	box(f, V(1.6, 1.4, len), cf * CFrame.new(0, 0.7, 0), C(120, 92, 66), M.Wood)
+	box(f, V(1.2, h - 1.4, len), cf * CFrame.new(0, 1.4 + (h - 1.4) / 2, 0), C(240, 236, 226), M.Plaster)
+	box(f, V(3, 0.6, len + 0.6), cf * CFrame.new(0, h + 0.3, 0), roofCol, M.Slate)
+	box(f, V(0.8, 0.5, len + 0.6), cf * CFrame.new(0, h + 0.8, 0), roofCol:Lerp(C(0, 0, 0), 0.2), M.Slate)
+end
+
+-- a horizontal barrel (axis along X of cf)
+function Lands.tkBarrel(f, cf, len, d, col, mat)
+	local p = box(f, V(len, d, d), cf, col, mat or M.Wood)
+	p.Shape = Enum.PartType.Cylinder
+	return p
+end
+
+-- ⛩️ MEIJI JINGU: a deep forest, giant plain wooden torii, the wall of sake barrels (and the French wine barrels opposite),
+-- the shrine courtyard with its copper-green roofs, the "husband and wife" camphor trees and the wooden wish plaques
+function Lands.tkMeiji(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local CYP, COPPER = C(150, 116, 82), C(92, 148, 126)
+	local GRAVEL = C(204, 198, 186)
+	fillRect(z, -980, -760, -620, -440, M.LeafyGrass)
+	-- the path from the city and the wide gravel approach
+	box(f, V(246, 0.3, 10), CFrame.new(P(-683, LIFT + 0.05, -430)), C(196, 192, 186), M.Pavement, nc)
+	box(f, V(18, 0.3, 206), CFrame.new(P(-800, LIFT + 0.05, -540)), GRAVEL, M.Pebble, nc)
+	local en = sign(f, "明治神宮  MEIJI JINGU", CFrame.lookAt(P(-788, 5, -440), P(-788, 5, -420)), V(10, 2, 0.4), C(70, 56, 42), C(246, 236, 210))
+	en.CanCollide = false
+	vcyl(f, 5, 0.6, P(-788, 2.5, -440.5), C(70, 56, 42), M.Wood)
+	local info = box(f, V(0.6, 0.6, 0.6), CFrame.new(P(-788, 7, -440)), C(70, 56, 42), M.Wood, { Transparency = 1, CanCollide = false })
+	label(info, "🌳 100,000 trees were planted here by volunteers in 1920 — now it's a real forest in the city!", 2, C(230, 255, 220), 18, 3)
+	-- the torii are plain, unpainted cypress
+	Lands.tkTorii(f, CFrame.new(P(-800, 0, -456)), 16, 18, CYP, true)
+	Lands.tkTorii(f, CFrame.new(P(-800, 0, -578)), 20, 24, CYP, true)
+	Lands.tkTorii(f, CFrame.new(P(-800, 0, -626)), 14, 15, CYP, true)
+	-- the sake barrel wall (east) and the wine barrels from France (west)
+	local bar = folder("Barrels", f)
+	local SAKE = { C(200, 40, 40), C(30, 60, 140), C(220, 170, 40), C(40, 120, 70), C(30, 30, 34) }
+	box(bar, V(5, 0.8, 44), CFrame.new(P(-786, 0.4, -526)), C(110, 86, 62), M.Wood)
+	for row = 0, 2 do
+		for k = 0, 9 do
+			local zz = -546 + k * 4.2 + (row % 2) * 2.1
+			if zz < -504 then
+				local y = 0.8 + 1.8 + row * 3.4
+				Lands.tkBarrel(bar, CFrame.new(P(-785, y, zz)), 4, 3.6, C(244, 240, 230), M.SmoothPlastic)
+				box(bar, V(0.1, 2, 1.6), CFrame.new(P(-787.06, y, zz)), SAKE[(k + row) % #SAKE + 1], M.SmoothPlastic, nc)
+			end
+		end
+	end
+	box(bar, V(5, 0.8, 30), CFrame.new(P(-814, 0.4, -526)), C(110, 86, 62), M.Wood)
+	for row = 0, 1 do
+		for k = 0, 6 do
+			local y = 0.8 + 1.7 + row * 3.2
+			local zz = -539 + k * 4 + (row % 2) * 2
+			if zz < -511 then
+				Lands.tkBarrel(bar, CFrame.new(P(-815, y, zz)), 4, 3.4, C(120, 78, 50))
+				for _, dx in ipairs({ -1.2, 1.2 }) do
+					Lands.tkBarrel(bar, CFrame.new(P(-815 + dx, y, zz)), 0.3, 3.5, C(60, 60, 64), M.Metal)
+				end
+			end
+		end
+	end
+	local bs = box(bar, V(0.6, 0.6, 0.6), CFrame.new(P(-786, 12, -526)), C(0, 0, 0), M.Wood, { Transparency = 1, CanCollide = false })
+	label(bs, "🍶 Sake barrels given to the shrine by brewers from all over Japan", 2, C(255, 240, 220), 16, 2.4)
+	local ws = box(bar, V(0.6, 0.6, 0.6), CFrame.new(P(-814, 9, -526)), C(0, 0, 0), M.Wood, { Transparency = 1, CanCollide = false })
+	label(ws, "🍷 ...and wine barrels sent from France, as friends", 2, C(255, 230, 230), 14, 2.2)
+
+	-- the inner courtyard
+	local cy = folder("ShrineCourtyard", f)
+	box(cy, V(118, 0.3, 92), CFrame.new(P(-800, LIFT + 0.05, -692)), GRAVEL, M.Pebble, nc)
+	Lands.tkFence(cy, P(-860, 0, -645), P(-810, 0, -645), 7, COPPER)
+	Lands.tkFence(cy, P(-790, 0, -645), P(-740, 0, -645), 7, COPPER)
+	Lands.tkFence(cy, P(-860, 0, -645), P(-860, 0, -740), 7, COPPER)
+	Lands.tkFence(cy, P(-740, 0, -645), P(-740, 0, -740), 7, COPPER)
+	Lands.tkFence(cy, P(-860, 0, -740), P(-740, 0, -740), 7, COPPER)
+	-- the south gate (Minami-shinmon)
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, dz in ipairs({ -3, 3 }) do
+			vcyl(cy, 11, 1.4, P(-800 + sx * 10, 5.5, -645 + dz), CYP, M.Wood)
+		end
+	end
+	box(cy, V(24, 1.4, 9), CFrame.new(P(-800, 11.4, -645)), CYP, M.Wood)
+	Lands.cnRoof(cy, CFrame.new(P(-800, 12, -645)), 24, 12, 4.5, COPPER)
+	Lands.koHip(cy, CFrame.new(P(-800, 12, -645)), 24, 12, 4.5, COPPER)
+	-- the main hall
+	local hcf = CFrame.lookAt(P(-800, 0, -716), P(-800, 0, -600))
+	box(cy, V(60, 1.4, 28), hcf * CFrame.new(0, 0.7, 0), C(176, 172, 164), M.Granite)
+	box(cy, V(58, 0.3, 26), hcf * CFrame.new(0, 1.55, 0), C(170, 132, 92), M.WoodPlanks)
+	for i = 0, 8 do
+		for _, dz in ipairs({ -12, 12 }) do
+			vcyl(cy, 9, 1.3, (hcf * CFrame.new(-28 + i * 7, 6.1, dz)).Position, CYP, M.Wood)
+		end
+	end
+	box(cy, V(58, 9, 1), hcf * CFrame.new(0, 6.1, 12), C(168, 128, 88), M.Wood)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(cy, V(1, 9, 24), hcf * CFrame.new(sx * 28.5, 6.1, 0), C(168, 128, 88), M.Wood)
+		box(cy, V(16, 7, 0.6), hcf * CFrame.new(sx * 20, 5.3, -11.6), C(150, 112, 78), M.Wood) -- latticed side doors
+	end
+	box(cy, V(20, 6, 0.2), hcf * CFrame.new(0, 7.2, -11), C(250, 250, 246), M.Fabric, nc) -- the white curtain
+	box(cy, V(3.4, 2.4, 0.15), hcf * CFrame.new(0, 7.6, -11.15), C(120, 70, 150), M.Fabric, nc) -- the crest
+	box(cy, V(60, 1.4, 28), hcf * CFrame.new(0, 11.3, 0), CYP:Lerp(C(0, 0, 0), 0.15), M.Wood)
+	Lands.cnRoof(cy, hcf * CFrame.new(0, 12, 0), 60, 34, 9, COPPER)
+	Lands.koHip(cy, hcf * CFrame.new(0, 12, 0), 60, 34, 9, COPPER)
+	-- the offering box in front
+	box(cy, V(12, 2.6, 3), hcf * CFrame.new(0, 1.3, -18), C(120, 86, 56), M.Wood)
+	for k = 0, 9 do
+		box(cy, V(0.3, 0.2, 2.6), hcf * CFrame.new(-5.4 + k * 1.2, 2.7, -18), C(70, 50, 34), M.Wood, nc)
+	end
+	local hs = sign(cy, "御社殿  THE MAIN SHRINE", hcf * CFrame.new(0, 10.4, -14.2), V(14, 1.3, 0.3), C(60, 46, 34), C(240, 220, 160))
+	hs.CanCollide = false
+	addPerson({ zone = z.id, cf = CFrame.lookAt(P(-803, 0.6, -690), P(-803, 3, -700)) })
+	addPerson({ zone = z.id, cf = CFrame.lookAt(P(-797, 0.6, -691), P(-797, 3, -700)), wave = true })
+	-- the "husband and wife" camphor trees, joined by a sacred rope
+	for _, x in ipairs({ -846, -830 }) do
+		vcyl(cy, 14, 3.4, P(x, 7, -668), C(96, 80, 62), M.Wood)
+		Lands.blob(cy, V(22, 12, 20), CFrame.new(P(x, 18, -668)), C(58, 96, 52), M.LeafyGrass, nc)
+		Lands.blob(cy, V(16, 9, 15), CFrame.new(P(x + (x < -838 and -5 or 5), 23, -670)), C(70, 110, 58), M.LeafyGrass, nc)
+	end
+	box(cy, V(16, 0.7, 0.7), CFrame.new(P(-838, 9, -668)), C(226, 210, 160), M.Fabric, nc)
+	for k = 0, 3 do
+		box(cy, V(0.9, 1.6, 0.1), CFrame.new(P(-843 + k * 3.3, 8, -668)), C(250, 250, 250), M.SmoothPlastic, nc) -- paper zigzags
+	end
+	local ts = box(cy, V(0.6, 0.6, 0.6), CFrame.new(P(-838, 5, -668)), C(0, 0, 0), M.Wood, { Transparency = 1, CanCollide = false })
+	label(ts, "🌳🌳 Meoto Kusu — the 'husband and wife' trees", 1, C(230, 255, 220), 14, 2)
+	-- the wish plaque (ema) rack
+	local rack = folder("EmaRack", cy)
+	local rc = P(-770, 0, -668)
+	for _, sx in ipairs({ -1, 1 }) do
+		vcyl(rack, 7, 0.6, rc + V(sx * 7, 3.5, 0), CYP, M.Wood)
+	end
+	box(rack, V(16, 0.5, 1.2), CFrame.new(rc + V(0, 7.1, 0)), CYP, M.Wood)
+	for row = 0, 2 do
+		box(rack, V(14, 0.2, 0.2), CFrame.new(rc + V(0, 2.6 + row * 1.6, 0)), C(80, 60, 40), M.Wood, nc)
+		for k = 0, 9 do
+			local p = rc + V(-6.3 + k * 1.4, 2 + row * 1.6, (k % 2 == 0) and -0.15 or 0.15)
+			box(rack, V(1.1, 0.8, 0.08), CFrame.new(p), C(222, 190, 140), M.Wood, nc)
+			wedge(rack, V(0.08, 0.3, 0.55), CFrame.new(p + V(0, 0.55, 0.28)) * CFrame.Angles(0, math.rad(90), 0), C(222, 190, 140), M.Wood)
+		end
+	end
+	local eb = box(rack, V(2.6, 1.4, 1.4), CFrame.new(rc + V(0, 0.7, -3)), C(120, 86, 56), M.Wood)
+	prompt(eb, "Write a wish ✍️", "Ema wish plaque · $2", "tkEma")
+	local es = box(rack, V(0.6, 0.6, 0.6), CFrame.new(rc + V(0, 8, 0)), C(0, 0, 0), M.Wood, { Transparency = 1, CanCollide = false })
+	label(es, "絵馬 EMA — write your wish on a wooden plaque", 1.5, C(255, 236, 200), 14, 2)
+	-- the forest (kept clear of the paths and the courtyard)
+	local forest = folder("MeijiForest", f)
+	local leaf = { C(46, 82, 46), C(58, 96, 50), C(40, 74, 52), C(72, 104, 56) }
+	local n = 0
+	for gx = -970, -630, 26 do
+		for gz = -750, -450, 26 do
+			n += 1
+			local x, zz = gx + (n * 37) % 13 - 6, gz + (n * 53) % 13 - 6
+			local onPath = math.abs(x + 800) < 18 and zz > -650
+			local inCourt = x > -872 and x < -728 and zz < -632 and zz > -752
+			if not onPath and not inCourt then
+				tree(forest, P(x, 0, zz), leaf[n % #leaf + 1], 20 + (n * 7) % 10)
+			end
+		end
+	end
+	for k = 0, 5 do
+		Lands.tkCrow(forest, CFrame.new(P(-806 + (k % 3) * 6, LIFT + 0.2, -470 - k * 31)) * CFrame.Angles(0, k * 1.3, 0))
+	end
+	Lands.tkCrow(cy, CFrame.new(P(-790, 8.05, -740)) * CFrame.Angles(0, math.pi, 0))
+	forest:SetAttribute("NearCenter", P(-800, 0, -600))
+	forest:SetAttribute("NearRadius", 520)
+	CollectionService:AddTag(forest, "NearOnly")
+	for k = 0, 5 do
+		addPerson({ zone = z.id, path = { P(-804 + (k % 3) * 4, 0.6, -440), P(-804 + (k % 3) * 4, 0.6, -640), P(-800, 0.6, -690) }, minY = o.Y - 20 })
+	end
+	WB.tk = WB.tk or {}
+	WB.tk.meiji = CFrame.lookAt(P(-800, 3, -470), P(-800, 10, -578))
+end
+
+-- 🏯 THE IMPERIAL PALACE: the wide plaza of black pines, the moat with its swans, the Nijubashi stone bridge,
+-- the Fushimi turret on the great stone walls, and inside the East Gardens: a koi pond with a red drum bridge,
+-- a tea house, a lawn of cherry trees for picnics and the old stone base of Edo Castle's keep
+function Lands.tkImperial(z, f)
+	local o = z.origin
+	local nc = { CanCollide = false }
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local GRAVEL, STONE, WHITE = C(214, 206, 188), C(150, 146, 138), C(242, 240, 234)
+	-- the avenue up from the city, with ginkgo trees, and green lawns either side
+	fillRect(z, -300, -548, -30, -372, M.Grass)
+	fillRect(z, 30, -548, 250, -372, M.Grass)
+	box(f, V(26, 0.3, 220), CFrame.new(P(0, LIFT + 0.05, -452)), C(196, 192, 186), M.Pavement, nc)
+	local av = folder("GinkgoAvenue", f)
+	for zz = -360, -550, -20 do
+		for _, x in ipairs({ -17, 17 }) do
+			Lands.koAutumn(av, P(x, 0, zz), 14, (zz / 20) % 2 == 0 and 0 or 3)
+		end
+	end
+	-- the outer garden: gravel and lawns with sculpted black pines
+	box(f, V(110, 0.3, 82), CFrame.new(P(25, LIFT + 0.05, -599)), GRAVEL, M.Pebble, nc)
+	box(f, V(560, 0.3, 8), CFrame.new(P(0, LIFT + 0.05, -634)), GRAVEL, M.Pebble, nc)
+	local pines = folder("BlackPines", f)
+	for x = -262, 262, 24 do
+		if x < -32 or x > 84 then
+			for _, zz in ipairs({ -572, -596, -620 }) do
+				Lands.koPine(pines, P(x + (zz % 7), 0, zz), 13 + (x % 3))
+			end
+		end
+	end
+	pines:SetAttribute("NearCenter", P(0, 0, -600))
+	pines:SetAttribute("NearRadius", 500)
+	CollectionService:AddTag(pines, "NearOnly")
+	-- the moat
+	waterRect(z, -280, -690, 280, -638)
+	for _, zz in ipairs({ -637, -691 }) do
+		box(f, V(560, 1.4, 2), CFrame.new(P(0, 0, zz)), STONE, M.Granite)
+	end
+	local life = folder("MoatLife", f)
+	for i = 0, 3 do
+		Lands.tkSwan(life, P(-200 + i * 110, 0.05, -664), 6 + (i % 2) * 3, i)
+	end
+	Lands.koHeron(life, CFrame.new(P(-140, 0.7, -636.5)) * CFrame.Angles(0, math.rad(160), 0), true)
+	-- NIJUBASHI: the stone bridge on two arches, with its old lamp posts
+	local br = folder("Nijubashi", f)
+	box(br, V(12, 1, 54), CFrame.new(P(60, 1.2, -664)), C(196, 192, 184), M.Granite)
+	wedge(br, V(12, 1.7, 7), CFrame.new(P(60, 0.85, -694.5)), C(196, 192, 184), M.Granite)
+	wedge(br, V(12, 1.7, 7), CFrame.new(P(60, 0.85, -633.5)) * CFrame.Angles(0, math.pi, 0), C(196, 192, 184), M.Granite)
+	for _, zc in ipairs({ -651, -677 }) do
+		local prev
+		for k = 0, 8 do
+			local a = math.pi * k / 8
+			local q = P(60, -3.2 + 3.8 * math.sin(a), zc + 12 * math.cos(a))
+			if prev then
+				box(br, V(11.6, 1.1, (q - prev).Magnitude + 0.3), CFrame.lookAt((q + prev) / 2, q), STONE, M.Granite)
+			end
+			prev = q
+		end
+	end
+	box(br, V(11.6, 5, 4), CFrame.new(P(60, -2, -664)), STONE, M.Granite)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(br, V(0.7, 1.6, 54), CFrame.new(P(60 + sx * 5.65, 2.5, -664)), C(206, 202, 194), M.Granite)
+		for _, zz in ipairs({ -640, -664, -688 }) do
+			local lp = P(60 + sx * 5.65, 1.7, zz)
+			vcyl(br, 7, 0.5, lp + V(0, 3.5, 0), C(40, 44, 42), M.Metal)
+			for _, dx in ipairs({ -0.9, 0, 0.9 }) do
+				local g = ball(br, 1, lp + V(dx, 7.4 + (dx == 0 and 0.5 or 0), 0), C(255, 236, 190), M.SmoothPlastic, nc)
+				Lands.koGlow(g, C(255, 220, 150))
+			end
+		end
+	end
+	-- the great stone walls with white plaster on top, and the gate behind the bridge
+	local wl = folder("CastleWalls", f)
+	local function wall(a, b, ext)
+		local len = (b - a).Magnitude + (ext or 0)
+		local cf = CFrame.lookAt((a + b) / 2, b)
+		box(wl, V(8, 10, len), cf * CFrame.new(0, 5, 0), STONE, M.Slate)
+		box(wl, V(1.4, 3, len), cf * CFrame.new(2.6, 11.5, 0), WHITE, M.Plaster)
+		box(wl, V(3, 0.6, len + 0.4), cf * CFrame.new(2.6, 13.3, 0), Lands.TK_ROOF, M.Slate)
+	end
+	wall(P(-280, 0, -702), P(50, 0, -702))
+	wall(P(70, 0, -702), P(280, 0, -702))
+	wall(P(280, 0, -702), P(280, 0, -980), 8)
+	wall(P(280, 0, -980), P(-280, 0, -980), 8)
+	wall(P(-280, 0, -980), P(-280, 0, -702), 8)
+	-- the gate tower bridging the opening
+	box(wl, V(40, 7, 12), CFrame.new(P(60, 13.5, -702)), WHITE, M.Plaster)
+	box(wl, V(22, 2, 12.4), CFrame.new(P(60, 10.4, -702)), C(60, 56, 54), M.Wood)
+	for k = 0, 5 do
+		box(wl, V(2, 1.6, 0.2), CFrame.new(P(46 + k * 5.6, 12.2, -695.9)), C(50, 46, 44), M.Wood)
+	end
+	Lands.cnRoof(wl, CFrame.new(P(60, 17, -702)), 42, 16, 5, Lands.TK_ROOF)
+	Lands.koHip(wl, CFrame.new(P(60, 17, -702)), 42, 16, 5, Lands.TK_ROOF)
+	for _, sx in ipairs({ -1, 1 }) do
+		box(wl, V(0.6, 9, 9), CFrame.new(P(60 + sx * 9.6, 4.5, -706)) * CFrame.Angles(0, sx * math.rad(20), 0), C(56, 52, 50), M.Wood) -- the open doors
+	end
+	local gs = sign(wl, "皇居  THE IMPERIAL PALACE", CFrame.lookAt(P(60, 15.3, -695.7), P(60, 15.3, -660)), V(14, 1.6, 0.3), C(40, 38, 36), C(240, 220, 160))
+	gs.CanCollide = false
+	-- FUSHIMI TURRET on the corner of the wall
+	local tc = P(-180, 10, -704)
+	box(wl, V(28, 9, 14), CFrame.new(tc + V(0, 4.5, 0)), WHITE, M.Plaster)
+	for k = -2, 2 do
+		box(wl, V(2, 1.6, 0.2), CFrame.new(tc + V(k * 5, 5, 7.05)), C(46, 44, 42), M.Wood)
+	end
+	Lands.cnRoof(wl, CFrame.new(tc + V(0, 9, 0)), 28, 18, 5, Lands.TK_ROOF)
+	Lands.koHip(wl, CFrame.new(tc + V(0, 9, 0)), 28, 18, 5, Lands.TK_ROOF)
+	box(wl, V(18, 7, 9), CFrame.new(tc + V(0, 13.5, 0)), WHITE, M.Plaster)
+	for k = -1, 1 do
+		box(wl, V(2, 1.6, 0.2), CFrame.new(tc + V(k * 5, 14, 4.55)), C(46, 44, 42), M.Wood)
+	end
+	Lands.cnRoof(wl, CFrame.new(tc + V(0, 17, 0)), 18, 12, 4.5, Lands.TK_ROOF)
+	Lands.koHip(wl, CFrame.new(tc + V(0, 17, 0)), 18, 12, 4.5, Lands.TK_ROOF)
+	local fs = box(wl, V(0.6, 0.6, 0.6), CFrame.new(tc + V(0, 26, 0)), C(0, 0, 0), M.Wood, { Transparency = 1, CanCollide = false })
+	label(fs, "🏯 Fushimi Turret — almost 400 years old", 2, C(255, 240, 210), 14, 2)
+	WB.bcnNight(f, P(40, 0.5, -630), 60, 2.4, C(255, 214, 160), P(-100, 12, -700))
+	WB.bcnNight(f, P(70, 0.5, -630), 60, 2.4, C(255, 214, 160), P(60, 12, -690))
+
+	-- EAST GARDENS
+	local g = folder("EastGardens", f)
+	box(g, V(10, 0.3, 172), CFrame.new(P(60, LIFT + 0.05, -792)), GRAVEL, M.Pebble, nc)
+	box(g, V(250, 0.3, 8), CFrame.new(P(-15, LIFT + 0.05, -882)), GRAVEL, M.Pebble, nc)
+	-- the Ninomaru pond
+	waterRect(z, -180, -860, -40, -830, { "x1", "x2", "z1", "z2" })
+	local pl = folder("PondLife", g)
+	for i = 0, 7 do
+		Lands.koKoi(pl, P(i < 4 and -150 or -70, -0.7, -845), 4 + (i % 4) * 1.6, i)
+	end
+	for i = 0, 2 do
+		Lands.koDuck(pl, P(-70, 0.05, -845), 5 + i * 0.9, i)
+	end
+	Lands.koHeron(pl, CFrame.new(P(-186, 0, -846)) * CFrame.Angles(0, math.rad(-90), 0), false)
+	-- the red drum bridge
+	local prev
+	for k = 0, 12 do
+		local t = k / 12
+		local q = P(-110, 0.4 + 5.5 * math.sin(math.pi * t), -868 + 46 * t)
+		if prev then
+			local mid, len = (q + prev) / 2, (q - prev).Magnitude + 0.2
+			box(g, V(6, 0.6, len), CFrame.lookAt(mid, q), C(150, 112, 76), M.WoodPlanks)
+			for _, sx in ipairs({ -1, 1 }) do
+				box(g, V(0.4, 0.4, len), CFrame.lookAt(mid, q) * CFrame.new(sx * 3, 2.2, 0), Lands.TK_VERM, M.Wood, nc)
+				vcyl(g, 2.2, 0.4, prev + V(sx * 3, 1.1, 0), Lands.TK_VERM, M.Wood, nc)
+			end
+		end
+		prev = q
+	end
+	-- the tea house by the water
+	local th = CFrame.lookAt(P(-110, 0, -900), P(-110, 0, -860))
+	box(g, V(22, 1.2, 14), th * CFrame.new(0, 0.6, 0), C(130, 100, 70), M.Wood)
+	box(g, V(20, 0.2, 12), th * CFrame.new(0, 1.3, 0), C(190, 180, 120), M.Fabric) -- tatami
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, dz in ipairs({ -1, 1 }) do
+			vcyl(g, 8, 0.8, (th * CFrame.new(sx * 10, 5, dz * 6)).Position, C(110, 84, 60), M.Wood)
+		end
+	end
+	box(g, V(22, 7, 0.6), th * CFrame.new(0, 4.6, 6.7), C(236, 226, 200), M.Plaster)
+	Lands.cnRoof(g, th * CFrame.new(0, 9, 0), 22, 16, 4, C(84, 74, 62))
+	Lands.koHip(g, th * CFrame.new(0, 9, 0), 22, 16, 4, C(84, 74, 62))
+	snackStand(g, P(-60, 0, -896), P(-60, 0, -880), "japan")
+	for _, q in ipairs({ { -186, -824 }, { -34, -824 }, { -186, -866 }, { -34, -866 } }) do
+		Lands.tkToro(g, P(q[1], 0, q[2]), 1.1)
+	end
+	local tr = folder("GardenTrees", g)
+	for k = 0, 9 do
+		local a = k / 10 * math.pi * 2
+		local p = P(-110 + math.cos(a) * 92, 0, -845 + math.sin(a) * 34)
+		if math.abs(p.X - o.X + 110) > 8 then
+			if k % 2 == 0 then
+				Lands.tkMomiji(tr, p, 11, k)
+			else
+				Lands.tkSakura(tr, p, 12, k)
+			end
+		end
+	end
+	-- the garden lawn of cherry trees (for hanami picnics) with the blue picnic sheets
+	local n = 0
+	for x = 34, 262, 25 do
+		for zz = -728, -852, -24 do
+			n += 1
+			if math.abs(x - 60) > 10 then
+				Lands.tkSakura(tr, P(x + (n * 7) % 9 - 4, 0, zz + (n * 11) % 9 - 4), 13 + (n % 3), n)
+			end
+		end
+	end
+	for k = 0, 4 do
+		box(g, V(8, 0.15, 6), CFrame.new(P(96 + k * 34, LIFT + 0.12, -764 - (k % 2) * 46)) * CFrame.Angles(0, k * 0.4, 0), C(60, 120, 200), M.Fabric, nc)
+	end
+	local ls = sign(g, "🌸 THE CHERRY LAWN — hanami picnics", CFrame.lookAt(P(76, 3, -716), P(76, 3, -680)), V(11, 1.6, 0.3), C(250, 236, 240), C(180, 60, 100))
+	ls.CanCollide = false
+	vcyl(g, 3, 0.4, P(76, 1.5, -716.4), C(80, 70, 60), M.Wood)
+	tr:SetAttribute("NearCenter", P(40, 0, -820))
+	tr:SetAttribute("NearRadius", 520)
+	CollectionService:AddTag(tr, "NearOnly")
+	pl:SetAttribute("NearCenter", P(-110, 0, -845))
+	pl:SetAttribute("NearRadius", 300)
+	CollectionService:AddTag(pl, "NearOnly")
+	-- TENSHUDAI: the stone base of the old keep, with stairs up and a view of Mount Fuji
+	box(g, V(70, 10, 48), CFrame.new(P(150, 5, -918)), STONE, M.Slate)
+	wedge(g, V(14, 10, 26), CFrame.new(P(150, 5, -881)) * CFrame.Angles(0, math.pi, 0), STONE, M.Slate)
+	local tsg = sign(g, "天守台 TENSHUDAI", CFrame.lookAt(P(172, 12, -896), P(172, 12, -880)), V(10, 1.6, 0.3), C(40, 38, 36), C(240, 220, 160))
+	tsg.CanCollide = false
+	vcyl(g, 2, 0.4, P(172, 11, -896.4), C(40, 38, 36), M.Metal)
+	local ti = box(g, V(0.6, 0.6, 0.6), CFrame.new(P(150, 15, -918)), C(0, 0, 0), M.Wood, { Transparency = 1, CanCollide = false })
+	label(ti, "🏯 Edo Castle's great keep stood here until a fire in 1657 — look north for Mount Fuji!", 2, C(255, 240, 210), 18, 2.6)
+	for k = 0, 5 do
+		addPerson({ zone = z.id, path = { P(58 + (k % 2) * 4, 0.6, -712), P(58 + (k % 2) * 4, 0.6, -880), P(-90 + k * 10, 0.6, -884) }, minY = o.Y - 20 })
+	end
+	for k = 0, 3 do
+		addPerson({ zone = z.id, path = { P(-4 + k * 2.6, 0.6, -360), P(-4 + k * 2.6, 0.6, -560), P(40, 0.6, -630) }, minY = o.Y - 20 })
+	end
+	WB.tk = WB.tk or {}
+	WB.tk.palace = CFrame.lookAt(P(36, 3, -612), P(-120, 12, -700))
+end
+
+-- 🗻 Mount Fuji on the horizon: a smooth, slightly hollow cone, forest at the foot and snow on top
+function Lands.tkFuji(z, f)
+	local base = z.origin + V(-200, 0, -1250)
+	local steps, H, D = 34, 370, 480
+	for i = 0, steps - 1 do
+		local t = i / steps
+		local d = D * (1 - 0.94 * t) ^ 1.7
+		local col, mat = C(96, 94, 108), M.Rock
+		if t < 0.12 then
+			col, mat = C(62, 86, 64), M.Grass
+		elseif t > 0.62 then
+			col, mat = (i % 3 == 0) and C(214, 220, 232) or C(244, 246, 250), M.Snow
+		end
+		vcyl(f, H / steps + 0.2, math.max(d, 2), base + V(0, (i + 0.5) * H / steps, 0), col, mat, { CastShadow = t < 0.3 })
+	end
+end
+
+function Lands.buildTokyo(z)
+	baseZone(z, M.Grass)
+	local f = z.folder
+	cityGrid(z, {
+		style = "tokyo",
+		reserved = { R(-98, -208, 98, 96), R(122, -318, 318, -122), R(-318, -98, -232, -12), R(232, -98, 318, -12), R(122, -98, 208, -12) },
+		noSkyline = { R(-560, -560, 260, -354) },
+	})
+	for _, b in ipairs({
+		{ "tkSensoji", "SensojiAsakusa" }, { "tkSkytree", "TokyoSkytree" }, { "tkSumida", "SumidaRiver" },
+		{ "tkTokyoTower", "TokyoTower" }, { "tkShibuya", "Shibuya" }, { "tkTakeshita", "TakeshitaStreet" },
+		{ "tkAkihabara", "Akihabara" }, { "tkTsukiji", "TsukijiMarket" }, { "tkMeiji", "MeijiJingu" },
+		{ "tkImperial", "ImperialPalace" }, { "tkFuji", "MountFuji" },
+	}) do
+		local bf = folder(b[2], f)
+		local okB, errB = pcall(Lands[b[1]], z, bf)
+		if not okB then
+			warn("[WorldBuilder] " .. b[1] .. " failed: " .. tostring(errB))
+		end
+		task.wait()
+	end
 end
 
 function Lands.buildChina(z)
@@ -35675,7 +37178,7 @@ function WB.build(catalog)
 		WB.zones[z.id] = z
 	end
 	local builders = {
-		home = buildHome, spain = buildSpain, usa = buildUSA, japan = buildJapan,
+		home = buildHome, spain = buildSpain, usa = buildUSA, japan = Lands.buildTokyo,
 		france = buildFrance, dubai = buildDubai, brazil = buildBrazil, space = buildMoon,
 		london = buildLondon, egypt = buildEgypt, india = buildIndia, madrid = buildMadrid,
 		saudi = buildSaudi, china = Lands.buildChina, australia = Lands.buildAustralia, singapore = Lands.buildSingapore, thailand = Lands.buildThailand, kenya = Lands.buildKenya, mexico = Lands.buildMexico, italy = Lands.buildItaly, korea = Lands.buildKorea,
@@ -35841,7 +37344,18 @@ function WB.build(catalog)
 			{ "🏙️ Empire State Building", V(165, 0, -18), "Art Deco lobby and a lift to the 86th-floor deck" },
 			{ "🌉 Brooklyn Bridge", V(-450, 0, -170), "Walk over the stone towers and cables to Brooklyn" },
 			{ "🎠 Brooklyn Bridge Park", V(-520, 0, -790), "Waterfront park, the carousel and brownstone streets" } },
-		japan = { { "⛩️ Temple", V(0, 0, -120), "Red gates and the old temple" } },
+		japan = {
+			{ "⛩️ Sensō-ji Temple", V(0, 0, 104), "The Thunder Gate, Nakamise street and the five-storey pagoda" },
+			{ "🚦 Shibuya Crossing", V(196, 0, -196), "The busiest crossing in the world — and Hachikō" },
+			{ "🌳 Tokyo Skytree", V(840, 0, -200), "The tallest tower in the world" },
+			{ "🗼 Tokyo Tower", V(-740, 0, -240), "Orange and white, with two observation decks" },
+			{ "⛩️ Meiji Jingu", V(-800, 0, -436), "A shrine deep in a forest — write a wish" },
+			{ "🏯 Imperial Palace", V(30, 0, -604), "Pines, swans, the Nijubashi bridge and the East Gardens" },
+			{ "🛍️ Takeshita Street", V(-275, 0, -6), "Crêpes, crazy fashion and the cat café" },
+			{ "🎮 Akihabara", V(255, 0, -6), "Game centre, claw machines and the drum game" },
+			{ "🐟 Tsukiji Market", V(165, 0, -6), "Sushi, grilled scallops and tamagoyaki" },
+			{ "⛴️ Sumida River", V(590, 0, 40), "Water bus past the cherry trees" },
+		},
 		france = {
 			{ "🗼 Iron Tower (ground)", V(0, 0, -150), "Walk under the giant iron tower" },
 			{ "🎠 Carousel & park", V(-25, 0, -130), "Lawns, carousel, crêpes and souvenirs" },
@@ -36064,6 +37578,19 @@ function WB.build(catalog)
 		}) do
 			if WB.ko[e[1]] then
 				table.insert(WB.zones.korea.taxi, { name = e[2], cf = WB.ko[e[1]], desc = e[3] })
+			end
+		end
+	end
+	if WB.tk and WB.zones.japan and WB.zones.japan.taxi then
+		for _, e in ipairs({
+			{ "sensoji", "⛩️ Sensō-ji main hall", "By the incense burner" },
+			{ "shibuya", "🚦 Shibuya Crossing", "Next to Hachikō" },
+			{ "skytree", "🌳 Tokyo Skytree", "At the foot of the tower" },
+			{ "meiji", "⛩️ Meiji Jingu", "Under the great wooden torii" },
+			{ "palace", "🏯 Imperial Palace", "Looking over the moat to Nijubashi" },
+		}) do
+			if WB.tk[e[1]] then
+				table.insert(WB.zones.japan.taxi, { name = e[2], cf = WB.tk[e[1]], desc = e[3] })
 			end
 		end
 	end
@@ -38767,7 +40294,7 @@ local function makeBumboat(parent)
 end
 
 -- a Han River cruise boat: white hull with a blue stripe, a glass cabin at the front, an open deck with benches and the Korean flag
-local function makeCruiser(parent)
+local function makeCruiser(parent, flag)
 	local m = Instance.new("Model")
 	m.Name = "Cruiser"
 	local white, blue, wood = C(245, 245, 248), C(30, 70, 150), C(160, 120, 80)
@@ -38786,8 +40313,12 @@ local function makeCruiser(parent)
 	part(m, V(2.2, 0.6, 3), CFrame.new(0, 0.95, 1.6), C(90, 60, 40), Enum.Material.Wood)
 	part(m, V(0.15, 3, 0.15), CFrame.new(0, 2.4, 7.4), C(200, 200, 205), Enum.Material.Metal)
 	part(m, V(0.05, 1.2, 1.8), CFrame.new(0, 3.3, 8.3), C(255, 255, 255), Enum.Material.Fabric)
-	part(m, V(0.07, 0.25, 0.5), CFrame.new(0, 3.43, 8.3), C(205, 46, 58), Enum.Material.Fabric)
-	part(m, V(0.07, 0.25, 0.5), CFrame.new(0, 3.18, 8.3), C(0, 71, 160), Enum.Material.Fabric)
+	if flag == "japan" then
+		part(m, V(0.07, 0.6, 0.6), CFrame.new(0, 3.3, 8.3), C(188, 0, 45), Enum.Material.Fabric)
+	else
+		part(m, V(0.07, 0.25, 0.5), CFrame.new(0, 3.43, 8.3), C(205, 46, 58), Enum.Material.Fabric)
+		part(m, V(0.07, 0.25, 0.5), CFrame.new(0, 3.18, 8.3), C(0, 71, 160), Enum.Material.Fabric)
+	end
 	m.Parent = parent
 	return m
 end
@@ -39066,8 +40597,8 @@ function BJ.ride(info)
 		veh = makeLongtail(fx())
 	elseif dragon then
 		veh, oars = makeDragon(fx())
-	elseif kind == "cruise" then
-		veh = makeCruiser(fx())
+	elseif kind == "cruise" or kind == "waterbus" then
+		veh = makeCruiser(fx(), kind == "waterbus" and "japan" or nil)
 	else
 		veh = makeBumboat(fx())
 	end
@@ -39075,8 +40606,8 @@ function BJ.ride(info)
 	local flame = isBal and veh:FindFirstChild("Flame")
 	-- speed: the toboggan has 3 modes (brake / normal / fast), the boat 4 rowing speeds
 	local MODES = sled and { 0.45, 1, 1.5 } or (isCap or isBal) and { 0.5, 1, 2, 3 } or (isTuk or isJeep) and { 0.75, 1, 1.5, 2 } or { 0.5, 1, 1.6, 2.4 }
-	local BASE = isCap and 4 or isBal and 9 or isTram and 6 or isJeep and 22 or (isTuk or longtail) and 15 or (kind == "cruise") and 14 or (kind == "bumboat") and 7 or 6
-	local ICON = isCap and "🎡 Speed " or isBal and "🎈 Speed " or isTram and "🚋 Speed " or isTuk and "🛺 Speed " or isJeep and "🚙 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or kind == "cruise" and "⛴️ Speed " or "🛶 Speed "
+	local BASE = isCap and 4 or isBal and 9 or isTram and 6 or isJeep and 22 or (isTuk or longtail) and 15 or (kind == "cruise" or kind == "waterbus") and 14 or (kind == "bumboat") and 7 or 6
+	local ICON = isCap and "🎡 Speed " or isBal and "🎈 Speed " or isTram and "🚋 Speed " or isTuk and "🛺 Speed " or isJeep and "🚙 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or (kind == "cruise" or kind == "waterbus") and "⛴️ Speed " or "🛶 Speed "
 	local NAMES = sled and { "🐢 Brake", "🛷 Normal", "🚀 Fast" } or nil
 	local si = 2
 	local fr, lab, minus, plus = speedUI()
@@ -42593,7 +44124,8 @@ local SKY = {
 	home = { clock = 14.5, density = 0.32, haze = 1.4, color = RGB(200, 210, 225), decay = RGB(110, 125, 150), tint = RGB(255, 251, 246), sat = 0.08, cover = 0.5 },
 	spain = { clock = 13.5, density = 0.24, haze = 0.9, color = RGB(205, 215, 232), decay = RGB(120, 145, 180), tint = RGB(255, 247, 232), sat = 0.2, cover = 0.25 },
 	usa = { clock = 16, density = 0.3, haze = 1.0, color = RGB(200, 210, 228), decay = RGB(100, 115, 145), tint = RGB(244, 248, 255), sat = 0.05, cover = 0.5 },
-	japan = { clock = 17.9, density = 0.36, haze = 1.8, color = RGB(235, 185, 175), decay = RGB(130, 90, 140), tint = RGB(255, 232, 236), sat = 0.12, cover = 0.4 },
+	-- Tokyo: a clear spring late afternoon (warm sun, soft haze, crisp shadows; not washed out)
+	japan = { clock = 16.4, density = 0.24, haze = 0.9, color = RGB(232, 214, 196), decay = RGB(170, 130, 120), tint = RGB(255, 244, 240), sat = 0.15, cover = 0.3, ambient = RGB(116, 112, 114), bright = 2.6 },
 	france = { clock = 17.2, density = 0.3, haze = 1.6, color = RGB(240, 215, 190), decay = RGB(175, 130, 110), tint = RGB(255, 238, 215), sat = 0.1, cover = 0.4 },
 	-- Dubai in summer: hot, golden afternoon sun, warm sandy haze, almost no clouds
 	dubai = { clock = 15.9, density = 0.36, haze = 2.4, color = RGB(250, 214, 160), decay = RGB(228, 150, 80), tint = RGB(255, 233, 200), sat = 0.2, cover = 0.04, ambient = RGB(165, 132, 100), bright = 3.4 },
@@ -42637,6 +44169,7 @@ local WATER = {
 	kenya = { RGB(96, 92, 62), 0.08, 0.12, 4, 0.25 }, -- the muddy hippo pool
 	mexico = { RGB(70, 98, 66), 0.1, 0.1, 3, 0.2 }, -- the green canals of Xochimilco and the Chapultepec lake -- the Chao Phraya and the canals: muddy green-brown -- Marina Bay: green-blue, calm
 	korea = { RGB(52, 98, 108), 0.3, 0.12, 6, 0.3 }, -- the Han River: green-blue grey
+	japan = { RGB(48, 92, 104), 0.35, 0.12, 6, 0.3 }, -- the Sumida River and the palace moat
 	-- murky Amazon: dark tea-brown, gentle ripples, a little reflective
 	amazon = { RGB(104, 80, 46), 0.06, 0.1, 5, 0.45 }, -- café-au-lait, murky: you can't see the bottom
 }
@@ -50484,6 +52017,7 @@ return Scenery
 --   🌈 the Banpo Bridge fountain and the floor fountains: white water by day, rainbow colours at night (tag RainbowJet)
 --   🗼 N Seoul Tower's light ring glows and slowly changes colour after dark (tag SeoulTowerLight)
 --   📸 the photo booth flash
+--   📺 Tokyo's giant street screens change adverts every few seconds (tag TkScreen)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
@@ -50524,7 +52058,8 @@ function SFX.init(g)
 	-- the swimmers: remember each one's height once, then glide round its circle
 	local baseY = setmetatable({}, { __mode = "k" })
 	RunService.Heartbeat:Connect(function()
-		if player:GetAttribute("Zone") ~= "korea" then
+		local zn = player:GetAttribute("Zone")
+		if zn ~= "korea" and zn ~= "japan" then
 			return
 		end
 		local t = os.clock()
@@ -50545,9 +52080,28 @@ function SFX.init(g)
 		end
 	end)
 	-- fountains and the tower light: checked a few times a second
+	local ADS = {
+		{ "🍜 SUPER NOODLE", C(230, 60, 40) }, { "🎤 TOKYO POP FEST", C(150, 60, 200) }, { "👟 SKY RUNNER", C(30, 120, 220) },
+		{ "🌸 SAKURA SODA", C(250, 120, 170) }, { "🎮 GAME WORLD", C(40, 170, 90) }, { "📱 HELLO TOKYO!", C(250, 170, 30) },
+		{ "🍓 STRAWBERRY MOCHI", C(240, 90, 120) }, { "🚄 RIDE THE BULLET TRAIN", C(20, 90, 160) },
+	}
+	local adStep, adT = 0, 0
 	task.spawn(function()
 		local on = nil
 		while true do
+			if player:GetAttribute("Zone") == "japan" and os.clock() - adT > 4 then
+				adT = os.clock()
+				adStep += 1
+				for _, p in ipairs(CollectionService:GetTagged("TkScreen")) do
+					local sg = p:FindFirstChildOfClass("SurfaceGui")
+					local tl = sg and sg:FindFirstChildOfClass("TextLabel")
+					if tl then
+						local ad = ADS[((p:GetAttribute("Idx") or 0) + adStep) % #ADS + 1]
+						tl.Text = ad[1]
+						tl.BackgroundColor3 = ad[2]
+					end
+				end
+			end
 			local here = player:GetAttribute("Zone") == "korea"
 			if here ~= on then
 				on = here

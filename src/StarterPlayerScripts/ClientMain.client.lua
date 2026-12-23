@@ -1854,7 +1854,8 @@ local SKY = {
 	home = { clock = 14.5, density = 0.32, haze = 1.4, color = RGB(200, 210, 225), decay = RGB(110, 125, 150), tint = RGB(255, 251, 246), sat = 0.08, cover = 0.5 },
 	spain = { clock = 13.5, density = 0.24, haze = 0.9, color = RGB(205, 215, 232), decay = RGB(120, 145, 180), tint = RGB(255, 247, 232), sat = 0.2, cover = 0.25 },
 	usa = { clock = 16, density = 0.3, haze = 1.0, color = RGB(200, 210, 228), decay = RGB(100, 115, 145), tint = RGB(244, 248, 255), sat = 0.05, cover = 0.5 },
-	japan = { clock = 17.9, density = 0.36, haze = 1.8, color = RGB(235, 185, 175), decay = RGB(130, 90, 140), tint = RGB(255, 232, 236), sat = 0.12, cover = 0.4 },
+	-- Tokyo: a clear spring late afternoon (warm sun, soft haze, crisp shadows; not washed out)
+	japan = { clock = 16.4, density = 0.24, haze = 0.9, color = RGB(232, 214, 196), decay = RGB(170, 130, 120), tint = RGB(255, 244, 240), sat = 0.15, cover = 0.3, ambient = RGB(116, 112, 114), bright = 2.6 },
 	france = { clock = 17.2, density = 0.3, haze = 1.6, color = RGB(240, 215, 190), decay = RGB(175, 130, 110), tint = RGB(255, 238, 215), sat = 0.1, cover = 0.4 },
 	-- Dubai in summer: hot, golden afternoon sun, warm sandy haze, almost no clouds
 	dubai = { clock = 15.9, density = 0.36, haze = 2.4, color = RGB(250, 214, 160), decay = RGB(228, 150, 80), tint = RGB(255, 233, 200), sat = 0.2, cover = 0.04, ambient = RGB(165, 132, 100), bright = 3.4 },
@@ -1898,6 +1899,7 @@ local WATER = {
 	kenya = { RGB(96, 92, 62), 0.08, 0.12, 4, 0.25 }, -- the muddy hippo pool
 	mexico = { RGB(70, 98, 66), 0.1, 0.1, 3, 0.2 }, -- the green canals of Xochimilco and the Chapultepec lake -- the Chao Phraya and the canals: muddy green-brown -- Marina Bay: green-blue, calm
 	korea = { RGB(52, 98, 108), 0.3, 0.12, 6, 0.3 }, -- the Han River: green-blue grey
+	japan = { RGB(48, 92, 104), 0.35, 0.12, 6, 0.3 }, -- the Sumida River and the palace moat
 	-- murky Amazon: dark tea-brown, gentle ripples, a little reflective
 	amazon = { RGB(104, 80, 46), 0.06, 0.1, 5, 0.45 }, -- café-au-lait, murky: you can't see the bottom
 }

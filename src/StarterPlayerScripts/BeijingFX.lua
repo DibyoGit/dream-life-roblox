@@ -238,7 +238,7 @@ local function makeBumboat(parent)
 end
 
 -- a Han River cruise boat: white hull with a blue stripe, a glass cabin at the front, an open deck with benches and the Korean flag
-local function makeCruiser(parent)
+local function makeCruiser(parent, flag)
 	local m = Instance.new("Model")
 	m.Name = "Cruiser"
 	local white, blue, wood = C(245, 245, 248), C(30, 70, 150), C(160, 120, 80)
@@ -257,8 +257,12 @@ local function makeCruiser(parent)
 	part(m, V(2.2, 0.6, 3), CFrame.new(0, 0.95, 1.6), C(90, 60, 40), Enum.Material.Wood)
 	part(m, V(0.15, 3, 0.15), CFrame.new(0, 2.4, 7.4), C(200, 200, 205), Enum.Material.Metal)
 	part(m, V(0.05, 1.2, 1.8), CFrame.new(0, 3.3, 8.3), C(255, 255, 255), Enum.Material.Fabric)
-	part(m, V(0.07, 0.25, 0.5), CFrame.new(0, 3.43, 8.3), C(205, 46, 58), Enum.Material.Fabric)
-	part(m, V(0.07, 0.25, 0.5), CFrame.new(0, 3.18, 8.3), C(0, 71, 160), Enum.Material.Fabric)
+	if flag == "japan" then
+		part(m, V(0.07, 0.6, 0.6), CFrame.new(0, 3.3, 8.3), C(188, 0, 45), Enum.Material.Fabric)
+	else
+		part(m, V(0.07, 0.25, 0.5), CFrame.new(0, 3.43, 8.3), C(205, 46, 58), Enum.Material.Fabric)
+		part(m, V(0.07, 0.25, 0.5), CFrame.new(0, 3.18, 8.3), C(0, 71, 160), Enum.Material.Fabric)
+	end
 	m.Parent = parent
 	return m
 end
@@ -537,8 +541,8 @@ function BJ.ride(info)
 		veh = makeLongtail(fx())
 	elseif dragon then
 		veh, oars = makeDragon(fx())
-	elseif kind == "cruise" then
-		veh = makeCruiser(fx())
+	elseif kind == "cruise" or kind == "waterbus" then
+		veh = makeCruiser(fx(), kind == "waterbus" and "japan" or nil)
 	else
 		veh = makeBumboat(fx())
 	end
@@ -546,8 +550,8 @@ function BJ.ride(info)
 	local flame = isBal and veh:FindFirstChild("Flame")
 	-- speed: the toboggan has 3 modes (brake / normal / fast), the boat 4 rowing speeds
 	local MODES = sled and { 0.45, 1, 1.5 } or (isCap or isBal) and { 0.5, 1, 2, 3 } or (isTuk or isJeep) and { 0.75, 1, 1.5, 2 } or { 0.5, 1, 1.6, 2.4 }
-	local BASE = isCap and 4 or isBal and 9 or isTram and 6 or isJeep and 22 or (isTuk or longtail) and 15 or (kind == "cruise") and 14 or (kind == "bumboat") and 7 or 6
-	local ICON = isCap and "🎡 Speed " or isBal and "🎈 Speed " or isTram and "🚋 Speed " or isTuk and "🛺 Speed " or isJeep and "🚙 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or kind == "cruise" and "⛴️ Speed " or "🛶 Speed "
+	local BASE = isCap and 4 or isBal and 9 or isTram and 6 or isJeep and 22 or (isTuk or longtail) and 15 or (kind == "cruise" or kind == "waterbus") and 14 or (kind == "bumboat") and 7 or 6
+	local ICON = isCap and "🎡 Speed " or isBal and "🎈 Speed " or isTram and "🚋 Speed " or isTuk and "🛺 Speed " or isJeep and "🚙 Speed " or longtail and "🚤 Speed " or dragon and "🐉 Rowing " or (kind == "cruise" or kind == "waterbus") and "⛴️ Speed " or "🛶 Speed "
 	local NAMES = sled and { "🐢 Brake", "🛷 Normal", "🚀 Fast" } or nil
 	local si = 2
 	local fr, lab, minus, plus = speedUI()

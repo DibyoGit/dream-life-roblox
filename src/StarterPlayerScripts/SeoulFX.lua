@@ -3,6 +3,7 @@
 --   🌈 the Banpo Bridge fountain and the floor fountains: white water by day, rainbow colours at night (tag RainbowJet)
 --   🗼 N Seoul Tower's light ring glows and slowly changes colour after dark (tag SeoulTowerLight)
 --   📸 the photo booth flash
+--   📺 Tokyo's giant street screens change adverts every few seconds (tag TkScreen)
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
@@ -43,7 +44,8 @@ function SFX.init(g)
 	-- the swimmers: remember each one's height once, then glide round its circle
 	local baseY = setmetatable({}, { __mode = "k" })
 	RunService.Heartbeat:Connect(function()
-		if player:GetAttribute("Zone") ~= "korea" then
+		local zn = player:GetAttribute("Zone")
+		if zn ~= "korea" and zn ~= "japan" then
 			return
 		end
 		local t = os.clock()
@@ -64,9 +66,28 @@ function SFX.init(g)
 		end
 	end)
 	-- fountains and the tower light: checked a few times a second
+	local ADS = {
+		{ "🍜 SUPER NOODLE", C(230, 60, 40) }, { "🎤 TOKYO POP FEST", C(150, 60, 200) }, { "👟 SKY RUNNER", C(30, 120, 220) },
+		{ "🌸 SAKURA SODA", C(250, 120, 170) }, { "🎮 GAME WORLD", C(40, 170, 90) }, { "📱 HELLO TOKYO!", C(250, 170, 30) },
+		{ "🍓 STRAWBERRY MOCHI", C(240, 90, 120) }, { "🚄 RIDE THE BULLET TRAIN", C(20, 90, 160) },
+	}
+	local adStep, adT = 0, 0
 	task.spawn(function()
 		local on = nil
 		while true do
+			if player:GetAttribute("Zone") == "japan" and os.clock() - adT > 4 then
+				adT = os.clock()
+				adStep += 1
+				for _, p in ipairs(CollectionService:GetTagged("TkScreen")) do
+					local sg = p:FindFirstChildOfClass("SurfaceGui")
+					local tl = sg and sg:FindFirstChildOfClass("TextLabel")
+					if tl then
+						local ad = ADS[((p:GetAttribute("Idx") or 0) + adStep) % #ADS + 1]
+						tl.Text = ad[1]
+						tl.BackgroundColor3 = ad[2]
+					end
+				end
+			end
 			local here = player:GetAttribute("Zone") == "korea"
 			if here ~= on then
 				on = here
