@@ -6166,7 +6166,7 @@ local STYLES = {
 		floors = { 3, 8 }, glass = 0.05, big = 0.1, trees = true, balcony = 0.8, leftHand = true,
 		walls = { { C(236, 214, 160), M.Concrete }, { C(214, 150, 120), M.Concrete }, { C(170, 196, 190), M.Concrete }, { C(230, 196, 196), M.Concrete }, { C(196, 120, 96), M.Brick } },
 		glassColors = { C(70, 92, 104) }, windowGlass = C(48, 50, 52), awnings = { C(40, 110, 70), C(170, 50, 40), C(220, 150, 30) },
-		traffic = { "taxi", "taxi", "bus", "car" }, taxiColor = C(250, 205, 30),
+		traffic = { "taxi", "taxi", "bus", "car" }, taxiColor = C(250, 205, 30), ambassador = true,
 	},
 	london = {
 		floors = { 3, 7 }, glass = 0.12, big = 0.1, trees = true, chimney = true, leftHand = true,
@@ -6638,6 +6638,9 @@ local function trafficVehicle(st)
 		return buildBus(CFrame.new())
 	elseif kind == "tuktuk" then
 		return buildTukTuk(CFrame.new())
+	end
+	if kind == "taxi" and st.ambassador and WB.klAmbassador then
+		return WB.klAmbassador(rng:NextNumber() < 0.35) -- Kolkata's round yellow taxis
 	end
 	local color = pick(st.carColors or CAR_COLORS)
 	if kind == "taxi" then
@@ -8155,7 +8158,9 @@ local function airportArea(z)
 			vcyl(f, H, 1.2, o + V(x, H / 2, 141), steel, M.Metal)
 		end
 	end
-	sign(f, bnA and "✈ কলকাতা আন্তর্জাতিক বিমানবন্দর" or ("✈ " .. string.upper(z.short) .. (small and " AIRPORT" or " INTERNATIONAL AIRPORT")), CFrame.new(o + V(0, H + 4, 135)), V(small and 34 or 64, small and 4 or 6, 0.6), C(20, 45, 90), white)
+	if not bnA then -- (Kolkata has its own big name boards on the departures road)
+		sign(f, ("✈ " .. string.upper(z.short) .. (small and " AIRPORT" or " INTERNATIONAL AIRPORT")), CFrame.new(o + V(0, H + 4, 135)), V(small and 34 or 64, small and 4 or 6, 0.6), C(20, 45, 90), white)
+	end
 	-- inside: signs, flight boards, check-in, seats, shops, baggage belt
 	local function hangSign(text, x, zz, w, bg, fg, rot)
 		local cf = CFrame.new(o + V(x, H - 6, zz)) * (rot or CFrame.new())
@@ -38008,7 +38013,7 @@ function Lands.klHowrahStation(z, f)
 	box(f, V(60, 0.3, 160), CFrame.new(P(FX + 30, LIFT + 0.06, ZC)), C(150, 146, 140), M.Pavement, nc)
 	for k = 0, 9 do
 		local pos = P(FX + 26, 0.6 + LIFT, ZC - 72 + k * 10 + (k >= 5 and 44 or 0))
-		local ok, car = pcall(WB.buildCar, { name = "Taxi", color = C(250, 205, 30), taxi = true, style = "hatch" }, CFrame.new(), true)
+		local ok, car = pcall(WB.klAmbassador, k % 3 == 0)
 		if ok and car then
 			car:PivotTo(CFrame.lookAt(pos, pos + V(-1, 0, 0)))
 			for _, d in ipairs(car:GetDescendants()) do
@@ -38248,32 +38253,62 @@ function Lands.klMaidan(z, f)
 end
 
 -- 🚋 one blue-and-white Kolkata tram car (cf: the middle at rail level, front = -Z)
+Lands.KL_TRAM_ADS = { "🍬 মিষ্টিমুখ রসগোল্লা", "📚 বইপাড়ার বইমেলা", "🍵 সোনার চা", "🎬 চলো সিনেমা দেখি", "🧴 ঝকঝকে সাবান", "🍦 পরী আইসক্রিম" }
 function Lands.klTramCar(f, cf, front, dest)
 	local nc = { CanCollide = false }
-	local blue, white, dark = C(40, 96, 176), C(242, 240, 232), C(34, 34, 38)
-	box(f, V(5.4, 2.6, 11), cf * CFrame.new(0, 2.1, 0), blue, M.Metal)
-	box(f, V(5.5, 0.4, 11.1), cf * CFrame.new(0, 3.3, 0), white, M.Metal)
-	local gl = box(f, V(5.2, 2.4, 10.6), cf * CFrame.new(0, 4.7, 0), C(50, 60, 70), M.Glass, nc)
-	gl.Transparency = 0.45
-	for zz = -5.2, 5.2, 2.6 do
+	local red, yellow, blue, white, dark = C(196, 32, 36), C(232, 196, 84), C(40, 96, 176), C(242, 240, 232), C(30, 30, 34)
+	local L = 12
+	box(f, V(5.4, 1.2, L), cf * CFrame.new(0, 1.3, 0), dark, M.Metal)
+	box(f, V(5.4, 2.4, L), cf * CFrame.new(0, 3.1, 0), red, M.Metal)
+	box(f, V(5.2, 2.6, L - 0.4), cf * CFrame.new(0, 5.6, 0), C(40, 44, 50), M.Glass, nc)
+	for zz = -L / 2 + 0.6, L / 2 - 0.6, 1.6 do
 		for _, sx in ipairs({ -1, 1 }) do
-			box(f, V(0.3, 2.6, 0.4), cf * CFrame.new(sx * 2.65, 4.7, zz), white, M.Metal, nc)
+			box(f, V(0.3, 2.6, 0.3), cf * CFrame.new(sx * 2.7, 5.6, zz), red, M.Metal, nc)
 		end
 	end
-	box(f, V(5.4, 0.8, 11), cf * CFrame.new(0, 6.3, 0), white, M.Metal)
-	box(f, V(5.6, 0.4, 11.4), cf * CFrame.new(0, 6.9, 0), C(210, 204, 190), M.Metal)
-	for _, zz in ipairs({ -3.6, 3.6 }) do
+	for _, sx in ipairs({ -1, 1 }) do
+		box(f, V(0.35, 0.5, L), cf * CFrame.new(sx * 2.7, 7.1, 0), red, M.Metal, nc)
+		box(f, V(0.4, 0.6, L + 0.1), cf * CFrame.new(sx * 2.72, 7.6, 0), yellow, M.Metal, nc)
+		-- the open doorway
+		box(f, V(0.4, 5.4, 2), cf * CFrame.new(sx * 2.7, 3.4, L / 2 - 2.2), C(20, 20, 22), M.Metal, nc)
+		-- a painted advert along the side
+		local ad = box(f, V(0.1, 1.8, L - 5), cf * CFrame.new(sx * 2.76, 3.1, -1.2), red, M.Metal, nc)
+		local sg = Instance.new("SurfaceGui")
+		sg.Face = sx > 0 and Enum.NormalId.Right or Enum.NormalId.Left
+		sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		sg.PixelsPerStud = 30
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.fromScale(1, 1)
+		t.BackgroundTransparency = 1
+		t.Text = Lands.KL_TRAM_ADS[(math.floor(cf.Position.X) + (sx > 0 and 1 or 0)) % #Lands.KL_TRAM_ADS + 1]
+		t.TextScaled = true
+		t.Font = Enum.Font.GothamBlack
+		t.TextColor3 = C(255, 240, 200)
+		t.Parent = sg
+		sg.Parent = ad
+	end
+	box(f, V(5.6, 0.5, L + 0.2), cf * CFrame.new(0, 8, 0), C(206, 196, 170), M.Metal)
+	box(f, V(3, 1.2, 3), cf * CFrame.new(0, 8.8, 1), C(200, 200, 204), M.Metal) -- the roof AC box
+	for _, zz in ipairs({ -L / 2 + 2.4, L / 2 - 2.4 }) do
 		for _, sx in ipairs({ -1, 1 }) do
 			local w = box(f, V(0.4, 1.3, 1.3), cf * CFrame.new(sx * 2, 0.65, zz), dark, M.Metal, nc)
 			w.Shape = Enum.PartType.Cylinder
 		end
 	end
 	if front then
-		local a = (cf * CFrame.new(0, 7.1, 2)).Position
-		Lands.klBeam(f, a, (cf * CFrame.new(0, 10.6, 6)).Position, 0.2, dark)
-		local d = sign(f, dest or "এসপ্ল্যানেড", cf * CFrame.new(0, 6.3, -5.55), V(3.6, 0.7, 0.1), C(20, 20, 20), C(255, 200, 60))
+		-- the blue-and-white driver's end with white chevrons
+		box(f, V(5.4, 3.6, 0.4), cf * CFrame.new(0, 2.5, -L / 2 - 0.2), blue, M.Metal)
+		for _, sx in ipairs({ -1, 1 }) do
+			box(f, V(3.2, 0.4, 0.1), cf * CFrame.new(sx * 1.3, 2.4, -L / 2 - 0.45) * CFrame.Angles(0, 0, sx * math.rad(28)), white, M.Metal, nc)
+		end
+		box(f, V(5.4, 3.2, 0.4), cf * CFrame.new(0, 5.6, -L / 2 - 0.2), white, M.Metal)
+		box(f, V(4, 1.8, 0.1), cf * CFrame.new(0, 5.4, -L / 2 - 0.45), C(40, 44, 50), M.Glass, nc)
+		local d = sign(f, dest or "এসপ্ল্যানেড", cf * CFrame.new(0, 7.4, -L / 2 - 0.5), V(3.6, 0.7, 0.1), C(20, 20, 20), C(255, 200, 60))
 		d.CanCollide = false
-		ball(f, 0.6, (cf * CFrame.new(0, 2.6, -5.5)).Position, C(255, 240, 200), M.Neon, nc)
+		ball(f, 0.6, (cf * CFrame.new(0, 3.8, -L / 2 - 0.4)).Position, C(255, 240, 200), M.Neon, nc)
+		Lands.klBeam(f, (cf * CFrame.new(0, 8.3, 2)).Position, (cf * CFrame.new(0, 11.4, 6.5)).Position, 0.2, dark)
+	else
+		box(f, V(0.5, 0.5, 1.6), cf * CFrame.new(0, 1.3, -L / 2 - 0.8), dark, M.Metal, nc)
 	end
 end
 
@@ -38300,7 +38335,7 @@ function Lands.klTram(z, f)
 	-- a tram waiting on the other track
 	local tf = folder("Trams", f)
 	Lands.klTramCar(tf, CFrame.lookAt(P(80, LIFT, -362), P(90, LIFT, -362)), true, "শ্যামবাজার")
-	Lands.klTramCar(tf, CFrame.lookAt(P(68, LIFT, -362), P(78, LIFT, -362)), false)
+	Lands.klTramCar(tf, CFrame.lookAt(P(66.5, LIFT, -362), P(76.5, LIFT, -362)), false)
 	-- the stops
 	local function stop(x, name, rideId, text, talk)
 		local c = P(x, 0, -343)
@@ -38538,7 +38573,7 @@ function Lands.klMuseum(z, f)
 		vcyl(ex, 0.6, 0.8, p + V(0, 2, 0), C(150, 80, 54), M.Brick, nc)
 	end
 	glassCase(pt + V(0, 4.6, 0), V(10.2, 3.2, 4.2))
-	local cn = P(55, 0, -276)
+	local cn = P(62, 0, -277)
 	box(ex, V(6, 3, 3), CFrame.new(cn + V(0, 1.5, 0)), C(70, 50, 40), M.Wood)
 	box(ex, V(5.6, 0.1, 2.6), CFrame.new(cn + V(0, 3.05, 0)), C(30, 40, 90), M.Fabric, nc)
 	for k = 0, 11 do
@@ -39959,6 +39994,148 @@ function Lands.klGreenery(z, f)
 	WB.kl.pond = CFrame.lookAt(pc + V(0, 3, 28), pc)
 end
 
+-- 🚕 the classic round Kolkata taxi (an old-style sedan): all yellow, or black below and yellow above
+-- (built like the other traffic cars: an invisible Root at wheel height, front = -Z)
+function WB.klAmbassador(blackYellow, cf)
+	cf = cf or CFrame.new()
+	local m = Instance.new("Model")
+	m.Name = "Taxi"
+	local root = box(m, V(6, 1.2, 12.5), cf * CFrame.new(0, 0.6, 0), C(250, 205, 30), SMOOTH, { Name = "Root", Transparency = 1 })
+	m.PrimaryPart = root
+	local yellow = C(250, 204, 34)
+	local lower = blackYellow and C(26, 26, 28) or yellow
+	local chrome, dark, glass = C(206, 208, 212), C(22, 22, 24), C(44, 54, 62)
+	local nc = { CanCollide = false }
+	box(m, V(5.6, 1.9, 9), cf * CFrame.new(0, 1.85, 0), lower, SMOOTH, { Reflectance = 0.12 })
+	for _, sz in ipairs({ -1, 1 }) do
+		Lands.blob(m, V(5.6, 2.1, 4.4), cf * CFrame.new(0, 1.9, sz * 4.6), lower, SMOOTH, { Reflectance = 0.12 })
+		for _, sx in ipairs({ -1, 1 }) do
+			local w = box(m, V(1, 2.2, 2.2), cf * CFrame.new(sx * 2.55, 1.1, sz * 3.9), dark, SMOOTH, nc)
+			w.Shape = Enum.PartType.Cylinder
+			local hub = box(m, V(1.05, 1, 1), cf * CFrame.new(sx * 2.56, 1.1, sz * 3.9), chrome, M.Metal, nc)
+			hub.Shape = Enum.PartType.Cylinder
+			Lands.blob(m, V(1.2, 1.6, 3.2), cf * CFrame.new(sx * 2.4, 2.1, sz * 3.9), lower, SMOOTH, nc) -- round mudguards
+		end
+		box(m, V(5.9, 0.45, 0.5), cf * CFrame.new(0, 1.1, sz * 7), chrome, M.Metal, nc) -- bumpers
+	end
+	Lands.blob(m, V(5, 0.9, 4.4), cf * CFrame.new(0, 2.8, -3.8), yellow, SMOOTH, nc) -- the domed bonnet
+	box(m, V(5.1, 1.9, 5.4), cf * CFrame.new(0, 3.75, 0.7), yellow, SMOOTH)
+	Lands.blob(m, V(5.2, 1.3, 5.8), cf * CFrame.new(0, 4.7, 0.7), yellow, SMOOTH, nc) -- the round roof
+	box(m, V(5.16, 1.3, 4.6), cf * CFrame.new(0, 3.9, 0.7), glass, M.Glass, nc)
+	box(m, V(4.4, 1.4, 0.2), cf * CFrame.new(0, 3.9, -2.05) * CFrame.Angles(math.rad(22), 0, 0), glass, M.Glass, nc)
+	box(m, V(4.4, 1.3, 0.2), cf * CFrame.new(0, 3.9, 3.45) * CFrame.Angles(math.rad(-22), 0, 0), glass, M.Glass, nc)
+	box(m, V(0.2, 1.3, 0.25), cf * CFrame.new(2.6, 3.9, 0.6), yellow, SMOOTH, nc) -- door pillars
+	box(m, V(0.2, 1.3, 0.25), cf * CFrame.new(-2.6, 3.9, 0.6), yellow, SMOOTH, nc)
+	-- the tall chrome grille and round headlamps
+	box(m, V(2.6, 1.3, 0.3), cf * CFrame.new(0, 2.2, -6.8), chrome, M.Metal, nc)
+	for g = -2, 2 do
+		box(m, V(0.12, 1.2, 0.35), cf * CFrame.new(g * 0.5, 2.2, -6.85), dark, M.Metal, nc)
+	end
+	for _, sx in ipairs({ -1.9, 1.9 }) do
+		ball(m, 0.95, (cf * CFrame.new(sx, 2.35, -6.6)).Position, C(255, 248, 220), M.Glass, nc)
+		ball(m, 0.5, (cf * CFrame.new(sx * 1.1, 1.6, -6.85)).Position, C(255, 170, 40), M.Glass, nc)
+		ball(m, 0.6, (cf * CFrame.new(sx, 2.2, 6.85)).Position, C(200, 30, 30), M.Glass, nc)
+	end
+	box(m, V(5.66, 0.12, 8), cf * CFrame.new(0, 2.5, 0), chrome, M.Metal, nc) -- the chrome strip down the side
+	return m
+end
+
+-- ✈️ Kolkata's airport: the long, wavy silver roof, a tall glass front with white V-struts,
+-- the elevated departures road with the big name boards, yellow taxis everywhere, and the control tower
+function Lands.klAirport(z, f)
+	local o = z.origin
+	local function P(x, y, zz)
+		return o + V(x, y, zz)
+	end
+	local nc = { CanCollide = false }
+	local silver, under, white = C(196, 200, 206), C(232, 234, 236), C(244, 244, 246)
+	local X1, X2, ZF, ZB = -168, 168, 120, 210
+	local function h(x)
+		return 33 + 5 * math.cos(x / 168 * math.pi * 1.25) + (x < -110 and (x + 110) * 0.05 or 0)
+	end
+	local rf = folder("WavyRoof", f)
+	local step = 12
+	for x = X1, X2 - step, step do
+		local a, b = P(x, h(x), (ZF + ZB) / 2), P(x + step, h(x + step), (ZF + ZB) / 2)
+		local cf = CFrame.lookAt((a + b) / 2, b)
+		local len = (b - a).Magnitude + 0.4
+		box(rf, V(ZB - ZF, 1.2, len), cf, silver, M.Metal, { Reflectance = 0.12, CastShadow = true })
+		box(rf, V(ZB - ZF - 2, 0.3, len), cf * CFrame.new(0, -0.75, 0), under, M.Metal, { CanCollide = false, CastShadow = false })
+		box(rf, V(ZB - ZF, 0.3, 0.4), cf * CFrame.new(0, 0.75, -len / 2), C(170, 174, 180), M.Metal, nc) -- panel seams
+		-- the rounded front lip
+		local lip = box(rf, V(len, 3, 3), cf * CFrame.new(-(ZB - ZF) / 2, -0.4, 0) * CFrame.Angles(0, math.rad(90), 0), silver, M.Metal, nc)
+		lip.Shape = Enum.PartType.Cylinder
+		-- the glass between the old roof and the new one, along the front
+		local gh = math.min(h(x), h(x + step)) - 27.2
+		if gh > 0.5 then
+			local g = box(rf, V(step, gh, 0.4), CFrame.new(P(x + step / 2, 26.6 + gh / 2, 150)), C(120, 160, 186), M.Glass, nc)
+			g.Transparency = 0.3
+			box(rf, V(0.5, gh, 0.6), CFrame.new(P(x, 26.6 + gh / 2, 150)), white, M.Metal, nc)
+		end
+	end
+	-- white V-struts in front of the glass
+	for _, x in ipairs({ -135, -105, -80, -40, -15, 15, 45, 75, 105, 135 }) do
+		box(rf, V(1.4, 10, 1.4), CFrame.new(P(x, 5, 146)), white, M.Metal)
+		for _, sx in ipairs({ -1, 1 }) do
+			Lands.klBeam(rf, P(x, 10, 146), P(x + sx * 8, 23.8, 146), 0.9, white, M.Metal, nc)
+			Lands.klBeam(rf, P(x + sx * 8, 26.8, 148), P(x + sx * 12, h(x + sx * 12) - 1, 140), 0.7, white, M.Metal, nc)
+		end
+	end
+	-- the elevated departures road, with ramps at both ends
+	local DY = 13
+	box(f, V(340, 1.4, 20), CFrame.new(P(0, DY - 0.7, 134)), C(150, 150, 154), M.Concrete)
+	box(f, V(340, 0.2, 14), CFrame.new(P(0, DY + 0.02, 132)), C(70, 70, 74), M.Asphalt, nc)
+	box(f, V(340, 0.4, 0.3), CFrame.new(P(0, DY + 0.1, 132)), C(250, 220, 90), SMOOTH, nc)
+	box(f, V(340, 1.2, 0.8), CFrame.new(P(0, DY + 0.6, 124.4)), C(210, 210, 214), M.Concrete)
+	for _, x in ipairs({ -150, -110, -30, 30, 100, 150 }) do
+		box(f, V(3, DY - 1.4, 3), CFrame.new(P(x, (DY - 1.4) / 2, 134)), C(190, 190, 194), M.Concrete)
+		box(f, V(3.2, 1.2, 3.2), CFrame.new(P(x, 1.2, 134)), C(240, 200, 40), M.Concrete, nc) -- yellow-and-black base
+		box(f, V(3.25, 0.6, 3.25), CFrame.new(P(x, 2.1, 134)), C(30, 30, 30), M.Concrete, nc)
+	end
+	local r1 = wedge(f, V(20, DY, 90), CFrame.new(P(215, DY / 2, 134)) * CFrame.Angles(0, -math.rad(90), 0), C(150, 150, 154), M.Concrete)
+	r1.Name = "FlyoverRamp"
+	local r2 = wedge(f, V(20, DY, 90), CFrame.new(P(-215, DY / 2, 134)) * CFrame.Angles(0, math.rad(90), 0), C(150, 150, 154), M.Concrete)
+	r2.Name = "FlyoverRamp"
+	-- the name boards above the departures road
+	for _, x in ipairs({ -120, -60, 0, 60, 120 }) do
+		box(f, V(0.8, 7, 0.8), CFrame.new(P(x, DY + 3.5, 125.4)), white, M.Metal)
+	end
+	box(f, V(260, 5, 1), CFrame.new(P(0, DY + 8, 125.6)), white, M.Metal)
+	sign(f, "নেতাজি সুভাষচন্দ্র বসু আন্তর্জাতিক বিমানবন্দর", CFrame.new(P(-78, DY + 8, 124.9)), V(98, 4.2, 0.3), C(20, 50, 140), C(255, 255, 255))
+	sign(f, "CCU\nKOLKATA", CFrame.new(P(-14, DY + 8, 124.9)), V(14, 4.6, 0.3), C(20, 50, 140), C(255, 255, 255))
+	sign(f, "NETAJI SUBHASH CHANDRA BOSE INTERNATIONAL AIRPORT", CFrame.new(P(64, DY + 8, 124.9)), V(112, 4.2, 0.3), C(250, 250, 250), C(20, 50, 140))
+	-- yellow taxis (and a few black-and-yellow ones) at the curb and up on the departures road
+	local function park(pos, dir, k)
+		local ok, car = pcall(WB.klAmbassador, k % 3 == 0)
+		if ok and car then
+			car:PivotTo(CFrame.lookAt(pos, pos + dir))
+			car.Parent = f
+		end
+	end
+	local k = 0
+	for _, x in ipairs({ 42, 56, 70, 84, 116, 130, -132, -118, -90, -76 }) do
+		k += 1
+		park(P(x, 0.6 + LIFT, 134), V(-1, 0, 0), k)
+	end
+	for _, x in ipairs({ -140, -96, -70, -14, 22, 62, 86, 128 }) do
+		k += 1
+		park(P(x, DY + 0.75, k % 2 == 0 and 129 or 135), V(k % 2 == 0 and -1 or 1, 0, 0), k)
+	end
+	-- travellers with suitcases on the departures road
+	for j = 0, 7 do
+		addPerson({ zone = z.id, path = { P(-150 + j * 36, DY + 0.8, 141), P(-130 + j * 34, DY + 0.8, 141), P(-140 + j * 35, DY + 0.8, 139) }, minY = o.Y - 20 })
+	end
+	-- the control tower beyond the apron
+	local tw = P(280, 0, 236)
+	vcyl(f, 48, 6, tw + V(0, 24, 0), C(226, 226, 230), M.Concrete)
+	vcyl(f, 3, 10, tw + V(0, 47, 0), C(210, 210, 214), M.Concrete)
+	local cab = vcyl(f, 6, 13, tw + V(0, 51.5, 0), C(80, 120, 140), M.Glass)
+	cab.Transparency = 0.2
+	vcyl(f, 1.4, 14.5, tw + V(0, 55.2, 0), C(220, 220, 224), M.Metal)
+	vcyl(f, 6, 0.4, tw + V(0, 59, 0), C(200, 40, 40), M.Metal, nc)
+	ball(f, 0.8, tw + V(0, 62.2, 0), C(255, 60, 60), M.Neon, nc)
+end
+
 function Lands.buildKolkata(z)
 	baseZone(z, M.Grass)
 	local o, f = z.origin, z.folder
@@ -39988,7 +40165,7 @@ function Lands.buildKolkata(z)
 		{ "klVictoria", "VictoriaMemorial" }, { "klMaidan", "Maidan" }, { "klTram", "Tram" }, { "klMuseum", "IndianMuseum" },
 		{ "klNewMarket", "NewMarket" }, { "klParkStreet", "ParkStreet" }, { "klJorasanko", "Jorasanko" }, { "klCollege", "CollegeStreet" },
 		{ "klFoodLane", "FoodLane" }, { "klDakshineswar", "Dakshineswar" }, { "klBirla", "BirlaMandir" }, { "klKalighat", "Kalighat" },
-		{ "klScience", "ScienceCity" }, { "klEcoPark", "EcoPark" }, { "klRoads", "Roads" }, { "klSociety", "Society" }, { "klGreenery", "Greenery" }, { "klFerries" },
+		{ "klScience", "ScienceCity" }, { "klEcoPark", "EcoPark" }, { "klRoads", "Roads" }, { "klAirport", "KolkataAirport" }, { "klSociety", "Society" }, { "klGreenery", "Greenery" }, { "klFerries" },
 	}) do
 		local okB, errB
 		if b[2] then
@@ -46824,19 +47001,36 @@ local function makeTramCar(parent, front)
 	return m
 end
 
--- a blue-and-white Kolkata tram car: open windows and a see-through roof so you can watch the city go by
+-- a Kolkata tram car: red sides with painted adverts, a yellow line under the roof, a blue-and-white
+-- driver's end with white chevrons, open windows and a see-through roof so you can watch the city go by
 -- (the same outer size as the safari tram car, so it sits on the track the same way)
+local KL_ADS = { "🍬 মিষ্টিমুখ রসগোল্লা", "📚 বইপাড়ার বইমেলা", "🍵 সোনার চা", "🎬 চলো সিনেমা দেখি" }
 local function makeKolkataTram(parent, front)
 	local m = Instance.new("Model")
 	m.Name = "KolkataTram"
-	local blue, white, dark = C(40, 96, 176), C(242, 240, 232), C(34, 34, 38)
+	local red, yellow, blue, white, dark = C(196, 32, 36), C(232, 196, 84), C(40, 96, 176), C(242, 240, 232), C(34, 34, 38)
 	part(m, V(5, 0.4, 9.4), CFrame.new(0, 1, 0), C(120, 90, 60), Enum.Material.WoodPlanks)
-	for _, sx in ipairs({ -1, 1 }) do
-		part(m, V(0.3, 2.2, 9.4), CFrame.new(sx * 2.45, 2.2, 0), blue, Enum.Material.Metal)
-		part(m, V(0.35, 0.35, 9.4), CFrame.new(sx * 2.45, 3.45, 0), white, Enum.Material.Metal)
+	for i, sx in ipairs({ -1, 1 }) do
+		part(m, V(0.3, 2.2, 9.4), CFrame.new(sx * 2.45, 2.2, 0), red, Enum.Material.Metal)
+		local ad = part(m, V(0.05, 1.3, 6), CFrame.new(sx * 2.62, 2.2, 0.6), red, Enum.Material.Metal)
+		local sg = Instance.new("SurfaceGui")
+		sg.Face = sx > 0 and Enum.NormalId.Right or Enum.NormalId.Left
+		sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		sg.PixelsPerStud = 30
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.fromScale(1, 1)
+		t.BackgroundTransparency = 1
+		t.Text = KL_ADS[(front and 0 or 2) + i]
+		t.TextScaled = true
+		t.Font = Enum.Font.GothamBlack
+		t.TextColor3 = C(255, 240, 200)
+		t.Parent = sg
+		sg.Parent = ad
+		part(m, V(0.35, 0.35, 9.4), CFrame.new(sx * 2.45, 3.45, 0), red, Enum.Material.Metal)
 		for zz = -4.5, 4.5, 2.25 do
-			part(m, V(0.3, 1.6, 0.3), CFrame.new(sx * 2.45, 4.3, zz), white, Enum.Material.Metal)
+			part(m, V(0.3, 1.6, 0.3), CFrame.new(sx * 2.45, 4.3, zz), red, Enum.Material.Metal)
 		end
+		part(m, V(0.4, 0.3, 9.4), CFrame.new(sx * 2.45, 5.05, 0), yellow, Enum.Material.Metal)
 		for _, zz in ipairs({ -3, 3 }) do
 			local w = part(m, V(0.6, 1.4, 1.4), CFrame.new(sx * 2.1, 0.7, zz), dark, Enum.Material.Metal)
 			w.Shape = Enum.PartType.Cylinder
@@ -46846,12 +47040,17 @@ local function makeKolkataTram(parent, front)
 		part(m, V(4.2, 0.5, 1.2), CFrame.new(0, 1.75, zz), C(110, 76, 48), Enum.Material.Wood)
 		part(m, V(4.2, 1.1, 0.25), CFrame.new(0, 2.4, zz + 0.6), C(110, 76, 48), Enum.Material.Wood)
 	end
-	part(m, V(5.2, 0.3, 9.4), CFrame.new(0, 5.2, 0), white, Enum.Material.Metal, 0.55)
-	part(m, V(0.15, 0.15, 4), CFrame.new(0, 5.27, 1.5), dark, Enum.Material.Metal) -- the trolley pole, folded down
+	part(m, V(5.2, 0.3, 9.4), CFrame.new(0, 5.2, 0), C(206, 196, 170), Enum.Material.Metal, 0.55)
+	part(m, V(1.6, 0.5, 2), CFrame.new(0, 5.1, 2.6), C(200, 200, 204), Enum.Material.Metal) -- the roof AC box
+	part(m, V(0.15, 0.15, 4), CFrame.new(0, 5.27, -0.5), dark, Enum.Material.Metal) -- the trolley pole, folded down
 	if front then
 		part(m, V(4.9, 2.2, 0.3), CFrame.new(0, 2.2, -4.55), blue, Enum.Material.Metal)
+		for _, sx in ipairs({ -1, 1 }) do
+			part(m, V(2.4, 0.3, 0.1), CFrame.new(sx * 1.05, 2.3, -4.75) * CFrame.Angles(0, 0, sx * math.rad(28)), white, Enum.Material.Metal)
+		end
+		part(m, V(4.9, 0.5, 0.3), CFrame.new(0, 3.5, -4.55), white, Enum.Material.Metal)
 		part(m, V(3, 0.6, 0.12), CFrame.new(0, 4.7, -4.6), C(20, 20, 20), Enum.Material.SmoothPlastic)
-		local hl = part(m, V(0.5, 0.5, 0.2), CFrame.new(0, 2.8, -4.6), C(255, 240, 200), Enum.Material.Neon)
+		local hl = part(m, V(0.5, 0.5, 0.2), CFrame.new(0, 1.45, -4.6), C(255, 240, 200), Enum.Material.Neon)
 		hl.Shape = Enum.PartType.Ball
 	else
 		part(m, V(0.4, 0.4, 1.6), CFrame.new(0, 1, -5.2), dark, Enum.Material.Metal) -- the coupling

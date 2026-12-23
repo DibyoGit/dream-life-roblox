@@ -312,19 +312,36 @@ local function makeTramCar(parent, front)
 	return m
 end
 
--- a blue-and-white Kolkata tram car: open windows and a see-through roof so you can watch the city go by
+-- a Kolkata tram car: red sides with painted adverts, a yellow line under the roof, a blue-and-white
+-- driver's end with white chevrons, open windows and a see-through roof so you can watch the city go by
 -- (the same outer size as the safari tram car, so it sits on the track the same way)
+local KL_ADS = { "🍬 মিষ্টিমুখ রসগোল্লা", "📚 বইপাড়ার বইমেলা", "🍵 সোনার চা", "🎬 চলো সিনেমা দেখি" }
 local function makeKolkataTram(parent, front)
 	local m = Instance.new("Model")
 	m.Name = "KolkataTram"
-	local blue, white, dark = C(40, 96, 176), C(242, 240, 232), C(34, 34, 38)
+	local red, yellow, blue, white, dark = C(196, 32, 36), C(232, 196, 84), C(40, 96, 176), C(242, 240, 232), C(34, 34, 38)
 	part(m, V(5, 0.4, 9.4), CFrame.new(0, 1, 0), C(120, 90, 60), Enum.Material.WoodPlanks)
-	for _, sx in ipairs({ -1, 1 }) do
-		part(m, V(0.3, 2.2, 9.4), CFrame.new(sx * 2.45, 2.2, 0), blue, Enum.Material.Metal)
-		part(m, V(0.35, 0.35, 9.4), CFrame.new(sx * 2.45, 3.45, 0), white, Enum.Material.Metal)
+	for i, sx in ipairs({ -1, 1 }) do
+		part(m, V(0.3, 2.2, 9.4), CFrame.new(sx * 2.45, 2.2, 0), red, Enum.Material.Metal)
+		local ad = part(m, V(0.05, 1.3, 6), CFrame.new(sx * 2.62, 2.2, 0.6), red, Enum.Material.Metal)
+		local sg = Instance.new("SurfaceGui")
+		sg.Face = sx > 0 and Enum.NormalId.Right or Enum.NormalId.Left
+		sg.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		sg.PixelsPerStud = 30
+		local t = Instance.new("TextLabel")
+		t.Size = UDim2.fromScale(1, 1)
+		t.BackgroundTransparency = 1
+		t.Text = KL_ADS[(front and 0 or 2) + i]
+		t.TextScaled = true
+		t.Font = Enum.Font.GothamBlack
+		t.TextColor3 = C(255, 240, 200)
+		t.Parent = sg
+		sg.Parent = ad
+		part(m, V(0.35, 0.35, 9.4), CFrame.new(sx * 2.45, 3.45, 0), red, Enum.Material.Metal)
 		for zz = -4.5, 4.5, 2.25 do
-			part(m, V(0.3, 1.6, 0.3), CFrame.new(sx * 2.45, 4.3, zz), white, Enum.Material.Metal)
+			part(m, V(0.3, 1.6, 0.3), CFrame.new(sx * 2.45, 4.3, zz), red, Enum.Material.Metal)
 		end
+		part(m, V(0.4, 0.3, 9.4), CFrame.new(sx * 2.45, 5.05, 0), yellow, Enum.Material.Metal)
 		for _, zz in ipairs({ -3, 3 }) do
 			local w = part(m, V(0.6, 1.4, 1.4), CFrame.new(sx * 2.1, 0.7, zz), dark, Enum.Material.Metal)
 			w.Shape = Enum.PartType.Cylinder
@@ -334,12 +351,17 @@ local function makeKolkataTram(parent, front)
 		part(m, V(4.2, 0.5, 1.2), CFrame.new(0, 1.75, zz), C(110, 76, 48), Enum.Material.Wood)
 		part(m, V(4.2, 1.1, 0.25), CFrame.new(0, 2.4, zz + 0.6), C(110, 76, 48), Enum.Material.Wood)
 	end
-	part(m, V(5.2, 0.3, 9.4), CFrame.new(0, 5.2, 0), white, Enum.Material.Metal, 0.55)
-	part(m, V(0.15, 0.15, 4), CFrame.new(0, 5.27, 1.5), dark, Enum.Material.Metal) -- the trolley pole, folded down
+	part(m, V(5.2, 0.3, 9.4), CFrame.new(0, 5.2, 0), C(206, 196, 170), Enum.Material.Metal, 0.55)
+	part(m, V(1.6, 0.5, 2), CFrame.new(0, 5.1, 2.6), C(200, 200, 204), Enum.Material.Metal) -- the roof AC box
+	part(m, V(0.15, 0.15, 4), CFrame.new(0, 5.27, -0.5), dark, Enum.Material.Metal) -- the trolley pole, folded down
 	if front then
 		part(m, V(4.9, 2.2, 0.3), CFrame.new(0, 2.2, -4.55), blue, Enum.Material.Metal)
+		for _, sx in ipairs({ -1, 1 }) do
+			part(m, V(2.4, 0.3, 0.1), CFrame.new(sx * 1.05, 2.3, -4.75) * CFrame.Angles(0, 0, sx * math.rad(28)), white, Enum.Material.Metal)
+		end
+		part(m, V(4.9, 0.5, 0.3), CFrame.new(0, 3.5, -4.55), white, Enum.Material.Metal)
 		part(m, V(3, 0.6, 0.12), CFrame.new(0, 4.7, -4.6), C(20, 20, 20), Enum.Material.SmoothPlastic)
-		local hl = part(m, V(0.5, 0.5, 0.2), CFrame.new(0, 2.8, -4.6), C(255, 240, 200), Enum.Material.Neon)
+		local hl = part(m, V(0.5, 0.5, 0.2), CFrame.new(0, 1.45, -4.6), C(255, 240, 200), Enum.Material.Neon)
 		hl.Shape = Enum.PartType.Ball
 	else
 		part(m, V(0.4, 0.4, 1.6), CFrame.new(0, 1, -5.2), dark, Enum.Material.Metal) -- the coupling
