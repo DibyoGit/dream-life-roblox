@@ -35380,7 +35380,7 @@ function WB.build(catalog)
 		london = buildLondon, egypt = buildEgypt, india = buildIndia, delhi = Lands.buildDelhi,
 		saudi = buildSaudi, china = Lands.buildChina, australia = Lands.buildAustralia, singapore = Lands.buildSingapore, thailand = Lands.buildThailand, kenya = Lands.buildKenya, mexico = Lands.buildMexico, italy = Lands.buildItaly, korea = Lands.buildKorea,
 	}
-	for _, z in ipairs(WB.ZONE_LIST) do
+	for zi, z in ipairs(WB.ZONE_LIST) do
 		local ok, err = pcall(builders[z.id], z, catalog)
 		if not ok then
 			warn("[WorldBuilder] failed building " .. z.id .. ": " .. tostring(err))
@@ -35390,6 +35390,7 @@ function WB.build(catalog)
 		else
 			print("[WorldBuilder] built " .. z.name)
 		end
+		workspace:SetAttribute("WorldProgress", zi / #WB.ZONE_LIST * 0.95)
 		task.wait()
 	end
 	-- ⛲ every fountain / waterfall spray gets the soft water look

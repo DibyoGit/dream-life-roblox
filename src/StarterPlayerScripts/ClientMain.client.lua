@@ -118,6 +118,81 @@ local gui = new("ScreenGui", { Name = "WorldHopperUI", ResetOnSpawn = false, ZIn
 local overlayGui = new("ScreenGui", { Name = "Overlay", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 10, Parent = player.PlayerGui })
 
 ------------------------------------------------------------------
+-- ⏳ LOADING SCREEN: a brand-new server first builds all the cities. Until the world (and your phone's
+-- menus) are ready, you wait here and your character is held still, so you don't land in a half-built world.
+------------------------------------------------------------------
+do
+	local loadGui = new("ScreenGui", { Name = "Loading", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 100, Parent = player.PlayerGui })
+	local bg = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(16, 26, 54), Parent = loadGui }, {
+		new("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(34, 62, 120), Color3.fromRGB(10, 14, 32)), Rotation = 90 }),
+	})
+	local title = new("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.new(0.9, 0, 0, 90), BackgroundTransparency = 1, Text = "🌍 DREAMLIFE", Font = FONT, TextScaled = true, TextColor3 = WHITE, Parent = bg })
+	local sub = new("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.9, 0, 0, 34), BackgroundTransparency = 1, Text = "Getting the world ready…", Font = FONT, TextSize = 26, TextColor3 = Color3.fromRGB(205, 222, 255), Parent = bg })
+	local bar = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.57), Size = UDim2.new(0.5, 0, 0, 16), BackgroundColor3 = Color3.fromRGB(40, 52, 86), Parent = bg }, { corner(8) })
+	local fill = new("Frame", { Size = UDim2.fromScale(0.03, 1), BackgroundColor3 = Color3.fromRGB(255, 200, 60), Parent = bar }, { corner(8) })
+	local tip = new("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.68), Size = UDim2.new(0.85, 0, 0, 64), BackgroundTransparency = 1, TextWrapped = true, Text = "", Font = FONT, TextSize = 22, TextColor3 = Color3.fromRGB(255, 236, 190), Parent = bg })
+	local TIPS = {
+		"📱 Open your phone with M — or △ / Y on a controller",
+		"✈️ Fly to 20 cities from any airport — or hire a private jet!",
+		"🛂 Collect passport stamps at famous places in every city",
+		"📍 The Places app takes a taxi anywhere in the city",
+		"☀️ Switch day and night with T — or ▶ on the D-pad",
+		"🦕 A life-size dinosaur lives in the Dubai Grand Mall",
+		"⛲ Watch the fountain shows in Dubai and Barcelona",
+		"🐘 Spot wild animals on safari in Nairobi",
+	}
+	task.spawn(function()
+		local t0 = os.clock()
+		local held = nil
+		local tipAt, ti = -10, math.random(#TIPS)
+		while true do
+			local worldReady = workspace:GetAttribute("WorldReady") == true
+			if worldReady and catalog ~= nil then
+				break
+			end
+			if os.clock() - t0 > 240 then
+				break -- never keep anyone here for ever
+			end
+			local p = math.clamp(workspace:GetAttribute("WorldProgress") or 0, 0, 1)
+			if worldReady then
+				sub.Text = "Almost there… loading your phone"
+				p = 1
+			elseif p > 0 then
+				sub.Text = "Building the cities… " .. math.floor(p * 100 + 0.5) .. "%"
+			end
+			fill.Size = UDim2.fromScale(math.max(0.03, p * 0.95), 1)
+			if os.clock() - tipAt > 5 then
+				tipAt = os.clock()
+				ti = ti % #TIPS + 1
+				tip.Text = TIPS[ti]
+			end
+			-- hold your character still meanwhile
+			local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if hrp and not hrp.Anchored then
+				hrp.Anchored = true
+				held = hrp
+			end
+			task.wait(0.2)
+		end
+		sub.Text = "Ready! ✨ Have fun!"
+		fill.Size = UDim2.fromScale(1, 1)
+		task.wait(1.5) -- let the last parts of the world arrive
+		if held and held.Parent then
+			held.Anchored = false
+		end
+		local ti2 = TweenInfo.new(0.8)
+		TweenService:Create(bg, ti2, { BackgroundTransparency = 1 }):Play()
+		for _, l in ipairs({ title, sub, tip }) do
+			TweenService:Create(l, ti2, { TextTransparency = 1 }):Play()
+		end
+		TweenService:Create(bar, ti2, { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(fill, ti2, { BackgroundTransparency = 1 }):Play()
+		task.wait(0.85)
+		loadGui:Destroy()
+	end)
+end
+
+------------------------------------------------------------------
 -- HUD
 ------------------------------------------------------------------
 local hud = new("Frame", {
@@ -304,15 +379,27 @@ local function Card(h, color)
 end
 
 local renderers = {}
-local function render()
+local function clearContent()
 	for _, c in ipairs(content:GetChildren()) do
 		if not (c:IsA("UIListLayout") or c:IsA("UIPadding")) then
 			c:Destroy()
 		end
 	end
 	order = 0
+end
+local function render()
+	clearContent()
 	local r = renderers[currentApp] or renderers.home
-	r()
+	-- an app that can't show yet (e.g. its menu hasn't arrived from the server) says so instead of going blank
+	local ok, err = pcall(r)
+	if not ok then
+		warn("[Phone] " .. tostring(currentApp) .. ": " .. tostring(err))
+		clearContent()
+		T("⏳ Still loading… try again in a few seconds.", 16)
+		if not catalog then
+			Action:FireServer("ready")
+		end
+	end
 end
 
 local APPS = {
@@ -3167,10 +3254,10 @@ MapView.init(gui, Action, function()
 	return catalog
 end)
 Action:FireServer("ready")
--- safety net: if the server was still building the world and missed our "ready", ask again
+-- safety net: a new server may still be building the world, so keep asking until the phone's menus arrive
 task.spawn(function()
-	for _ = 1, 12 do
-		task.wait(5)
+	while not catalog do
+		task.wait(3)
 		if catalog then
 			return
 		end

@@ -22,6 +22,9 @@ local ClientRE = Instance.new("RemoteEvent")
 ClientRE.Name = "ToClient"
 ClientRE.Parent = remotes
 remotes.Parent = ReplicatedStorage
+-- players' screens show a loading screen until this is true (see ClientMain)
+workspace:SetAttribute("WorldReady", false)
+workspace:SetAttribute("WorldProgress", 0)
 
 local WB = require(script.Parent:WaitForChild("WorldBuilder"))
 
@@ -5005,13 +5008,20 @@ local function onPlayerAdded(plr)
 	if plr.Character then
 		onCharacter(plr, plr.Character)
 	end
-	sendState(plr)
+	-- send the phone's menus straight away (the player's screen may have asked while the world was being built)
+	local ok, err = pcall(actions.ready, plr)
+	if not ok then
+		warn("[GameServer] ready: " .. tostring(err))
+		sendState(plr)
+	end
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
 for _, p in ipairs(Players:GetPlayers()) do
 	task.spawn(onPlayerAdded, p)
 end
+workspace:SetAttribute("WorldProgress", 1)
+workspace:SetAttribute("WorldReady", true)
 
 Players.PlayerRemoving:Connect(function(plr)
 	saveData(plr)
